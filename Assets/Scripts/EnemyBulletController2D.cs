@@ -2,73 +2,75 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 2D 적 총알의 이동과 충돌을 처리합니다.
+/// 적·보스 총알. 기본은 발사 방향(transform의 -right)으로 날아가고,
+/// Launch()로 방향과 속도를 직접 정할 수도 있다 (보스 탄막). 오브젝트 풀로 재사용된다.
 /// </summary>
-[RequireComponent(typeof(Collider2D))] // [추가] 충돌 감지를 위해 Collider2D 필수
+[RequireComponent(typeof(Collider2D))]
 public class EnemyBulletController2D : MonoBehaviour
 {
     [Header("총알 속도 및 데미지")]
-    [Tooltip("총알이 날아가는 속도")]
     public float speed = 10f;
-    [Tooltip("총알이 파괴되기까지의 생존 시간 (초)")]
+    [Tooltip("최대 생존 시간 (초). 화면 밖으로 나가면 그 전에 회수됨")]
     public float lifetime = 5f;
-    [Tooltip("총알이 플레이어에게 입히는 데미지")]
     public int damage = 1;
 
-    // [추가] 화면에 있는 적 총알 목록 (보스 처치 시 한 번에 지우기 위함)
+    // 화면에 있는 적 총알 목록 (보스 처치·페이즈 전환 때 한 번에 지우기 위함)
     private static readonly List<EnemyBulletController2D> activeBullets = new List<EnemyBulletController2D>();
 
-    void OnEnable() { activeBullets.Add(this); }
-    void OnDisable() { activeBullets.Remove(this); }
+    public static int ActiveCount => activeBullets.Count;
 
-    /// <summary>
-    /// 화면에 남아 있는 적 총알을 모두 제거합니다.
-    /// </summary>
-    public static void DestroyAll()
+    private Vector2 velocity;
+    private float despawnTime;
+
+    private void OnEnable()
     {
-        foreach (EnemyBulletController2D bullet in activeBullets)
+        activeBullets.Add(this);
+        velocity = -transform.right * speed;
+        despawnTime = Time.time + lifetime;
+    }
+
+    private void OnDisable()
+    {
+        activeBullets.Remove(this);
+    }
+
+    /// <summary>방향과 속도를 지정해 발사 (총알 그림도 진행 방향을 향하도록 회전)</summary>
+    public void Launch(Vector2 direction, float launchSpeed)
+    {
+        direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.down;
+        velocity = direction * launchSpeed;
+
+        // 총알 그림은 왼쪽(-right)이 앞쪽
+        float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 180f;
+        transform.rotation = Quaternion.Euler(0f, 0f, angle);
+    }
+
+    /// <summary>화면에 남은 적 총알을 모두 회수</summary>
+    public static void DespawnAll()
+    {
+        for (int i = activeBullets.Count - 1; i >= 0; i--)
         {
-            if (bullet != null) Destroy(bullet.gameObject);
+            if (i >= activeBullets.Count) continue;
+            EnemyBulletController2D bullet = activeBullets[i];
+            if (bullet != null) Pool.Despawn(bullet.gameObject);
         }
     }
 
-    void Start()
+    private void Update()
     {
-        // [추가] lifetime 초 후에 이 총알 오브젝트를 자동으로 파괴
-        Destroy(gameObject, lifetime);
+        transform.position += (Vector3)(velocity * Time.deltaTime);
+
+        if (Time.time >= despawnTime || Playfield.IsOutside(transform.position, 1.5f))
+            Pool.Despawn(gameObject);
     }
 
-    void Update()
+    private void OnTriggerEnter2D(Collider2D other)
     {
-        // [수정] 2D 환경이므로 Vector2.left (왼쪽)으로 이동
-        // 3D 환경이라면 Vector3.left 또는 -transform.right 등을 사용
-        transform.Translate(Vector2.left * speed * Time.deltaTime);
-    }
+        if (!other.CompareTag("Player")) return;
 
-    /// <summary>
-    /// [수정] 2D 물리 충돌 감지 (Collider2D가 IsTrigger=true여야 함)
-    /// </summary>
-    void OnTriggerEnter2D(Collider2D other)
-    {
-        // "Player" 태그가 붙은 오브젝트와 충돌했는지 확인
-        if (other.CompareTag("Player"))
-        {
-            Debug.Log("적 총알이 플레이어에 충돌!");
+        if (other.TryGetComponent(out PlayerHealth player))
+            player.TakeDamage(damage);
 
-            // [수정] 충돌한 오브젝트에서 PlayerHealth 컴포넌트(가상)를 가져옴
-            // (제공된 파일에 PlayerHealth가 없으므로, 실제 사용하는 스크립트 이름으로 변경 필요)
-            PlayerHealth player = other.GetComponent<PlayerHealth>(); // PlayerHealth는 예시 이름
-            if (player != null)
-            {
-                player.TakeDamage(damage); // 플레이어의 TakeDamage 함수 호출
-            }
-            else
-            {
-                Debug.LogWarning("플레이어에서 PlayerHealth 스크립트를 찾지 못했습니다.");
-            }
-
-            // [추가] 플레이어와 충돌 시 총알 즉시 제거
-            Destroy(gameObject);
-        }
+        Pool.Despawn(gameObject);
     }
 }

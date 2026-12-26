@@ -1,112 +1,100 @@
 using UnityEngine;
 
+/// <summary>
+/// 플레이어 사격: 자동 연사, 듀얼샷 아이템(일정 시간 2발), 필살기 레이저(Space·A).
+/// </summary>
 public class PlayerShooting : MonoBehaviour
 {
-    [Header("총알 설정")]
+    [Header("총알")]
     public GameObject bulletPrefab;
     public Transform firePoint;
     public float fireRate = 0.25f;
 
-    private float nextFireTime;
+    [Header("듀얼샷")]
+    public Transform leftFirePoint;
+    public Transform rightFirePoint;
+    [Tooltip("듀얼샷 지속 시간 (초)")]
+    public float dualShotDuration = 10f;
 
-    [Header("듀얼샷 설정")]
-    public Transform leftFirePoint;     // 왼쪽 총알 발사 위치
-    public Transform rightFirePoint;    // 오른쪽 총알 발사 위치
-    public float dualShotDuration = 10f; // 듀얼샷 지속 시간 (인스펙터 수정 가능)
-    
-    private bool isDualShotActive = false;
-    private float dualShotTimer = 0f;
-
-    [Header("스페셜 레이저 설정")]
+    [Header("필살기 레이저")]
     public GameObject laserPrefab;
     public Transform laserFirePoint;
-    private bool isSpecialReady = false;
 
-    [Header("사운드 클립")]
+    [Header("사운드")]
     [SerializeField] private AudioClip shootClip;
+    [SerializeField, Range(0f, 1f)] private float shootVolume = 0.6f;
 
-    void Update()
+    /// <summary>총알을 쏠 때마다 호출 (머즐 플래시 등 연출용)</summary>
+    public event System.Action<Transform> Fired;
+    /// <summary>레이저를 쏠 때 호출</summary>
+    public event System.Action LaserFired;
+
+    public bool IsDualShotActive => dualShotTimer > 0f;
+    public bool IsSpecialReady { get; private set; }
+
+    private float nextFireTime;
+    private float dualShotTimer;
+    private PlayerSpecialEnergy energy;
+
+    private void Awake()
     {
-        // [수정] 스토리가 진행 중이거나 게임이 멈춰있을 때는 발사 금지
-        // (오프닝 스토리 OR 엔딩 스토리 중일 때)
-        if (StoryIntroManager.IsPlaying || EndingStoryManager.IsPlaying || Time.timeScale == 0f)
+        energy = GetComponent<PlayerSpecialEnergy>();
+    }
+
+    private void Start()
+    {
+        // 첫 발사 때 끊기지 않도록 총알을 미리 만들어 둠
+        Pool.Prewarm(bulletPrefab, 12);
+    }
+
+    private void Update()
+    {
+        if (Time.timeScale == 0f || StoryIntroManager.IsPlaying || EndingStoryManager.IsPlaying)
             return;
 
         HandleNormalFire();
         HandleSpecialFire();
-        HandleDualShotTimer();
+
+        if (dualShotTimer > 0f) dualShotTimer -= Time.deltaTime;
     }
 
-    void HandleNormalFire()
+    private void HandleNormalFire()
     {
-        if (Time.time >= nextFireTime)
+        if (Time.time < nextFireTime || bulletPrefab == null) return;
+        nextFireTime = Time.time + fireRate;
+
+        if (IsDualShotActive && leftFirePoint != null && rightFirePoint != null)
         {
-            if (isDualShotActive)
-            {
-                // 듀얼샷 활성화 시 두 발 발사
-                if (leftFirePoint != null)
-                    Instantiate(bulletPrefab, leftFirePoint.position, leftFirePoint.rotation);
-                if (rightFirePoint != null)
-                    Instantiate(bulletPrefab, rightFirePoint.position, rightFirePoint.rotation);
-            }
-            else
-            {
-                // 기본 총알 한 발
-                Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
-            }
-
-            // 🔊 총알 사운드 재생 → BGMManager 통해 Mixer 반영
-            if (shootClip != null)
-            {
-                BGMManager.Instance?.PlaySFX(shootClip);
-            }
-
-            nextFireTime = Time.time + fireRate;
+            Fire(leftFirePoint);
+            Fire(rightFirePoint);
         }
-    }
-
-    void HandleSpecialFire()
-    {
-        if (isSpecialReady && Input.GetKeyDown(KeyCode.Space))
+        else if (firePoint != null)
         {
-            FireLaser();
-            isSpecialReady = false;
-
-            PlayerSpecialEnergy energy = GetComponent<PlayerSpecialEnergy>();
-            if (energy != null)
-            {
-                energy.ConsumeEnergy();
-            }
+            Fire(firePoint);
         }
+
+        if (shootClip != null) BGMManager.Instance?.PlaySFX(shootClip, shootVolume);
     }
 
-    void HandleDualShotTimer()
+    private void Fire(Transform point)
     {
-        if (isDualShotActive)
-        {
-            dualShotTimer -= Time.deltaTime;
-            if (dualShotTimer <= 0f)
-            {
-                isDualShotActive = false;
-                Debug.Log("🔫 듀얼샷 종료: 원래대로 한 발만 발사");
-            }
-        }
+        Pool.Spawn(bulletPrefab, point.position, point.rotation);
+        Fired?.Invoke(point);
     }
 
-    public void EnableSpecialAttack()
+    private void HandleSpecialFire()
     {
-        isSpecialReady = true;
+        if (!IsSpecialReady || !GameInput.SpecialPressed) return;
+
+        IsSpecialReady = false;
+        if (energy != null) energy.ConsumeEnergy();
+
+        if (laserPrefab != null && laserFirePoint != null)
+            Instantiate(laserPrefab, laserFirePoint.position, laserFirePoint.rotation);
+        LaserFired?.Invoke();
     }
 
-    public void EnableDualShot()
-    {
-        isDualShotActive = true;
-        dualShotTimer = dualShotDuration;
-        Debug.Log("🔫 듀얼샷 활성화: 10초간 2발 발사");
-    }
+    public void EnableSpecialAttack() => IsSpecialReady = true;
 
-    void FireLaser()
-    {
-        Instantiate(laserPrefab, laserFirePoint.position, laserFirePoint.rotation);
-    }
+    public void EnableDualShot() => dualShotTimer = dualShotDuration;
 }

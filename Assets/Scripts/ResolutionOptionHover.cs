@@ -2,40 +2,50 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public class ResolutionOptionHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
+/// <summary>
+/// 해상도 옵션 버튼. 마우스를 올리거나 패드로 선택하면 강조되고,
+/// 클릭(또는 패드 확인)하면 해상도를 바꾼 뒤 드롭다운을 닫는다.
+/// </summary>
+public class ResolutionOptionHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, ISelectHandler, IDeselectHandler
 {
-    [SerializeField] private Image targetImage;  // 강조할 이미지
-    [SerializeField] private Color hoverColor = new Color(1f, 0.902f, 0.502f);  // 마우스 올릴 때 색
-    [SerializeField] private Color normalColor = Color.white;              // 기본 색
+    [SerializeField] private Image targetImage;
+    [SerializeField] private Color hoverColor = new Color(1f, 0.902f, 0.502f);
+    [SerializeField] private Color normalColor = Color.white;
 
-    [SerializeField] private int width = 1920;  // 이 옵션의 해상도 가로
-    [SerializeField] private int height = 1080; // 이 옵션의 해상도 세로
+    [SerializeField] private int width = 1920;
+    [SerializeField] private int height = 1080;
 
-    void Start()
+    private bool hovered;
+    private bool selected;
+
+    private void Awake()
     {
-        if (targetImage != null)
-            targetImage.color = normalColor;
+        if (TryGetComponent(out Button button))
+            button.onClick.AddListener(Apply);
     }
 
-    public void OnPointerEnter(PointerEventData eventData)
+    private void OnEnable()
     {
-        if (targetImage != null)
-            targetImage.color = hoverColor;
+        hovered = selected = false;
+        Refresh();
     }
 
-    public void OnPointerExit(PointerEventData eventData)
+    public void OnPointerEnter(PointerEventData eventData) { hovered = true; Refresh(); }
+    public void OnPointerExit(PointerEventData eventData) { hovered = false; Refresh(); }
+    public void OnSelect(BaseEventData eventData) { selected = true; Refresh(); }
+    public void OnDeselect(BaseEventData eventData) { selected = false; Refresh(); }
+
+    private void Refresh()
     {
         if (targetImage != null)
-            targetImage.color = normalColor;
+            targetImage.color = hovered || selected ? hoverColor : normalColor;
     }
 
-    public void OnPointerClick(PointerEventData eventData)
+    private void Apply()
     {
-        Screen.SetResolution(width, height, FullScreenMode.Windowed);
-        PlayerPrefs.SetInt("ResolutionWidth", width);
-        PlayerPrefs.SetInt("ResolutionHeight", height);
-        PlayerPrefs.Save();
+        SettingsManager.ApplyResolution(width, height);
 
-        Debug.Log($"🖥️ 해상도 변경: {width}x{height}");
+        DropdownToggle dropdown = GetComponentInParent<DropdownToggle>();
+        if (dropdown != null) dropdown.Close();
     }
 }

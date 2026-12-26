@@ -1,6 +1,10 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// BGM/효과음 볼륨 슬라이더. 열릴 때 저장 값을 보여주고, 닫힐 때 디스크에 저장한다.
+/// </summary>
+[RequireComponent(typeof(Slider))]
 public class SoundSlider : MonoBehaviour
 {
     public enum SoundType { BGM, SFX }
@@ -8,30 +12,31 @@ public class SoundSlider : MonoBehaviour
 
     private Slider slider;
 
-    private void Start()
+    private string Parameter => soundType == SoundType.BGM ? SettingsManager.BGM_PARAM : SettingsManager.SFX_PARAM;
+
+    private void Awake()
     {
         slider = GetComponent<Slider>();
+    }
 
-        // 저장된 값 불러오기
-        if (soundType == SoundType.BGM)
-            slider.value = PlayerPrefs.GetFloat("BackGroundVolume", 1f);
-        else
-            slider.value = PlayerPrefs.GetFloat("SFXVolume", 1f);
-
+    private void OnEnable()
+    {
+        // 다른 씬의 설정창에서 바꾼 값도 반영되도록 열릴 때마다 다시 읽음
+        slider.SetValueWithoutNotify(SettingsManager.GetSavedVolume(Parameter));
         slider.onValueChanged.AddListener(OnValueChanged);
+    }
+
+    private void OnDisable()
+    {
+        slider.onValueChanged.RemoveListener(OnValueChanged);
+        PlayerPrefs.Save();
     }
 
     private void OnValueChanged(float value)
     {
-        if (soundType == SoundType.BGM)
-        {
-            SettingsManager.Instance.SetVolume("BackGroundVolume", value);
-            PlayerPrefs.SetFloat("BackGroundVolume", value);
-        }
+        if (SettingsManager.Instance != null)
+            SettingsManager.Instance.SetAndStoreVolume(Parameter, value);
         else
-        {
-            SettingsManager.Instance.SetVolume("SFXVolume", value);
-            PlayerPrefs.SetFloat("SFXVolume", value);
-        }
+            PlayerPrefs.SetFloat(Parameter, value);
     }
 }

@@ -1,44 +1,32 @@
 using UnityEngine;
-using UnityEngine.UI;
 
 /// <summary>
-/// 플레이어가 아이템을 먹었을 때 에너지를 획득하고,
-/// 화면에 에너지 아이콘을 표시하는 스크립트
+/// 필살기 에너지: 번개 아이템을 먹으면 에너지 아이콘이 켜지고, 레이저를 쏘면 꺼진다.
 /// </summary>
 public class PlayerSpecialEnergy : MonoBehaviour
 {
     [Header("에너지 상태")]
-    public bool hasEnergy = false;              // 현재 에너지 보유 여부
+    public bool hasEnergy = false;
 
     [Header("UI 연결")]
-    public GameObject energyIconUI;             // 에너지 아이콘 UI 오브젝트
+    public GameObject energyIconUI;
 
-    void Start()
+    /// <summary>에너지 보유 상태가 바뀔 때 호출</summary>
+    public event System.Action<bool> EnergyChanged;
+
+    private void Start()
     {
-        // 게임 시작 시 에너지 아이콘은 숨김
-        if (energyIconUI != null)
-            energyIconUI.SetActive(false);
+        SetEnergy(false);
     }
 
-    /// <summary>
-    /// 에너지를 획득하면 호출됨
-    /// </summary>
-    public void GainEnergy()
+    public void GainEnergy() => SetEnergy(true);
+
+    public void ConsumeEnergy() => SetEnergy(false);
+
+    private void SetEnergy(bool value)
     {
-        hasEnergy = true;
-
-        if (energyIconUI != null)
-            energyIconUI.SetActive(true);       // 에너지 아이콘 표시
-    }
-
-    /// <summary>
-    /// 에너지를 소모하면 호출됨
-    /// </summary>
-    public void ConsumeEnergy()
-    {
-        hasEnergy = false;
-
-        if (energyIconUI != null)
-            energyIconUI.SetActive(false);      // 아이콘 숨김
+        hasEnergy = value;
+        if (energyIconUI != null) energyIconUI.SetActive(value);
+        EnergyChanged?.Invoke(value);
     }
 }

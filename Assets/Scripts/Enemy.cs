@@ -1,91 +1,56 @@
 using UnityEngine;
 
 /// <summary>
-/// 👾 일반 적(잡몹)의 이동, 공격, 체력 및 사망 처리를 담당합니다.
-/// [수정] 현재 씬이 보스 씬인지 일반 씬인지 확인하여 사망 로직을 다르게 처리합니다.
+/// 일반 적: 이동 범위 안을 오가며 주기적으로 사격하고, 체력이 0이 되면 폭발한다.
+/// 일반 스테이지에서는 처치 시 GameManager의 처치 수를 올린다 (보스 스테이지의 잡몹은 제외).
 /// </summary>
-public class Enemy : MonoBehaviour
+public class Enemy : MonoBehaviour, IDamageable
 {
-    [Header("이동 관련 설정")]
-    [Tooltip("적의 이동 속도입니다.")]
+    [Header("이동")]
     public float moveSpeed = 3f;
-    [Tooltip("이동 가능한 Y 최소값 (화면 아래쪽 경계)")]
     public float minY = -4f;
-    [Tooltip("이동 가능한 Y 최대값 (화면 위쪽 경계)")]
     public float maxY = 4f;
-    [Tooltip("이동 가능한 X 최소값 (화면 왼쪽 경계)")]
     public float minX = -8f;
-    [Tooltip("이동 가능한 X 최대값 (화면 오른쪽 경계)")]
     public float maxX = 8f;
-
-    [Header("스무딩 설정")]
     public float smoothTime = 0.12f;
 
+    [Header("전투·체력")]
+    public int maxHealth = 3;
+    [Tooltip("사망 시 생성될 폭발 이펙트")]
+    public GameObject explosionEffect;
+    [Tooltip("발사할 총알 프리팹")]
+    public GameObject bulletPrefab;
+    [Tooltip("발사 간격 (초)")]
+    public float fireRate = 2f;
+    [Tooltip("총알이 나가는 위치들")]
+    public Transform[] firePoints;
+
+    [Header("사운드")]
+    public AudioClip deathSound;
+
+    /// <summary>피해를 입을 때마다 호출 (피격 연출용)</summary>
+    public event System.Action<int> Damaged;
+
+    public bool IsAlive => currentHealth > 0;
+
+    private int currentHealth;
+    private float fireTimer;
+    private bool movingUp = true;
+    private bool movingRight = true;
     private Vector3 currentVelocity;
     private Vector3 velocityRef;
 
-    [Header("전투 및 체력 설정")]
-    [Tooltip("적의 최대 체력입니다.")]
-    public int maxHealth = 3;
-    [Tooltip("사망 시 생성될 폭발 이펙트 프리팹입니다.")]
-    public GameObject explosionEffect;
-    [Tooltip("적이 발사할 총알 프리팹입니다.")]
-    public GameObject bulletPrefab;
-    [Tooltip("총알 발사 간격(주기)입니다. (초)")]
-    public float fireRate = 2f;
-
-    [Header("총알 발사 위치 설정")]
-    [Tooltip("총알이 발사될 위치(Transform) 배열입니다.")]
-    public Transform[] firePoints;
-
-    [Header("사운드 설정")]
-    [Tooltip("사망 시 재생할 오디오 클립입니다.")]
-    public AudioClip deathSound;
-
-    // [private] 내부 변수
-    private int currentHealth; // 현재 체력
-    private float fireTimer;   // 다음 발사까지 남은 시간 (타이머)
-    private bool movingUp = true;   // true: 위로, false: 아래로
-    private bool movingRight = true;// true: 오른쪽으로, false: 왼쪽으로
-
-    void Start()
+    private void Start()
     {
         currentHealth = maxHealth;
         fireTimer = fireRate;
     }
 
-    void Update()
+    private void Update()
     {
         Move();
-        HandleShooting();
-    }
 
-    void Move()
-    {
-        float yDirection = movingUp ? 1f : -1f;
-        float xDirection = movingRight ? 1f : -1f;
-
-        Vector3 targetVelocity = new Vector3(xDirection, yDirection, 0f) * moveSpeed;
-        currentVelocity = Vector3.SmoothDamp(currentVelocity, targetVelocity, ref velocityRef, smoothTime);
-
-        Vector3 newPos = transform.position + currentVelocity * Time.deltaTime;
-
-        newPos.x = Mathf.Clamp(newPos.x, minX, maxX);
-        newPos.y = Mathf.Clamp(newPos.y, minY, maxY);
-
-        transform.position = newPos;
-
-        if (movingUp && newPos.y >= maxY) movingUp = false;
-        else if (!movingUp && newPos.y <= minY) movingUp = true;
-
-        if (movingRight && newPos.x >= maxX) movingRight = false;
-        else if (!movingRight && newPos.x <= minX) movingRight = true;
-    }
-
-    void HandleShooting()
-    {
         fireTimer -= Time.deltaTime;
-
         if (fireTimer <= 0f)
         {
             Shoot();
@@ -93,7 +58,24 @@ public class Enemy : MonoBehaviour
         }
     }
 
-    void Shoot()
+    private void Move()
+    {
+        Vector3 targetVelocity = new Vector3(movingRight ? 1f : -1f, movingUp ? 1f : -1f, 0f) * moveSpeed;
+        currentVelocity = Vector3.SmoothDamp(currentVelocity, targetVelocity, ref velocityRef, smoothTime);
+
+        Vector3 position = transform.position + currentVelocity * Time.deltaTime;
+        position.x = Mathf.Clamp(position.x, minX, maxX);
+        position.y = Mathf.Clamp(position.y, minY, maxY);
+        transform.position = position;
+
+        if (movingUp && position.y >= maxY) movingUp = false;
+        else if (!movingUp && position.y <= minY) movingUp = true;
+
+        if (movingRight && position.x >= maxX) movingRight = false;
+        else if (!movingRight && position.x <= minX) movingRight = true;
+    }
+
+    private void Shoot()
     {
         if (bulletPrefab == null) return;
 
@@ -101,62 +83,33 @@ public class Enemy : MonoBehaviour
         {
             foreach (Transform point in firePoints)
             {
-                if (point != null)
-                    Instantiate(bulletPrefab, point.position, point.rotation);
+                if (point != null) Pool.Spawn(bulletPrefab, point.position, point.rotation);
             }
         }
         else
         {
-            Instantiate(bulletPrefab, transform.position, Quaternion.identity);
+            Pool.Spawn(bulletPrefab, transform.position, transform.rotation);
         }
     }
 
     public void TakeDamage(int damage)
     {
-        if (currentHealth <= 0) return;
+        if (!IsAlive) return;
+
         currentHealth -= damage;
-        if (currentHealth <= 0)
-        {
-            Die();
-        }
+        Damaged?.Invoke(damage);
+        if (currentHealth <= 0) Die();
     }
 
-    /// <summary>
-    /// 사망 처리 (Die)
-    /// </summary>
-    void Die()
+    private void Die()
     {
-        if (explosionEffect != null)
-            Instantiate(explosionEffect, transform.position, Quaternion.identity);
+        if (explosionEffect != null) Pool.Spawn(explosionEffect, transform.position, Quaternion.identity);
+        if (deathSound != null) BGMManager.Instance?.PlaySFX(deathSound);
 
-        if (deathSound != null)
-            BGMManager.Instance?.PlaySFX(deathSound);
-
-        // ────── ✨ 여기가 수정된 부분입니다! ──────
-        //
-        // [조건] 지금 이 씬에 'BossGameManager'가 '없다면' (== 일반 스테이지라면)
-        // (BossGameManager.instance == null)
-        //
-        if (BossGameManager.instance == null)
-        {
-            // [실행] 일반 'GameManager'를 호출하여 킬 카운트 등을 처리합니다.
-            // (이전에 주석 처리했던 부분을 다시 살려 이 안으로 넣습니다.)
-            if (GameManager.instance != null)
-            {
-                GameManager.instance.OnEnemyKilled();
-                Debug.Log("일반 스테이지 적 처치: GameManager 호출");
-            }
-        }
-        else
-        {
-            // (BossGameManager.instance가 '있다면' == 보스 씬이라면)
-            // 아무것도 호출하지 않습니다. (보스전 씬 재시작 버그 방지)
-            Debug.Log("보스 스테이지 잡몹 처치: GameManager 호출 안 함");
-        }
-        // ──────────────────────────────────────────
+        // 보스 스테이지의 잡몹은 스테이지 진행에 영향을 주지 않음
+        if (BossGameManager.instance == null && GameManager.instance != null)
+            GameManager.instance.OnEnemyKilled();
 
         Destroy(gameObject);
     }
-
-
 }

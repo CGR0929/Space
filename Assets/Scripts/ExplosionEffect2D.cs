@@ -1,5 +1,8 @@
 using UnityEngine;
 
+/// <summary>
+/// 폭발 스프라이트: 커지면서 투명해지다가 사라진다. 오브젝트 풀로 재사용된다.
+/// </summary>
 public class ExplosionEffect2D : MonoBehaviour
 {
     public float duration = 0.6f;
@@ -9,39 +12,47 @@ public class ExplosionEffect2D : MonoBehaviour
 
     private float time;
     private SpriteRenderer[] renderers;
+    private Color[] baseColors;
     private Vector3 initialScale;
+    private bool initialized;
 
-    void Awake()
+    private void Awake()
     {
         renderers = GetComponentsInChildren<SpriteRenderer>();
+        baseColors = new Color[renderers.Length];
+        for (int i = 0; i < renderers.Length; i++) baseColors[i] = renderers[i].color;
         initialScale = transform.localScale;
+        initialized = true;
     }
 
-    void Update()
+    private void OnEnable()
+    {
+        if (!initialized) return;
+        time = 0f;
+        transform.localScale = initialScale;
+        Apply(0f);
+    }
+
+    private void Update()
     {
         time += Time.deltaTime;
         float t = Mathf.Clamp01(time / duration);
-        float a = alphaCurve.Evaluate(t);
+        Apply(t);
 
-        if (renderers != null)
+        if (time >= duration) Pool.Despawn(gameObject);
+    }
+
+    private void Apply(float t)
+    {
+        float a = alphaCurve.Evaluate(t);
+        for (int i = 0; i < renderers.Length; i++)
         {
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                var c = renderers[i].color;
-                c.a = a;
-                renderers[i].color = c;
-            }
+            Color c = baseColors[i];
+            c.a *= a;
+            renderers[i].color = c;
         }
 
         if (scaleEase)
-        {
-            float s = Mathf.SmoothStep(0f, 1f, t);
-            transform.localScale = Vector3.Lerp(initialScale, initialScale * scaleMultiplier, s);
-        }
-
-        if (time >= duration)
-        {
-            Destroy(gameObject);
-        }
+            transform.localScale = Vector3.Lerp(initialScale, initialScale * scaleMultiplier, Mathf.SmoothStep(0f, 1f, t));
     }
 }

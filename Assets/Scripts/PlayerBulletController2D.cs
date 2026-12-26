@@ -1,54 +1,40 @@
 using UnityEngine;
 
 /// <summary>
-/// 플레이어가 발사한 총알의 이동, 충돌, 데미지 처리 로직을 담당하는 스크립트
+/// 플레이어 총알: 앞(transform.right)으로 날아가 적·보스에게 피해를 준다. 오브젝트 풀로 재사용된다.
 /// </summary>
 public class PlayerBulletController2D : MonoBehaviour
 {
-    public float speed = 10f;      // 총알의 이동 속도
-    public float lifetime = 5f;    // 총알이 몇 초 후 사라질지 (초 단위)
-    public int damage = 1;         // 총알이 입히는 데미지
+    public float speed = 10f;
+    [Tooltip("최대 생존 시간 (초). 화면 밖으로 나가면 그 전에 회수됨")]
+    public float lifetime = 5f;
+    public int damage = 1;
 
-    void Start()
+    [Tooltip("명중 시 생성할 효과 (선택)")]
+    public GameObject hitEffect;
+
+    private float despawnTime;
+
+    private void OnEnable()
     {
-        // 일정 시간이 지나면 총알 자동 제거 (최대 수명)
-        Destroy(gameObject, lifetime);
+        despawnTime = Time.time + lifetime;
     }
 
-    void Update()
+    private void Update()
     {
-        // 오른쪽 방향으로 총알 이동 (Vector2.right = (1, 0))
-        transform.Translate(Vector2.right * speed * Time.deltaTime);
+        transform.position += transform.right * (speed * Time.deltaTime);
+
+        if (Time.time >= despawnTime || Playfield.IsOutside(transform.position))
+            Pool.Despawn(gameObject);
     }
 
-    /// <summary>
-    /// 총알이 충돌했을 때 호출되는 함수 (Trigger 충돌 전용)
-    /// </summary>
-    /// <param name="other">충돌한 콜라이더</param>
-    void OnTriggerEnter2D(Collider2D other)
+    private void OnTriggerEnter2D(Collider2D other)
     {
-        // 적(Enemy) 또는 보스(Boss) 태그를 가진 오브젝트에 충돌한 경우
-        if (other.CompareTag("Enemy") || other.CompareTag("Boss"))
-        {
-            Debug.Log("플레이어 총알이 적 또는 보스에 충돌!");
+        if (!other.CompareTag("Enemy") && !other.CompareTag("Boss")) return;
+        if (!other.TryGetComponent(out IDamageable target) || !target.IsAlive) return;
 
-            // Enemy 타입인지 검사
-            Enemy enemy = other.GetComponent<Enemy>();
-            if (enemy != null)
-            {
-                enemy.TakeDamage(damage); // 적에게 데미지 적용
-            }
-
-            // Boss 타입인지 검사
-            Boss boss = other.GetComponent<Boss>();
-            if (boss != null)
-            {
-                boss.TakeDamage(damage); // 보스에게 데미지 적용
-            }
-
-            // 총알 제거
-            Destroy(gameObject);
-        }
+        target.TakeDamage(damage);
+        if (hitEffect != null) Pool.Spawn(hitEffect, transform.position, Quaternion.identity);
+        Pool.Despawn(gameObject);
     }
 }
-

@@ -1,37 +1,58 @@
 using UnityEngine;
 
 /// <summary>
-/// 🎮 여러 배경을 Material Offset 방식으로 스크롤하는 스크립트
-/// 🎮 SpriteRenderer 대신 MeshRenderer (Quad) 사용 필수
+/// 여러 배경 Quad의 텍스처를 스크롤한다 (속도를 다르게 해 원근감).
+/// 머티리얼을 복제하지 않도록 MaterialPropertyBlock으로 텍스처 오프셋만 바꾼다.
 /// </summary>
 public class MultiBackgroundScroll : MonoBehaviour
 {
-    /// <summary>
-    /// 🎵 배경 1개 정보: MeshRenderer + 속도
-    /// </summary>
     [System.Serializable]
     public class ScrollingBackground
     {
-        public Renderer renderer; // 🎨 배경 Quad의 MeshRenderer
-        public float scrollSpeed = 0.1f; // 🏃 배경 스크롤 속도 (유닛/초)
+        public Renderer renderer;
+        [Tooltip("스크롤 속도 (텍스처 비율/초)")]
+        public float scrollSpeed = 0.1f;
     }
 
-    [Header("🎮 스크롤할 배경 목록 (최소 2개)")]
-    public ScrollingBackground[] backgrounds; // 🎮 스크롤할 배경들을 배열로 관리
+    [Header("스크롤할 배경 목록")]
+    public ScrollingBackground[] backgrounds;
 
-    void Update()
+    [Tooltip("텍스처가 흐르는 방향 (텍스처 UV 기준)")]
+    public Vector2 scrollDirection = Vector2.right;
+
+    private static readonly int MainTexST = Shader.PropertyToID("_MainTex_ST");
+    private MaterialPropertyBlock block;
+    private Vector4[] baseST;
+
+    private void Awake()
     {
-        // 모든 배경을 매 프레임 스크롤
-        foreach (ScrollingBackground bg in backgrounds)
+        block = new MaterialPropertyBlock();
+        baseST = new Vector4[backgrounds != null ? backgrounds.Length : 0];
+        for (int i = 0; i < baseST.Length; i++)
         {
-            // 🎯 현재 시간에 따라 배경 Offset 계산 (프레임 독립)
-            float x = Mathf.Repeat(Time.time * bg.scrollSpeed, 1);
+            Material mat = backgrounds[i].renderer != null ? backgrounds[i].renderer.sharedMaterial : null;
+            if (mat != null && mat.HasProperty(MainTexST))
+                baseST[i] = mat.GetVector(MainTexST);
+            else
+                baseST[i] = new Vector4(1f, 1f, 0f, 0f);
+        }
+    }
 
-            // 🎯 새 Offset 적용 (y는 그대로)
-            Vector2 offset = new Vector2(x, 0);
+    private void Update()
+    {
+        for (int i = 0; i < baseST.Length; i++)
+        {
+            ScrollingBackground bg = backgrounds[i];
+            if (bg.renderer == null) continue;
 
-            // 🎨 Material에 Offset 적용 (배경이 부드럽게 반복됨)
-            bg.renderer.material.mainTextureOffset = offset;
+            float offset = Mathf.Repeat(Time.time * bg.scrollSpeed, 1f);
+            Vector4 st = baseST[i];
+            st.z += scrollDirection.x * offset;
+            st.w += scrollDirection.y * offset;
+
+            bg.renderer.GetPropertyBlock(block);
+            block.SetVector(MainTexST, st);
+            bg.renderer.SetPropertyBlock(block);
         }
     }
 }

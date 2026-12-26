@@ -1,76 +1,52 @@
 using UnityEngine;
 
+/// <summary>
+/// 일정 시간마다 듀얼샷/번개(필살기) 아이템 중 하나를 랜덤 위치에 생성한다.
+/// </summary>
 public class ItemSpawner2D : MonoBehaviour
 {
-    [Header("아이템 설정")]
-    public GameObject energyItemPrefab;    // 에너지(번개) 아이템 프리팹
-    public GameObject dualShotItemPrefab; // 듀얼샷 아이템 프리팹
+    [Header("아이템")]
+    public GameObject energyItemPrefab;
+    public GameObject dualShotItemPrefab;
 
     [Header("생성 위치 범위")]
-    public float minX = -8f;             // X 최소값
-    public float maxX = 8f;              // X 최대값
-    public float minY = -4f;             // Y 최소값
-    public float maxY = 4f;              // Y 최대값
+    public float minX = -8f;
+    public float maxX = 8f;
+    public float minY = -4f;
+    public float maxY = 4f;
 
-    [Header("스폰 시간 설정")]
-    public float minSpawnTime = 5f;      // 최소 스폰 시간
-    public float maxSpawnTime = 10f;     // 최대 스폰 시간
+    [Header("생성 간격 (초)")]
+    public float minSpawnTime = 5f;
+    public float maxSpawnTime = 10f;
 
     private float spawnTimer;
 
-    void Start()
+    private void Start()
     {
-        // 첫 스폰 타이머 설정
         SetNextSpawnTime();
     }
 
-    void Update()
+    private void Update()
     {
         spawnTimer -= Time.deltaTime;
+        if (spawnTimer > 0f) return;
 
-        if (spawnTimer <= 0f)
-        {
-            SpawnRandomItem();
-            SetNextSpawnTime();
-        }
+        SpawnRandomItem();
+        SetNextSpawnTime();
     }
 
-    void SetNextSpawnTime()
+    private void SetNextSpawnTime()
     {
         spawnTimer = Random.Range(minSpawnTime, maxSpawnTime);
     }
 
-    void SpawnRandomItem()
+    private void SpawnRandomItem()
     {
-        // 위치 설정
-        float x = Random.Range(minX, maxX);
-        float y = Random.Range(minY, maxY);
-        Vector2 spawnPos = new Vector2(x, y);
+        GameObject item = Random.value < 0.5f ? dualShotItemPrefab : energyItemPrefab;
+        if (item == null) item = energyItemPrefab != null ? energyItemPrefab : dualShotItemPrefab;
+        if (item == null) return;
 
-        // 아이템 결정 (50% 확률로 랜덤)
-        GameObject itemToSpawn;
-
-        // 0 또는 1이 랜덤으로 나옴 (0: 듀얼샷, 1: 에너지)
-        int randomSelect = Random.Range(0, 2);
-        
-        if (randomSelect == 0)
-        {
-            itemToSpawn = dualShotItemPrefab;
-            // 만약 듀얼샷 프리팹이 비어있다면 에너지 아이템으로 대체
-            if (itemToSpawn == null) itemToSpawn = energyItemPrefab;
-            else Debug.Log("🔫 듀얼샷 아이템 생성!");
-        }
-        else
-        {
-            itemToSpawn = energyItemPrefab;
-            Debug.Log("⚡ 에너지(번개) 아이템 생성!");
-        }
-
-        if (itemToSpawn != null)
-        {
-            Instantiate(itemToSpawn, spawnPos, Quaternion.identity);
-        }
+        Vector2 position = new Vector2(Random.Range(minX, maxX), Random.Range(minY, maxY));
+        Instantiate(item, position, Quaternion.identity);
     }
-
-    // 듀얼샷/에너지 주기 스폰 제거됨
 }

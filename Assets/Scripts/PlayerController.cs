@@ -1,53 +1,41 @@
 using UnityEngine;
 
 /// <summary>
-/// 2D 플레이어 캐릭터를 상하(X) 및 좌우(Y)로 자유롭게 이동시키는 컨트롤러
-/// 이동 범위는 화면 내부로 제한되며, 프레임과 무관하게 부드럽게 작동한다.
+/// 플레이어 이동 (키보드·게임패드). 부드럽게 가감속하며 이동 범위 밖으로 나가지 않는다.
 /// </summary>
 public class PlayerController : MonoBehaviour
 {
-    [Header("이동 속도 설정")]
-    public float moveSpeed = 5f;              // 이동 속도 (유닛/초)
+    [Header("이동 속도")]
+    public float moveSpeed = 5f;
 
     [Header("이동 제한 범위")]
-    public float minX = -8.5f;                // 왼쪽으로 이동 가능한 최소 X 좌표
-    public float maxX = 8.5f;                 // 오른쪽으로 이동 가능한 최대 X 좌표
-    public float minY = -4.5f;                // 아래로 이동 가능한 최소 Y 좌표
-    public float maxY = 4.5f;                 // 위로 이동 가능한 최대 Y 좌표
+    public float minX = -8.5f;
+    public float maxX = 8.5f;
+    public float minY = -4.5f;
+    public float maxY = 4.5f;
 
-    [Header("스무딩 설정")]
+    [Header("스무딩")]
     public float smoothTime = 0.08f;
+
+    [Tooltip("스프라이트가 배경 뒤로 가지 않도록 고정하는 Z 값")]
+    public float fixedZ = 0.5f;
 
     private Vector3 currentVelocity;
     private Vector3 velocityRef;
 
-    void Update()
+    /// <summary>현재 이동 속도 (기울기 연출 등에 사용)</summary>
+    public Vector3 Velocity => currentVelocity;
+
+    private void Update()
     {
-        // 1. 사용자 입력 받기 (WASD 또는 방향키)
-        float horizontalInput = Input.GetAxisRaw("Horizontal"); // A/D 또는 ←/→ 키
-        float verticalInput = Input.GetAxisRaw("Vertical");     // W/S 또는 ↑/↓ 키
-
-        Vector2 direction = new Vector2(horizontalInput, verticalInput).normalized;
-
-        Vector3 targetVelocity = new Vector3(direction.x, direction.y, 0f) * moveSpeed;
+        Vector2 input = GameInput.Move;
+        Vector3 targetVelocity = new Vector3(input.x, input.y, 0f) * moveSpeed;
         currentVelocity = Vector3.SmoothDamp(currentVelocity, targetVelocity, ref velocityRef, smoothTime);
 
-        Vector2 newPosition = (Vector2)transform.position + (Vector2)(currentVelocity * Time.deltaTime);
-
-        // 5. 새로운 위치를 X/Y 제한 범위 내로 제한 (Clamp 사용)
-        newPosition.x = Mathf.Clamp(newPosition.x, minX, maxX);
-        newPosition.y = Mathf.Clamp(newPosition.y, minY, maxY);
-
-        transform.position = newPosition;
-
-        transform.rotation = Quaternion.identity;
-    }
-
-    void LateUpdate()
-    {
-        // 7. Z값을 강제로 고정하여 Sprite가 뒤로 사라지는 현상 방지
-        Vector3 fixedPosition = transform.position;
-        fixedPosition.z = 0.5f;  // 플레이어 Z 고정값 (원하면 0으로도 가능)
-        transform.position = fixedPosition;
+        Vector3 position = transform.position + currentVelocity * Time.deltaTime;
+        position.x = Mathf.Clamp(position.x, minX, maxX);
+        position.y = Mathf.Clamp(position.y, minY, maxY);
+        position.z = fixedZ;
+        transform.position = position;
     }
 }

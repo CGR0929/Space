@@ -1,82 +1,74 @@
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEngine.InputSystem;
+#endif
 
-public class PlayerHealth : MonoBehaviour
+/// <summary>
+/// 플레이어 체력. 0이 되면 폭발 후 게임 오버 화면을 띄운다.
+/// (에디터에서만: K키로 즉시 사망 테스트)
+/// </summary>
+public class PlayerHealth : MonoBehaviour, IDamageable
 {
-    [Header("체력 설정")]
+    [Header("체력")]
     public int maxHealth = 5;
     private int currentHealth;
 
     [Header("폭발 이펙트")]
     public GameObject explosionEffectPrefab;
+    [Tooltip("(사용 안 함) 폭발 이펙트가 스스로 사라짐")]
     public float explosionLifetime = 1.5f;
 
     [Header("게임 오버 매니저")]
     public GameOverManager gameOverManager;
 
-    [Header("폭발 사운드 클립")]
+    [Header("사운드")]
     [SerializeField] private AudioClip explosionClip;
 
-    void Start()
+    /// <summary>피해를 입을 때마다 호출 (피격 연출용)</summary>
+    public event System.Action<int> Damaged;
+
+    public bool IsAlive => currentHealth > 0;
+    public int CurrentHealth => currentHealth;
+
+    private void Start()
     {
         currentHealth = maxHealth;
-        Debug.Log($"🩸 플레이어 체력 초기화: {currentHealth}");
+        if (gameOverManager == null) gameOverManager = FindAnyObjectByType<GameOverManager>();
     }
 
-    void Update()
+#if UNITY_EDITOR
+    private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.K))
-        {
-            Debug.Log("🧪 K키 입력 → 강제 Die() 실행");
+        if (Keyboard.current != null && Keyboard.current.kKey.wasPressedThisFrame)
             Die();
-        }
     }
+#endif
 
     public void TakeDamage(int damage)
     {
-        // [추가] 보스를 쓰러뜨린 뒤에는 피해를 받지 않음 (엔딩 연출 중 사망 방지)
-        if (BossGameManager.IsBossDefeated) return;
+        // 보스를 쓰러뜨린 뒤에는 피해를 받지 않음 (엔딩 연출 중 사망 방지)
+        if (!IsAlive || BossGameManager.IsBossDefeated) return;
 
         currentHealth -= damage;
-        Debug.Log($"💥 데미지 입음: -{damage} → 현재 체력: {currentHealth}");
+        Damaged?.Invoke(damage);
 
-        if (currentHealth <= 0)
-        {
-            Die();
-        }
+        if (currentHealth <= 0) Die();
     }
 
     private void Die()
     {
-        Debug.Log("☠️ 플레이어 사망 처리 시작");
+        currentHealth = 0;
 
         if (explosionEffectPrefab != null)
-        {
-            GameObject explosion = Instantiate(explosionEffectPrefab, transform.position, Quaternion.identity);
-            Destroy(explosion, explosionLifetime);
-        }
-
-        // 🔊 폭발 사운드 → Mixer 반영
+            Pool.Spawn(explosionEffectPrefab, transform.position, Quaternion.identity);
         if (explosionClip != null)
-        {
             BGMManager.Instance?.PlaySFX(explosionClip);
-            Debug.Log("💥 폭발 사운드 재생됨");
-        }
 
         gameObject.SetActive(false);
 
-        if (gameOverManager != null)
-        {
-            gameOverManager.ShowGameOver();
-        }
-        else
-        {
-            Debug.LogWarning("⚠️ GameOverManager가 연결되어 있지 않음");
-        }
+        if (gameOverManager != null) gameOverManager.ShowGameOver();
+        else GameLog.Warn("PlayerHealth: GameOverManager가 연결되어 있지 않습니다.");
     }
 
-    public int GetCurrentHealth()
-    {
-        return currentHealth;
-    }
+    public int GetCurrentHealth() => currentHealth;
 }
-

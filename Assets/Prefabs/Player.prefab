@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7811596237652679447}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: LazerirePoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -40,7 +40,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1623680309392133132}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: FirePoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -71,7 +71,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3258669921971473194}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Right_Point
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -108,7 +108,8 @@ GameObject:
   - component: {fileID: 2860112098890962149}
   - component: {fileID: 4759409350088450703}
   - component: {fileID: 4423182030146201257}
-  m_Layer: 0
+  - component: {fileID: 7702000371341182872}
+  m_Layer: 6
   m_Name: Player
   m_TagString: Player
   m_Icon: {fileID: 0}
@@ -136,6 +137,7 @@ Transform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &1167149336684951528
 SpriteRenderer:
+  serializedVersion: 3
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -154,6 +156,8 @@ SpriteRenderer:
   m_RayTracingAccelStructBuildFlagsOverride: 0
   m_RayTracingAccelStructBuildFlags: 1
   m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
@@ -175,9 +179,11 @@ SpriteRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 888964049
   m_SortingLayer: 1
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_Sprite: {fileID: -2311659948842064771, guid: 6b5159bf5fc263349aaff987bce95d78, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
@@ -187,8 +193,8 @@ SpriteRenderer:
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_MaskInteraction: 0
   m_SpriteSortPoint: 0
+  m_BlendShapeWeights: []
 --- !u!60 &1871801005312067485
 PolygonCollider2D:
   m_ObjectHideFlags: 0
@@ -326,6 +332,7 @@ MonoBehaviour:
   minY: -4.3
   maxY: 4.3
   smoothTime: 0.08
+  fixedZ: 0.5
 --- !u!114 &2860112098890962149
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -347,6 +354,7 @@ MonoBehaviour:
   laserPrefab: {fileID: 9181673186511539878, guid: 66178181a52d68a4b9d3fd7e3fde276b, type: 3}
   laserFirePoint: {fileID: 7811596237652679447}
   shootClip: {fileID: 8300000, guid: e37abe6208de5934caeb2a46151217c1, type: 3}
+  shootVolume: 0.6
 --- !u!114 &4759409350088450703
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -378,6 +386,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   hasEnergy: 0
   energyIconUI: {fileID: 0}
+--- !u!50 &7702000371341182872
+Rigidbody2D:
+  serializedVersion: 5
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8011729283660064570}
+  m_BodyType: 1
+  m_Simulated: 1
+  m_UseFullKinematicContacts: 0
+  m_UseAutoMass: 0
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_GravityScale: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_Interpolate: 0
+  m_SleepingMode: 1
+  m_CollisionDetection: 0
+  m_Constraints: 0
 --- !u!1 &8353418682447692025
 GameObject:
   m_ObjectHideFlags: 0
@@ -387,7 +422,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2348506899365437165}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Left_Point
   m_TagString: Untagged
   m_Icon: {fileID: 0}
