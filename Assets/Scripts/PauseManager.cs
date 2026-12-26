@@ -58,6 +58,14 @@ public class PauseManager : MonoBehaviour
         }
     }
 
+    /// <summary>게임 창이 포커스를 잃으면(Alt+Tab 등) 자동으로 일시정지</summary>
+    private void OnApplicationFocus(bool hasFocus)
+    {
+#if !UNITY_EDITOR
+        if (!hasFocus && !IsPaused && CanPause && pausePanel != null && settingsPanel != null) PauseGame();
+#endif
+    }
+
     public void PauseGame()
     {
         IsPaused = true;
