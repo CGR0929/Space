@@ -1,14 +1,46 @@
 using UnityEngine;
 
 /// <summary>
-/// 플레이 영역(카메라에 보이는 게임 화면)의 월드 좌표 경계를 제공한다.
-/// 이동 제한, 적·아이템 생성 위치, 화면 밖 총알 회수에 사용한다.
+/// 세로 플레이 영역 (화면 가운데 3:4).
+/// - Viewport: 화면에서 플레이 영역이 차지하는 비율 좌표 (카메라 rect·UI 배치용)
+/// - Bounds  : 플레이 영역의 월드 좌표 경계 (이동 제한, 생성 위치, 화면 밖 판정용)
+/// 월드 경계는 창 크기와 상관없이 항상 같다 (카메라 크기 × 3:4).
 /// </summary>
 public static class Playfield
 {
+    /// <summary>플레이 영역의 가로:세로 비율 (3:4)</summary>
+    public const float Aspect = 0.75f;
+
     private static Camera cachedCamera;
-    private static Rect cachedBounds = new Rect(-8.89f, -5f, 17.78f, 10f);
+    private static Rect cachedBounds = new Rect(-4.5f, -6f, 9f, 12f);
     private static int cachedFrame = -1;
+
+    /// <summary>테스트 캡처용: 0이 아니면 실제 화면 대신 이 크기를 기준으로 배치</summary>
+    public static Vector2Int ScreenSizeOverride { get; set; }
+
+    /// <summary>배치 계산에 쓰는 화면 크기 (픽셀)</summary>
+    public static Vector2 ScreenSize =>
+        ScreenSizeOverride != Vector2Int.zero
+            ? (Vector2)ScreenSizeOverride
+            : new Vector2(Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
+
+    /// <summary>화면 안에서 플레이 영역이 차지하는 사각형 (0~1 비율 좌표)</summary>
+    public static Rect Viewport
+    {
+        get
+        {
+            Vector2 size = ScreenSize;
+            float screenAspect = size.x / size.y;
+            if (screenAspect >= Aspect)
+            {
+                float w = Aspect / screenAspect;
+                return new Rect((1f - w) * 0.5f, 0f, w, 1f);
+            }
+
+            float h = screenAspect / Aspect;
+            return new Rect(0f, (1f - h) * 0.5f, 1f, h);
+        }
+    }
 
     /// <summary>플레이 영역의 월드 좌표 사각형</summary>
     public static Rect Bounds
@@ -22,7 +54,7 @@ public static class Playfield
                 if (cachedCamera != null && cachedCamera.orthographic)
                 {
                     float height = cachedCamera.orthographicSize * 2f;
-                    float width = height * cachedCamera.aspect;
+                    float width = height * Aspect;
                     Vector3 c = cachedCamera.transform.position;
                     cachedBounds = new Rect(c.x - width * 0.5f, c.y - height * 0.5f, width, height);
                 }
@@ -31,18 +63,16 @@ public static class Playfield
         }
     }
 
-    /// <summary>테스트 캡처용: 0이 아니면 실제 화면 대신 이 크기를 기준으로 배치</summary>
-    public static Vector2Int ScreenSizeOverride { get; set; }
+    /// <summary>배치를 다시 계산해야 할 때 호출 (화면 크기 변경 등)</summary>
+    public static event System.Action LayoutChanged;
 
     /// <summary>화면 크기가 바뀌었을 때 경계·배치를 즉시 다시 계산</summary>
     public static void RefreshLayout()
     {
         cachedFrame = -1;
+        cachedCamera = null;
         LayoutChanged?.Invoke();
     }
-
-    /// <summary>배치를 다시 계산해야 할 때 호출 (화면 크기 변경 등)</summary>
-    public static event System.Action LayoutChanged;
 
     public static float Left => Bounds.xMin;
     public static float Right => Bounds.xMax;
@@ -71,5 +101,15 @@ public static class Playfield
     {
         Rect b = Bounds;
         return new Vector2(Mathf.Lerp(b.xMin, b.xMax, nx), Mathf.Lerp(b.yMin, b.yMax, ny));
+    }
+
+    public static Vector2 FromNormalized(Vector2 n) => FromNormalized(n.x, n.y);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        cachedCamera = null;
+        cachedFrame = -1;
+        LayoutChanged = null;
     }
 }

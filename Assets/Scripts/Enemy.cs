@@ -1,18 +1,25 @@
 using UnityEngine;
 
 /// <summary>
-/// 일반 적: 이동 범위 안을 오가며 주기적으로 사격하고, 체력이 0이 되면 폭발한다.
+/// 일반 적: 화면 위에서 내려와 상단 구역을 좌우로 오가며 아래로 사격하고, 체력이 0이 되면 폭발한다.
 /// 일반 스테이지에서는 처치 시 GameManager의 처치 수를 올린다 (보스 스테이지의 잡몹은 제외).
 /// </summary>
 public class Enemy : MonoBehaviour, IDamageable
 {
     [Header("이동")]
+    [Tooltip("좌우 순찰 속도")]
     public float moveSpeed = 3f;
-    public float minY = -4f;
-    public float maxY = 4f;
-    public float minX = -8f;
-    public float maxX = 8f;
+    [Tooltip("진입·방향 전환이 부드러운 정도 (작을수록 빠름)")]
     public float smoothTime = 0.12f;
+    [Tooltip("화면 위에서 자리까지 내려오는 시간 (초)")]
+    public float entryTime = 0.6f;
+    [Tooltip("자리 잡을 높이 범위 (플레이 영역 비율, 아래~위)")]
+    public Vector2 patrolHeight = new Vector2(0.58f, 0.9f);
+    [Tooltip("위아래로 흔들리는 폭")]
+    public float bobAmount = 0.25f;
+    public float bobSpeed = 1.6f;
+    [Tooltip("좌우 가장자리 여유")]
+    public float edgePadding = 0.6f;
 
     [Header("전투·체력")]
     public int maxHealth = 3;
@@ -32,23 +39,40 @@ public class Enemy : MonoBehaviour, IDamageable
     public event System.Action<int> Damaged;
 
     public bool IsAlive => currentHealth > 0;
+    /// <summary>화면 위에서 내려오는 중인지</summary>
+    public bool IsEntering => entering;
 
     private int currentHealth;
     private float fireTimer;
-    private bool movingUp = true;
-    private bool movingRight = true;
-    private Vector3 currentVelocity;
-    private Vector3 velocityRef;
+    private bool entering = true;
+    private Vector2 entryTarget;
+    private Vector2 entryVelocity;
+    private float baseY;
+    private float direction;
+    private float currentSpeedX;
+    private float speedRef;
+    private float bobPhase;
 
     private void Start()
     {
         currentHealth = maxHealth;
-        fireTimer = fireRate;
+        fireTimer = fireRate * Random.Range(0.6f, 1f);
+
+        float targetY = Mathf.Lerp(Playfield.Bottom, Playfield.Top, Random.Range(patrolHeight.x, patrolHeight.y));
+        float targetX = Mathf.Clamp(transform.position.x, Playfield.Left + edgePadding, Playfield.Right - edgePadding);
+        entryTarget = new Vector2(targetX, targetY);
+        baseY = targetY;
+        direction = Random.value < 0.5f ? -1f : 1f;
+        bobPhase = Random.value * Mathf.PI * 2f;
     }
 
     private void Update()
     {
-        Move();
+        if (entering) Enter();
+        else Patrol();
+
+        // 화면 안에 들어온 뒤부터 사격
+        if (entering && transform.position.y > Playfield.Top - 0.5f) return;
 
         fireTimer -= Time.deltaTime;
         if (fireTimer <= 0f)
@@ -58,21 +82,35 @@ public class Enemy : MonoBehaviour, IDamageable
         }
     }
 
-    private void Move()
+    private void Enter()
     {
-        Vector3 targetVelocity = new Vector3(movingRight ? 1f : -1f, movingUp ? 1f : -1f, 0f) * moveSpeed;
-        currentVelocity = Vector3.SmoothDamp(currentVelocity, targetVelocity, ref velocityRef, smoothTime);
+        Vector2 position = Vector2.SmoothDamp(transform.position, entryTarget, ref entryVelocity, entryTime * 0.35f);
+        SetPosition(position);
 
-        Vector3 position = transform.position + currentVelocity * Time.deltaTime;
-        position.x = Mathf.Clamp(position.x, minX, maxX);
-        position.y = Mathf.Clamp(position.y, minY, maxY);
-        transform.position = position;
+        if ((position - entryTarget).sqrMagnitude < 0.0025f)
+            entering = false;
+    }
 
-        if (movingUp && position.y >= maxY) movingUp = false;
-        else if (!movingUp && position.y <= minY) movingUp = true;
+    private void Patrol()
+    {
+        float minX = Playfield.Left + edgePadding;
+        float maxX = Playfield.Right - edgePadding;
+        Vector2 position = transform.position;
 
-        if (movingRight && position.x >= maxX) movingRight = false;
-        else if (!movingRight && position.x <= minX) movingRight = true;
+        if (position.x >= maxX) direction = -1f;
+        else if (position.x <= minX) direction = 1f;
+
+        currentSpeedX = Mathf.SmoothDamp(currentSpeedX, direction * moveSpeed, ref speedRef, smoothTime * 3f);
+        position.x = Mathf.Clamp(position.x + currentSpeedX * Time.deltaTime, minX, maxX);
+
+        bobPhase += bobSpeed * Time.deltaTime;
+        position.y = baseY + Mathf.Sin(bobPhase) * bobAmount;
+        SetPosition(position);
+    }
+
+    private void SetPosition(Vector2 position)
+    {
+        transform.position = new Vector3(position.x, position.y, transform.position.z);
     }
 
     private void Shoot()

@@ -60,7 +60,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7167772223517160376}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 0.14171904, y: 0.14171904, z: 1}
   m_ConstrainProportionsScale: 0
@@ -238,15 +238,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 2.5
-  minY: -4.2
-  maxY: 4.2
-  minX: 1
-  maxX: 8
   smoothTime: 0.12
+  entryTime: 0.6
+  patrolHeight: {x: 0.58, y: 0.9}
+  bobAmount: 0.25
+  bobSpeed: 1.6
+  edgePadding: 0.6
   maxHealth: 3
   explosionEffect: {fileID: 8471294964113794203, guid: 5160c5f72c876be4a814a7d1501c27d3, type: 3}
   bulletPrefab: {fileID: 6598151097064015686, guid: 05f843b560dd3934db2cf4e0a3b1753c, type: 3}
-  fireRate: 0.7
+  fireRate: 1.6
   firePoints:
   - {fileID: 467961859454568161}
   deathSound: {fileID: 8300000, guid: 56a37fb5517ffbb4ab5cc39d3f024ef2, type: 3}

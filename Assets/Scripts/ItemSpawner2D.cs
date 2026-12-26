@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 일정 시간마다 듀얼샷/번개(필살기) 아이템 중 하나를 랜덤 위치에 생성한다.
+/// 일정 시간마다 듀얼샷/번개(필살기) 아이템 중 하나를 플레이 영역 안 랜덤 위치에 생성한다.
 /// </summary>
 public class ItemSpawner2D : MonoBehaviour
 {
@@ -9,11 +9,11 @@ public class ItemSpawner2D : MonoBehaviour
     public GameObject energyItemPrefab;
     public GameObject dualShotItemPrefab;
 
-    [Header("생성 위치 범위")]
-    public float minX = -8f;
-    public float maxX = 8f;
-    public float minY = -4f;
-    public float maxY = 4f;
+    [Header("생성 위치 (플레이 영역 비율)")]
+    [Tooltip("가로 범위 (0~1)")]
+    public Vector2 horizontalRange = new Vector2(0.12f, 0.88f);
+    [Tooltip("세로 범위 (0~1). 플레이어가 닿기 쉬운 중간~아래쪽")]
+    public Vector2 verticalRange = new Vector2(0.18f, 0.55f);
 
     [Header("생성 간격 (초)")]
     public float minSpawnTime = 5f;
@@ -46,7 +46,9 @@ public class ItemSpawner2D : MonoBehaviour
         if (item == null) item = energyItemPrefab != null ? energyItemPrefab : dualShotItemPrefab;
         if (item == null) return;
 
-        Vector2 position = new Vector2(Random.Range(minX, maxX), Random.Range(minY, maxY));
+        Vector2 position = Playfield.FromNormalized(
+            Random.Range(horizontalRange.x, horizontalRange.y),
+            Random.Range(verticalRange.x, verticalRange.y));
         Instantiate(item, position, Quaternion.identity);
     }
 }

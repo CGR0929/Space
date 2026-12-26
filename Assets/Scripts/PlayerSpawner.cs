@@ -1,19 +1,23 @@
 using UnityEngine;
 
 /// <summary>
-/// 게임 시작 시 씬에 있는 플레이어를 시작 위치로 옮긴다.
+/// 게임 시작 시 플레이어를 플레이 영역 아래쪽 가운데로 옮긴다.
 /// </summary>
 public class PlayerSpawner : MonoBehaviour
 {
-    [Header("시작 위치")]
-    public Transform spawnPoint;
+    [Header("시작 위치 (플레이 영역 안의 비율 좌표)")]
+    public Vector2 startPosition = new Vector2(0.5f, 0.14f);
 
     private void Start()
     {
         GameObject player = GameObject.FindGameObjectWithTag("Player");
-        if (player != null && spawnPoint != null)
-            player.transform.position = spawnPoint.position;
-        else
-            GameLog.Warn("PlayerSpawner: Player 또는 시작 위치가 연결되지 않았습니다.");
+        if (player == null)
+        {
+            GameLog.Warn("PlayerSpawner: 씬에서 Player를 찾지 못했습니다.");
+            return;
+        }
+
+        Vector2 p = Playfield.FromNormalized(startPosition);
+        player.transform.position = new Vector3(p.x, p.y, player.transform.position.z);
     }
 }

@@ -225,6 +225,27 @@ public static class PlayTests
     static Step WaitGameplayStart() => S("story/round intro finish", 60f, () =>
         !StoryIntroManager.IsPlaying && !RoundIntroManager.IsPlaying && Time.timeScale > 0.5f);
 
+    /// <summary>플레이어를 가장 가까운 적 아래로 조금씩 이동 (조준 대신)</summary>
+    static void SteerPlayerUnderEnemy()
+    {
+        PlayerController player = Find<PlayerController>();
+        if (player == null) return;
+
+        Enemy target = null;
+        float best = float.MaxValue;
+        foreach (Enemy e in Object.FindObjectsByType<Enemy>())
+        {
+            if (!e.IsAlive || e.IsEntering) continue;
+            float d = Mathf.Abs(e.transform.position.x - player.transform.position.x);
+            if (d < best) { best = d; target = e; }
+        }
+        if (target == null) return;
+
+        Vector3 p = player.transform.position;
+        p.x = Mathf.MoveTowards(p.x, target.transform.position.x, 8f * Time.deltaTime);
+        player.transform.position = p;
+    }
+
     static void MakePlayerTough()
     {
         PlayerHealth player = Find<PlayerHealth>();
@@ -275,9 +296,65 @@ public static class PlayTests
             vars["hp0"] = Find<PlayerHealth>().CurrentHealth;
             return true;
         }),
-        S("player bullet kills an enemy", 60f, () => GameManager.instance != null && GameManager.instance.RemainingEnemies < GameManager.instance.totalEnemies),
+        Check("vertical 3:4 playfield", () =>
+        {
+            Rect b = Playfield.Bounds;
+            Rect vp = Playfield.Viewport;
+            Rect camRect = Camera.main.rect;
+            vars["pf"] = $"bounds={b} viewport={vp} camRect={camRect}";
+            return Mathf.Abs(b.width / b.height - 0.75f) < 0.01f && b.height > b.width &&
+                   Mathf.Abs(camRect.width - vp.width) < 0.001f && Mathf.Abs(camRect.x - vp.x) < 0.001f;
+        }, () => (string)vars["pf"]),
+        S("player stays inside playfield", 3f, () =>
+        {
+            Vector3 p = Find<PlayerController>().transform.position;
+            return Playfield.Bounds.Contains(p);
+        }, () =>
+        {
+            Transform t = Find<PlayerController>().transform;
+            t.position = new Vector3(50f, -50f, t.position.z);
+        }),
+        S("player bullet kills an enemy", 60f, () =>
+        {
+            SteerPlayerUnderEnemy();
+            return GameManager.instance != null && GameManager.instance.RemainingEnemies < GameManager.instance.totalEnemies;
+        }),
+        Check("player bullets fly up", () =>
+        {
+            foreach (PlayerBulletController2D b in Object.FindObjectsByType<PlayerBulletController2D>())
+                if (b.transform.right.y > 0.95f) return true;
+            return false;
+        }),
+        Check("enemies stay inside playfield", () =>
+        {
+            foreach (Enemy e in Object.FindObjectsByType<Enemy>())
+            {
+                if (e.IsEntering) continue;
+                Vector3 p = e.transform.position;
+                if (!Playfield.Bounds.Contains(p) || p.y < Playfield.Bounds.center.y) { vars["bad"] = $"{e.name} at {p}"; return false; }
+            }
+            return true;
+        }, () => vars.TryGetValue("bad", out object v) ? (string)v : ""),
         Capture("combat"),
-        S("enemy bullet hits player", 40f, () => Find<PlayerHealth>().CurrentHealth < (int)vars["hp0"]),
+        S("enemy bullet hits player", 40f, () =>
+        {
+            SteerPlayerUnderEnemy();
+            return Find<PlayerHealth>().CurrentHealth < (int)vars["hp0"];
+        }),
+        S("special laser fires upward", 5f, () =>
+        {
+            LaserBeam laser = Object.FindAnyObjectByType<LaserBeam>();
+            if (laser == null) return false;
+            vars["laserUp"] = laser.transform.right.y;
+            return true;
+        }, () =>
+        {
+            Find<PlayerShooting>().EnableSpecialAttack();
+            Press(Key.Space);
+        }),
+        Wait(0.1f),
+        Capture("laser"),
+        Check("laser points up", () => (float)vars["laserUp"] > 0.95f),
         Check("bullets are pooled", () =>
         {
             int count = Object.FindObjectsByType<PlayerBulletController2D>(FindObjectsInactive.Include).Length;
@@ -304,6 +381,8 @@ public static class PlayTests
         WaitGameplayStart(),
         S("boss enters", 30f, () => Find<Boss>() != null && Find<Boss>().HasEntered(), MakePlayerTough),
         S("boss fires", 15f, () => EnemyBulletController2D.ActiveCount > 0),
+        Check("boss faces down", () => Find<Boss>().transform.right.y < -0.95f || Mathf.Abs(Find<Boss>().transform.eulerAngles.z - 90f) < 1f),
+        S("boss takes damage", 5f, () => Find<Boss>().GetHealthPercent() < 1f, () => Find<Boss>().TakeDamage(25)),
         Wait(1f),
         Capture("boss"),
         S("kill boss", 5f, () =>

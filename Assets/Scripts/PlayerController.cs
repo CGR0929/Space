@@ -1,21 +1,19 @@
 using UnityEngine;
 
 /// <summary>
-/// 플레이어 이동 (키보드·게임패드). 부드럽게 가감속하며 이동 범위 밖으로 나가지 않는다.
+/// 플레이어 이동 (키보드·게임패드). 부드럽게 가감속하며 플레이 영역 밖으로 나가지 않는다.
 /// </summary>
 public class PlayerController : MonoBehaviour
 {
     [Header("이동 속도")]
-    public float moveSpeed = 5f;
+    public float moveSpeed = 7f;
 
-    [Header("이동 제한 범위")]
-    public float minX = -8.5f;
-    public float maxX = 8.5f;
-    public float minY = -4.5f;
-    public float maxY = 4.5f;
+    [Header("이동 제한")]
+    [Tooltip("플레이 영역 가장자리에서 떨어뜨릴 거리 (기체 크기의 절반 정도)")]
+    public Vector2 edgePadding = new Vector2(0.45f, 0.6f);
 
     [Header("스무딩")]
-    public float smoothTime = 0.08f;
+    public float smoothTime = 0.06f;
 
     [Tooltip("스프라이트가 배경 뒤로 가지 않도록 고정하는 Z 값")]
     public float fixedZ = 0.5f;
@@ -32,10 +30,8 @@ public class PlayerController : MonoBehaviour
         Vector3 targetVelocity = new Vector3(input.x, input.y, 0f) * moveSpeed;
         currentVelocity = Vector3.SmoothDamp(currentVelocity, targetVelocity, ref velocityRef, smoothTime);
 
-        Vector3 position = transform.position + currentVelocity * Time.deltaTime;
-        position.x = Mathf.Clamp(position.x, minX, maxX);
-        position.y = Mathf.Clamp(position.y, minY, maxY);
-        position.z = fixedZ;
-        transform.position = position;
+        Vector2 position = transform.position + currentVelocity * Time.deltaTime;
+        position = Playfield.Clamp(position, edgePadding);
+        transform.position = new Vector3(position.x, position.y, fixedZ);
     }
 }

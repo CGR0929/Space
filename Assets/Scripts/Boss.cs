@@ -10,10 +10,13 @@ public class Boss : MonoBehaviour, IDamageable
     private int currentHealth;
 
     [Header("등장")]
-    [Tooltip("보스가 등장해 자리 잡을 위치")]
-    public Vector3 targetPosition;
+    [Tooltip("자리 잡을 위치 (플레이 영역 비율 좌표). 화면 위 바깥에서 내려온다")]
+    public Vector2 targetPosition = new Vector2(0.5f, 0.84f);
+    [Tooltip("화면 위쪽 경계에서 얼마나 위에서 출발할지")]
+    public float spawnAbove = 3.5f;
     public float entrySpeed = 2f;
     private bool hasEntered;
+    private Vector3 entryTarget;
 
     [Header("공격 패턴")]
     [Tooltip("다음 패턴까지의 대기 시간 (초)")]
@@ -39,6 +42,10 @@ public class Boss : MonoBehaviour, IDamageable
     {
         currentHealth = maxHealth;
         hasEntered = false;
+
+        Vector2 target = Playfield.FromNormalized(targetPosition);
+        entryTarget = new Vector3(target.x, target.y, transform.position.z);
+        transform.position = new Vector3(target.x, Playfield.Top + spawnAbove, transform.position.z);
     }
 
     private void Update()
@@ -47,8 +54,8 @@ public class Boss : MonoBehaviour, IDamageable
 
         if (!hasEntered)
         {
-            transform.position = Vector3.MoveTowards(transform.position, targetPosition, entrySpeed * Time.deltaTime);
-            if ((transform.position - targetPosition).sqrMagnitude < 0.0001f) hasEntered = true;
+            transform.position = Vector3.MoveTowards(transform.position, entryTarget, entrySpeed * Time.deltaTime);
+            if ((transform.position - entryTarget).sqrMagnitude < 0.0001f) hasEntered = true;
             return;
         }
 
@@ -66,7 +73,8 @@ public class Boss : MonoBehaviour, IDamageable
     {
         foreach (Transform point in firePoints)
         {
-            if (point != null) Pool.Spawn(bulletPrefabs[index], point.position, Quaternion.identity);
+            // 발사 위치가 보스와 함께 회전해 있으므로 총알도 그 방향(아래)으로
+            if (point != null) Pool.Spawn(bulletPrefabs[index], point.position, point.rotation);
         }
     }
 
