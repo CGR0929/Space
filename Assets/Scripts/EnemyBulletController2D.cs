@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -13,6 +14,23 @@ public class EnemyBulletController2D : MonoBehaviour
     public float lifetime = 5f;
     [Tooltip("총알이 플레이어에게 입히는 데미지")]
     public int damage = 1;
+
+    // [추가] 화면에 있는 적 총알 목록 (보스 처치 시 한 번에 지우기 위함)
+    private static readonly List<EnemyBulletController2D> activeBullets = new List<EnemyBulletController2D>();
+
+    void OnEnable() { activeBullets.Add(this); }
+    void OnDisable() { activeBullets.Remove(this); }
+
+    /// <summary>
+    /// 화면에 남아 있는 적 총알을 모두 제거합니다.
+    /// </summary>
+    public static void DestroyAll()
+    {
+        foreach (EnemyBulletController2D bullet in activeBullets)
+        {
+            if (bullet != null) Destroy(bullet.gameObject);
+        }
+    }
 
     void Start()
     {

@@ -33,6 +33,9 @@ public class PlayerHealth : MonoBehaviour
 
     public void TakeDamage(int damage)
     {
+        // [추가] 보스를 쓰러뜨린 뒤에는 피해를 받지 않음 (엔딩 연출 중 사망 방지)
+        if (BossGameManager.IsBossDefeated) return;
+
         currentHealth -= damage;
         Debug.Log($"💥 데미지 입음: -{damage} → 현재 체력: {currentHealth}");
 

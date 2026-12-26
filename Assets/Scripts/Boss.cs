@@ -171,22 +171,20 @@ public class Boss : MonoBehaviour
             }
         }
 
-        // [수정] 클리어 UI 호출 (FindObjectOfType은 씬에 ClearUIManager가 1개만 있다는 가정 하에 작동)
-        // 참고: FindObjectOfType은 성능에 부하를 줄 수 있으므로,
-        // BossGameManager 같은 싱글톤 매니저를 통해 호출하는 것이 더 좋습니다.
-        ClearUIManager clearUI = FindObjectOfType<ClearUIManager>();
-        if (clearUI != null)
+        // [수정] 보스 처치 이후 진행(폭발 연출 → 엔딩 스토리 → 클리어 화면)은 BossGameManager가 담당
+        if (BossGameManager.instance != null)
         {
-            Debug.Log("🎯 클리어 UI 호출됨!");
-            clearUI.ShowClear();
+            Debug.Log("🎯 BossGameManager에 보스 처치 알림!");
+            BossGameManager.instance.OnBossDefeated();
         }
         else
         {
-            // [수정] BossGameManager를 통한 호출 시도 (대안)
-            if (BossGameManager.instance != null)
+            // BossGameManager가 없는 씬이라면 예전처럼 클리어 UI를 바로 표시
+            ClearUIManager clearUI = FindAnyObjectByType<ClearUIManager>();
+            if (clearUI != null)
             {
-                Debug.Log("🎯 BossGameManager의 클리어 UI 호출!");
-                BossGameManager.instance.OnBossDefeated();
+                Debug.Log("🎯 클리어 UI 호출됨!");
+                clearUI.ShowClear();
             }
             else
             {

@@ -14,6 +14,10 @@ public class PauseManager : MonoBehaviour
 
     void Update()
     {
+        // [추가] 오프닝/엔딩 스토리 중(ESC = 스토리 건너뛰기)이거나 보스를 쓰러뜨린 뒤에는 일시정지하지 않음
+        if (StoryIntroManager.IsPlaying || EndingStoryManager.IsPlaying || BossGameManager.IsBossDefeated)
+            return;
+
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             Debug.Log("✅ ESC 키 입력 감지됨");
