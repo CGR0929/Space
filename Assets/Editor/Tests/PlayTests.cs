@@ -225,6 +225,13 @@ public static class PlayTests
     static Step WaitGameplayStart() => S("story/round intro finish", 60f, () =>
         !StoryIntroManager.IsPlaying && !RoundIntroManager.IsPlaying && Time.timeScale > 0.5f);
 
+    static SpecialItem FindLightning()
+    {
+        foreach (SpecialItem item in Object.FindObjectsByType<SpecialItem>())
+            if (item.type == SpecialItem.ItemType.Lightning) return item;
+        return null;
+    }
+
     /// <summary>플레이어를 가장 가까운 적 아래로 조금씩 이동 (조준 대신)</summary>
     static void SteerPlayerUnderEnemy()
     {
@@ -341,17 +348,34 @@ public static class PlayTests
             SteerPlayerUnderEnemy();
             return Find<PlayerHealth>().CurrentHealth < (int)vars["hp0"];
         }),
+        Check("hit effects spawned", () =>
+            Object.FindObjectsByType<PooledEffect>(FindObjectsInactive.Include).Length > 0 &&
+            Find<CameraShake>() != null),
+        S("energy item spawns", 3f, () => FindLightning() != null, () =>
+        {
+            ItemSpawner2D spawner = Find<ItemSpawner2D>();
+            Object.Instantiate(spawner.energyItemPrefab, Playfield.FromNormalized(0.5f, 0.42f), Quaternion.identity);
+        }),
+        Wait(0.6f),
+        Capture("item"),
+        S("player picks up energy item", 6f, () =>
+        {
+            SpecialItem item = FindLightning();
+            Transform player = Find<PlayerController>().transform;
+            if (item != null)
+                player.position = Vector3.MoveTowards(player.position,
+                    new Vector3(item.transform.position.x, item.transform.position.y, player.position.z), 10f * Time.deltaTime);
+            return Find<PlayerSpecialEnergy>().hasEnergy;
+        }),
+        Wait(0.7f),
+        Capture("ready"),
         S("special laser fires upward", 5f, () =>
         {
             LaserBeam laser = Object.FindAnyObjectByType<LaserBeam>();
             if (laser == null) return false;
             vars["laserUp"] = laser.transform.right.y;
             return true;
-        }, () =>
-        {
-            Find<PlayerShooting>().EnableSpecialAttack();
-            Press(Key.Space);
-        }),
+        }, () => Press(Key.Space)),
         Wait(0.1f),
         Capture("laser"),
         Check("laser points up", () => (float)vars["laserUp"] > 0.95f),
@@ -379,6 +403,8 @@ public static class PlayTests
     static List<Step> BossScenario() => new List<Step>
     {
         WaitGameplayStart(),
+        Wait(0.8f),
+        Capture("warning"),
         S("boss enters", 30f, () => Find<Boss>() != null && Find<Boss>().HasEntered(), MakePlayerTough),
         S("boss fires", 15f, () => EnemyBulletController2D.ActiveCount > 0),
         Check("boss faces down", () => Find<Boss>().transform.right.y < -0.95f || Mathf.Abs(Find<Boss>().transform.eulerAngles.z - 90f) < 1f),
@@ -392,6 +418,9 @@ public static class PlayTests
             vars["deathTime"] = EditorApplication.timeSinceStartup;
             return BossGameManager.IsBossDefeated;
         }),
+        Check("slow motion during boss explosion", () => Time.timeScale < 0.5f && Time.timeScale > 0f),
+        Wait(0.45f),
+        Capture("boss_death"),
         S("ending starts", 10f, () =>
         {
             if (!EndingStoryManager.IsPlaying) return false;

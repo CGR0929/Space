@@ -45,6 +45,7 @@ GameObject:
   - component: {fileID: 2344468107127933250}
   - component: {fileID: 7672240649268928983}
   - component: {fileID: 8620361250803293029}
+  - component: {fileID: 7331265962619656258}
   m_Layer: 7
   m_Name: Enemy 1
   m_TagString: Enemy
@@ -244,6 +245,7 @@ MonoBehaviour:
   bobAmount: 0.25
   bobSpeed: 1.6
   edgePadding: 0.6
+  hitKick: 0.12
   maxHealth: 3
   explosionEffect: {fileID: 8471294964113794203, guid: 5160c5f72c876be4a814a7d1501c27d3, type: 3}
   bulletPrefab: {fileID: 6598151097064015686, guid: 05f843b560dd3934db2cf4e0a3b1753c, type: 3}
@@ -400,3 +402,17 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 0
+--- !u!114 &7331265962619656258
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7167772223517160376}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae813e26a169e3342bba3d6cc8ae6588, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HitFlash
+  flashColor: {r: 1, g: 1, b: 1, a: 1}
+  duration: 0.09

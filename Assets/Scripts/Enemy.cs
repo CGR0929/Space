@@ -20,6 +20,8 @@ public class Enemy : MonoBehaviour, IDamageable
     public float bobSpeed = 1.6f;
     [Tooltip("좌우 가장자리 여유")]
     public float edgePadding = 0.6f;
+    [Tooltip("맞았을 때 위로 밀리는 거리")]
+    public float hitKick = 0.12f;
 
     [Header("전투·체력")]
     public int maxHealth = 3;
@@ -52,6 +54,7 @@ public class Enemy : MonoBehaviour, IDamageable
     private float currentSpeedX;
     private float speedRef;
     private float bobPhase;
+    private float kick;
 
     private void Start()
     {
@@ -68,6 +71,7 @@ public class Enemy : MonoBehaviour, IDamageable
 
     private void Update()
     {
+        kick = Mathf.MoveTowards(kick, 0f, 1.5f * Time.deltaTime);
         if (entering) Enter();
         else Patrol();
 
@@ -104,7 +108,7 @@ public class Enemy : MonoBehaviour, IDamageable
         position.x = Mathf.Clamp(position.x + currentSpeedX * Time.deltaTime, minX, maxX);
 
         bobPhase += bobSpeed * Time.deltaTime;
-        position.y = baseY + Mathf.Sin(bobPhase) * bobAmount;
+        position.y = baseY + Mathf.Sin(bobPhase) * bobAmount + kick;
         SetPosition(position);
     }
 
@@ -135,13 +139,18 @@ public class Enemy : MonoBehaviour, IDamageable
         if (!IsAlive) return;
 
         currentHealth -= damage;
+        kick = hitKick;
         Damaged?.Invoke(damage);
         if (currentHealth <= 0) Die();
     }
 
     private void Die()
     {
-        if (explosionEffect != null) Pool.Spawn(explosionEffect, transform.position, Quaternion.identity);
+        Vector3 position = transform.position;
+        if (explosionEffect != null) Pool.Spawn(explosionEffect, position, Quaternion.identity);
+        Effects.Sparks(position);
+        Effects.Shockwave(position, 1.8f, new Color(1f, 0.7f, 0.35f, 0.8f), 0.3f);
+        CameraShake.Add(0.18f);
         if (deathSound != null) BGMManager.Instance?.PlaySFX(deathSound);
 
         // 보스 스테이지의 잡몹은 스테이지 진행에 영향을 주지 않음

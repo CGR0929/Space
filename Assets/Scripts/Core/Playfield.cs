@@ -55,7 +55,7 @@ public static class Playfield
                 {
                     float height = cachedCamera.orthographicSize * 2f;
                     float width = height * Aspect;
-                    Vector3 c = cachedCamera.transform.position;
+                    Vector3 c = cachedCamera.transform.position - CameraShake.Offset;
                     cachedBounds = new Rect(c.x - width * 0.5f, c.y - height * 0.5f, width, height);
                 }
             }

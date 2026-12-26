@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -32,6 +33,16 @@ public class Boss : MonoBehaviour, IDamageable
 
     [Header("사운드")]
     public AudioClip deathSound;
+
+    [Header("처치 연출")]
+    [Tooltip("연쇄 폭발이 이어지는 시간 (실제 시간, 초). BossGameManager의 엔딩 대기보다 짧아야 함")]
+    public float deathChainDuration = 1f;
+    [Tooltip("연쇄 폭발 동안의 시간 배율 (슬로 모션)")]
+    public float deathSlowMotion = 0.3f;
+    [Tooltip("연쇄 폭발 하나의 크기 배율 (최소~최대, 폭발 프리팹 크기 기준)")]
+    public Vector2 chainExplosionSize = new Vector2(0.16f, 0.3f);
+    [Tooltip("마지막 큰 폭발의 크기 배율")]
+    public float finalExplosionSize = 0.85f;
 
     /// <summary>피해를 입을 때마다 호출 (피격 연출용)</summary>
     public event System.Action<int> Damaged;
@@ -93,8 +104,7 @@ public class Boss : MonoBehaviour, IDamageable
     private void Die()
     {
         currentHealth = 0;
-
-        if (explosionEffect != null) Pool.Spawn(explosionEffect, transform.position, Quaternion.identity);
+        foreach (Collider2D c in GetComponentsInChildren<Collider2D>()) c.enabled = false;
         if (deathSound != null) BGMManager.Instance?.PlaySFX(deathSound);
 
         // 처치 이후 진행(폭발 연출 → 엔딩 스토리 → 클리어 화면)은 BossGameManager가 담당
@@ -108,7 +118,63 @@ public class Boss : MonoBehaviour, IDamageable
             if (clearUI != null) clearUI.ShowClear();
         }
 
+        StartCoroutine(DeathSequence());
+    }
+
+    /// <summary>슬로 모션 속 연쇄 폭발 → 큰 폭발과 번쩍임 후 사라짐</summary>
+    private IEnumerator DeathSequence()
+    {
+        SpriteRenderer sr = GetComponent<SpriteRenderer>();
+        HitFlash flash = GetComponent<HitFlash>();
+        Bounds area = sr != null ? sr.bounds : new Bounds(transform.position, Vector3.one * 3f);
+        Vector3 basePosition = transform.position;
+
+        bool slowMotion = Mathf.Approximately(Time.timeScale, 1f);
+        if (slowMotion) Time.timeScale = deathSlowMotion;
+        ScreenFlash.Flash(Color.white, 0.5f, 0.2f);
+
+        float elapsed = 0f;
+        int count = 0;
+        while (elapsed < deathChainDuration)
+        {
+            Vector3 p = new Vector3(
+                Random.Range(area.min.x, area.max.x) * 0.7f + area.center.x * 0.3f,
+                Random.Range(area.min.y, area.max.y) * 0.7f + area.center.y * 0.3f,
+                basePosition.z - 0.1f);
+            SpawnExplosion(p, Random.Range(chainExplosionSize.x, chainExplosionSize.y));
+            Effects.Sparks(p, 0.8f);
+            CameraShake.Add(0.22f);
+            if (flash != null) flash.Flash(0.7f);
+            if (deathSound != null && count % 3 == 2) BGMManager.Instance?.PlaySFX(deathSound, 0.5f);
+
+            // 흔들리며 조금씩 가라앉음
+            transform.position = basePosition + (Vector3)(Random.insideUnitCircle * 0.08f) + Vector3.down * (elapsed * 0.3f);
+
+            const float interval = 0.08f;
+            elapsed += interval;
+            count++;
+            yield return new WaitForSecondsRealtime(interval);
+        }
+
+        // 엔딩이 시간을 멈췄으면 건드리지 않음
+        if (slowMotion && Mathf.Approximately(Time.timeScale, deathSlowMotion)) Time.timeScale = 1f;
+
+        Vector3 center = area.center;
+        SpawnExplosion(center, finalExplosionSize);
+        Effects.Sparks(center, 2.2f);
+        Effects.Shockwave(center, 10f, new Color(1f, 0.85f, 0.6f, 1f), 0.6f);
+        Effects.Glow(center, 8f, Color.white, 0.35f);
+        ScreenFlash.Flash(Color.white, 0.85f, 0.6f);
+        CameraShake.Add(1f);
+
         Destroy(gameObject);
+    }
+
+    private void SpawnExplosion(Vector3 position, float size)
+    {
+        if (explosionEffect == null) return;
+        GameObject go = Pool.Spawn(explosionEffect, position, Quaternion.identity);
+        if (go != null && go.TryGetComponent(out ExplosionEffect2D fx)) fx.SetSizeMultiplier(size);
     }
 
     /// <summary>현재 체력 비율 (0~1)</summary>

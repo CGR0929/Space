@@ -375,6 +375,7 @@ GameObject:
   - component: {fileID: 184986832}
   - component: {fileID: 184986831}
   - component: {fileID: 184986833}
+  - component: {fileID: 184986834}
   m_Layer: 5
   m_Name: SettingsPanel
   m_TagString: Untagged
@@ -459,6 +460,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuAutoSelect
   firstSelected: {fileID: 2005844709}
+--- !u!114 &184986834
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 184986829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05799688b7b47924bb6e2caab3bf3b90, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PanelPop
+  fadeAlpha: 1
+  fromScale: 0.92
+  duration: 0.22
 --- !u!1 &200425706
 GameObject:
   m_ObjectHideFlags: 0
@@ -1131,6 +1147,7 @@ GameObject:
   - component: {fileID: 653139932}
   - component: {fileID: 653139931}
   - component: {fileID: 653139934}
+  - component: {fileID: 653139935}
   m_Layer: 5
   m_Name: ManualPanel
   m_TagString: Untagged
@@ -1212,6 +1229,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuAutoSelect
   firstSelected: {fileID: 328258323}
+--- !u!114 &653139935
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 653139930}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 05799688b7b47924bb6e2caab3bf3b90, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PanelPop
+  fadeAlpha: 1
+  fromScale: 0.92
+  duration: 0.22
 --- !u!1 &658592317
 GameObject:
   m_ObjectHideFlags: 0
@@ -3065,6 +3097,7 @@ GameObject:
   - component: {fileID: 1993622696}
   - component: {fileID: 1993622695}
   - component: {fileID: 1993622699}
+  - component: {fileID: 1993622700}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -3175,6 +3208,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuAutoSelect
   firstSelected: {fileID: 1823544458}
+--- !u!114 &1993622700
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1993622694}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c17438954aa09bb42b05e362e996d7f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StaggerIn
+  items:
+  - {fileID: 1823544457}
+  - {fileID: 1247797508}
+  - {fileID: 1413496173}
+  delay: 0.2
+  stagger: 0.08
+  duration: 0.45
+  offset: {x: 0, y: -50}
 --- !u!1 &1996545048
 GameObject:
   m_ObjectHideFlags: 0

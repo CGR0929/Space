@@ -56,6 +56,26 @@ public class EnemyBulletController2D : MonoBehaviour
         }
     }
 
+    /// <summary>세로 띠(가운데 x, 반폭, 아래 끝 y) 안의 적 총알을 회수 (레이저가 탄을 지움)</summary>
+    public static int DespawnInStrip(float centerX, float halfWidth, float minY)
+    {
+        int count = 0;
+        for (int i = activeBullets.Count - 1; i >= 0; i--)
+        {
+            if (i >= activeBullets.Count) continue;
+            EnemyBulletController2D bullet = activeBullets[i];
+            if (bullet == null) continue;
+            Vector3 p = bullet.transform.position;
+            if (Mathf.Abs(p.x - centerX) <= halfWidth && p.y >= minY)
+            {
+                Effects.Impact(p, new Color(1f, 0.85f, 0.4f));
+                Pool.Despawn(bullet.gameObject);
+                count++;
+            }
+        }
+        return count;
+    }
+
     private void Update()
     {
         transform.position += (Vector3)(velocity * Time.deltaTime);

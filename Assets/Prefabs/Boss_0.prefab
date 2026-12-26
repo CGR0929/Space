@@ -44,6 +44,7 @@ GameObject:
   - component: {fileID: 3498278335301038520}
   - component: {fileID: 3598575032687466327}
   - component: {fileID: 6936769949151794453}
+  - component: {fileID: 6043811003634661069}
   m_Layer: 7
   m_Name: Boss_0
   m_TagString: Enemy
@@ -519,6 +520,8 @@ MonoBehaviour:
   - {fileID: 790030390244087371}
   - {fileID: 4515806024141648266}
   deathSound: {fileID: 0}
+  deathChainDuration: 1
+  deathSlowMotion: 0.3
 --- !u!50 &6936769949151794453
 Rigidbody2D:
   serializedVersion: 5
@@ -546,6 +549,20 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 0
+--- !u!114 &6043811003634661069
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6305457564702354233}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ae813e26a169e3342bba3d6cc8ae6588, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HitFlash
+  flashColor: {r: 1, g: 1, b: 1, a: 1}
+  duration: 0.09
 --- !u!1 &7919736293921637090
 GameObject:
   m_ObjectHideFlags: 0

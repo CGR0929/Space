@@ -35,6 +35,7 @@ public class PlayerBulletController2D : MonoBehaviour
 
         target.TakeDamage(damage);
         if (hitEffect != null) Pool.Spawn(hitEffect, transform.position, Quaternion.identity);
+        else Effects.Impact(transform.position);
         Pool.Despawn(gameObject);
     }
 }

@@ -90,7 +90,10 @@ public class PlayerShooting : MonoBehaviour
         if (energy != null) energy.ConsumeEnergy();
 
         if (laserPrefab != null && laserFirePoint != null)
-            Instantiate(laserPrefab, laserFirePoint.position, laserFirePoint.rotation);
+        {
+            GameObject laser = Instantiate(laserPrefab, laserFirePoint.position, laserFirePoint.rotation);
+            if (laser.TryGetComponent(out LaserBeam beam)) beam.follow = laserFirePoint;
+        }
         LaserFired?.Invoke();
     }
 

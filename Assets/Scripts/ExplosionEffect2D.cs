@@ -15,6 +15,7 @@ public class ExplosionEffect2D : MonoBehaviour
     private Color[] baseColors;
     private Vector3 initialScale;
     private bool initialized;
+    private float sizeMultiplier = 1f;
 
     private void Awake()
     {
@@ -29,6 +30,7 @@ public class ExplosionEffect2D : MonoBehaviour
     {
         if (!initialized) return;
         time = 0f;
+        sizeMultiplier = 1f;
         transform.localScale = initialScale;
         Apply(0f);
     }
@@ -42,6 +44,13 @@ public class ExplosionEffect2D : MonoBehaviour
         if (time >= duration) Pool.Despawn(gameObject);
     }
 
+    /// <summary>이번 폭발의 크기 배율 (풀에서 꺼낸 직후 호출)</summary>
+    public void SetSizeMultiplier(float multiplier)
+    {
+        sizeMultiplier = multiplier;
+        Apply(Mathf.Clamp01(time / duration));
+    }
+
     private void Apply(float t)
     {
         float a = alphaCurve.Evaluate(t);
@@ -53,6 +62,8 @@ public class ExplosionEffect2D : MonoBehaviour
         }
 
         if (scaleEase)
-            transform.localScale = Vector3.Lerp(initialScale, initialScale * scaleMultiplier, Mathf.SmoothStep(0f, 1f, t));
+            transform.localScale = Vector3.Lerp(initialScale, initialScale * scaleMultiplier, Mathf.SmoothStep(0f, 1f, t)) * sizeMultiplier;
+        else
+            transform.localScale = initialScale * sizeMultiplier;
     }
 }

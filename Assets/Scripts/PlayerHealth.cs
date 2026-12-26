@@ -59,8 +59,13 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     {
         currentHealth = 0;
 
+        Vector3 position = transform.position;
         if (explosionEffectPrefab != null)
-            Pool.Spawn(explosionEffectPrefab, transform.position, Quaternion.identity);
+            Pool.Spawn(explosionEffectPrefab, position, Quaternion.identity);
+        Effects.Sparks(position, 1.5f);
+        Effects.Shockwave(position, 3.5f, new Color(0.5f, 0.85f, 1f, 0.9f), 0.45f);
+        ScreenFlash.Flash(new Color(1f, 0.25f, 0.2f), 0.35f, 0.4f);
+        CameraShake.Add(0.6f);
         if (explosionClip != null)
             BGMManager.Instance?.PlaySFX(explosionClip);
 

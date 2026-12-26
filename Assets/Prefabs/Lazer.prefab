@@ -82,7 +82,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 888964049
   m_SortingLayer: 1
-  m_SortingOrder: 0
+  m_SortingOrder: 5
   m_MaskInteraction: 0
   m_Sprite: {fileID: 3443285870673147814, guid: 5d1c2b42c7c4f094f9f38d8dad2c2e7e, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -319,9 +319,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7fb5d37088975624097708fa69723d35, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  duration: 0.3
-  warmup: 0.12
-  cooldown: 0.18
+  duration: 0.9
+  warmup: 0.1
+  cooldown: 0.3
   damage: 999
   bossDamage: 12
   scaleEase: 1
@@ -375,6 +375,8 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  follow: {fileID: 0}
+  bulletClearHalfWidth: 0.8
 --- !u!50 &-3888937489605561671
 Rigidbody2D:
   serializedVersion: 5
