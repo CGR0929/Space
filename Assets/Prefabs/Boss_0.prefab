@@ -506,22 +506,168 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0835f4da8b0173d41ac0d33d62fc626c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 100
+  maxHealth: 200
   targetPosition: {x: 0.5, y: 0.86}
   spawnAbove: 3.5
   entrySpeed: 2
-  patternInterval: 3
-  explosionEffect: {fileID: 0}
-  bulletPrefabs:
-  - {fileID: 6598151097064015686, guid: 191eae9ad422e5d49818402bdf0cf47e, type: 3}
-  - {fileID: 6694949928203335051, guid: bc602ca58167e484ab6e4dbe580ec584, type: 3}
-  - {fileID: 4073807775289643675, guid: 8ae460bc8d0f1a042a592323ec0e64ff, type: 3}
+  phases:
+  - name: "Phase 1 - \uC870\uC900\xB7\uC9C1\uC120"
+    healthBelow: 1
+    moveAmplitude: 0
+    moveSpeed: 0.8
+    speedMultiplier: 1
+    patterns:
+    - type: 5
+      bullet: 2
+      count: 0
+      spread: 0
+      speed: 6
+      repeat: 3
+      interval: 0.28
+      rotateStep: 0
+      waveAmplitude: 0.7
+      waveFrequency: 1
+      delayAfter: 0.6
+    - type: 0
+      bullet: 0
+      count: 3
+      spread: 24
+      speed: 4.5
+      repeat: 3
+      interval: 0.4
+      rotateStep: 0
+      waveAmplitude: 0.7
+      waveFrequency: 1
+      delayAfter: 0.9
+    - type: 1
+      bullet: 1
+      count: 7
+      spread: 70
+      speed: 3.6
+      repeat: 2
+      interval: 0.55
+      rotateStep: 0
+      waveAmplitude: 0.7
+      waveFrequency: 1
+      delayAfter: 1
+  - name: "Phase 2 - \uBD80\uCC44\uAF34\xB7\uC6D0\uD615"
+    healthBelow: 0.66
+    moveAmplitude: 1.6
+    moveSpeed: 0.7
+    speedMultiplier: 1
+    patterns:
+    - type: 2
+      bullet: 0
+      count: 16
+      spread: 0
+      speed: 3.4
+      repeat: 3
+      interval: 0.45
+      rotateStep: 11.25
+      waveAmplitude: 0.7
+      waveFrequency: 1
+      delayAfter: 0.8
+    - type: 1
+      bullet: 1
+      count: 9
+      spread: 90
+      speed: 4
+      repeat: 3
+      interval: 0.4
+      rotateStep: 0
+      waveAmplitude: 0.7
+      waveFrequency: 1
+      delayAfter: 0.6
+    - type: 0
+      bullet: 3
+      count: 5
+      spread: 40
+      speed: 6
+      repeat: 2
+      interval: 0.3
+      rotateStep: 0
+      waveAmplitude: 0.7
+      waveFrequency: 1
+      delayAfter: 0.9
+    - type: 4
+      bullet: 1
+      count: 5
+      spread: 60
+      speed: 3
+      repeat: 3
+      interval: 0.5
+      rotateStep: 0
+      waveAmplitude: 0.6
+      waveFrequency: 1
+      delayAfter: 0.9
+  - name: "Phase 3 - \uB098\uC120\xB7\uBB3C\uACB0"
+    healthBelow: 0.33
+    moveAmplitude: 2
+    moveSpeed: 1
+    speedMultiplier: 1.1
+    patterns:
+    - type: 3
+      bullet: 1
+      count: 3
+      spread: 0
+      speed: 3.4
+      repeat: 30
+      interval: 0.08
+      rotateStep: 13
+      waveAmplitude: 0.7
+      waveFrequency: 1
+      delayAfter: 0.6
+    - type: 0
+      bullet: 0
+      count: 5
+      spread: 36
+      speed: 5
+      repeat: 3
+      interval: 0.25
+      rotateStep: 0
+      waveAmplitude: 0.7
+      waveFrequency: 1
+      delayAfter: 0.5
+    - type: 2
+      bullet: 0
+      count: 20
+      spread: 0
+      speed: 3.2
+      repeat: 4
+      interval: 0.35
+      rotateStep: 9
+      waveAmplitude: 0.7
+      waveFrequency: 1
+      delayAfter: 0.6
+    - type: 4
+      bullet: 1
+      count: 7
+      spread: 80
+      speed: 3.4
+      repeat: 4
+      interval: 0.4
+      rotateStep: 0
+      waveAmplitude: 0.7
+      waveFrequency: 1.1
+      delayAfter: 0.8
+  bullets:
+  - {fileID: 5626150243838307467, guid: 2a47d63344cac9649b07280a963e3f2e, type: 3}
+  - {fileID: 6664644221627614182, guid: 2de05f75312144241abf477cd914220c, type: 3}
+  - {fileID: 6694949928203335051, guid: bb48927f72803d548bc89e3f550fff3e, type: 3}
+  - {fileID: 6598151097064015686, guid: 7d9bced061aed454f9ca8e0d82a278d0, type: 3}
   firePoints:
   - {fileID: 790030390244087371}
   - {fileID: 4515806024141648266}
+  muzzleOffset: {x: 0, y: -2.1}
+  firstAttackDelay: 0.8
+  phaseTransitionTime: 1
+  prewarmBullets: 80
+  explosionEffect: {fileID: 0}
   deathSound: {fileID: 0}
   deathChainDuration: 1
   deathSlowMotion: 0.3
+  chainExplosionSize: {x: 0.16, y: 0.3}
+  finalExplosionSize: 0.85
 --- !u!50 &6936769949151794453
 Rigidbody2D:
   serializedVersion: 5
@@ -563,6 +709,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HitFlash
   flashColor: {r: 1, g: 1, b: 1, a: 1}
   duration: 0.09
+  hitStrength: 0.5
 --- !u!1 &7919736293921637090
 GameObject:
   m_ObjectHideFlags: 0

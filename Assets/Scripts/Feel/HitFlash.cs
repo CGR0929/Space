@@ -10,6 +10,8 @@ public class HitFlash : MonoBehaviour
     public Color flashColor = Color.white;
     [Tooltip("번쩍임이 사라지는 시간 (초)")]
     public float duration = 0.09f;
+    [Tooltip("맞았을 때 번쩍이는 세기 (0~1). 계속 맞는 보스는 낮게")]
+    [Range(0f, 1f)] public float hitStrength = 1f;
 
     private static readonly int AmountId = Shader.PropertyToID("_FlashAmount");
     private static readonly int ColorId = Shader.PropertyToID("_FlashColor");
@@ -35,7 +37,7 @@ public class HitFlash : MonoBehaviour
         enabled = false;
     }
 
-    private void OnDamaged(int damage) => Flash();
+    private void OnDamaged(int damage) => Flash(hitStrength);
 
     public void Flash(float amount = 1f)
     {

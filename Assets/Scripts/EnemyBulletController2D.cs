@@ -22,11 +22,22 @@ public class EnemyBulletController2D : MonoBehaviour
     private Vector2 velocity;
     private float despawnTime;
 
+    // 물결탄: 진행 방향의 수직으로 흔들림
+    private Vector2 basePosition;
+    private Vector2 waveAxis;
+    private float waveAmplitude;
+    private float waveFrequency;
+    private float wavePhase;
+    private float age;
+
     private void OnEnable()
     {
         activeBullets.Add(this);
         velocity = -transform.right * speed;
         despawnTime = Time.time + lifetime;
+        basePosition = transform.position;
+        waveAmplitude = 0f;
+        age = 0f;
     }
 
     private void OnDisable()
@@ -39,20 +50,33 @@ public class EnemyBulletController2D : MonoBehaviour
     {
         direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.down;
         velocity = direction * launchSpeed;
+        basePosition = transform.position;
 
         // 총알 그림은 왼쪽(-right)이 앞쪽
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 180f;
         transform.rotation = Quaternion.Euler(0f, 0f, angle);
     }
 
-    /// <summary>화면에 남은 적 총알을 모두 회수</summary>
-    public static void DespawnAll()
+    /// <summary>좌우로 물결치며 날아가게 (Launch 뒤에 호출)</summary>
+    public void SetWave(float amplitude, float frequency, float phase = 0f)
+    {
+        waveAmplitude = amplitude;
+        waveFrequency = frequency;
+        wavePhase = phase;
+        Vector2 d = velocity.sqrMagnitude > 0.0001f ? velocity.normalized : Vector2.down;
+        waveAxis = new Vector2(-d.y, d.x);
+    }
+
+    /// <summary>화면에 남은 적 총알을 모두 회수 (withEffect면 자리마다 작은 불꽃)</summary>
+    public static void DespawnAll(bool withEffect = false)
     {
         for (int i = activeBullets.Count - 1; i >= 0; i--)
         {
             if (i >= activeBullets.Count) continue;
             EnemyBulletController2D bullet = activeBullets[i];
-            if (bullet != null) Pool.Despawn(bullet.gameObject);
+            if (bullet == null) continue;
+            if (withEffect) Effects.Impact(bullet.transform.position, new Color(1f, 0.6f, 0.5f));
+            Pool.Despawn(bullet.gameObject);
         }
     }
 
@@ -78,7 +102,13 @@ public class EnemyBulletController2D : MonoBehaviour
 
     private void Update()
     {
-        transform.position += (Vector3)(velocity * Time.deltaTime);
+        float dt = Time.deltaTime;
+        age += dt;
+        basePosition += velocity * dt;
+        Vector2 p = basePosition;
+        if (waveAmplitude > 0f)
+            p += waveAxis * (Mathf.Sin((age * waveFrequency) * Mathf.PI * 2f + wavePhase) * waveAmplitude);
+        transform.position = new Vector3(p.x, p.y, transform.position.z);
 
         if (Time.time >= despawnTime || Playfield.IsOutside(transform.position, 1.5f))
             Pool.Despawn(gameObject);

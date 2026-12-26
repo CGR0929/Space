@@ -225,6 +225,22 @@ public static class PlayTests
     static Step WaitGameplayStart() => S("story/round intro finish", 60f, () =>
         !StoryIntroManager.IsPlaying && !RoundIntroManager.IsPlaying && Time.timeScale > 0.5f);
 
+    static int CountBullets(string namePrefix)
+    {
+        int n = 0;
+        foreach (EnemyBulletController2D b in Object.FindObjectsByType<EnemyBulletController2D>())
+            if (b.name.StartsWith(namePrefix)) n++;
+        return n;
+    }
+
+    /// <summary>보스 체력을 목표 비율까지 깎음 (무적 중이면 다음 프레임에 다시 시도됨)</summary>
+    static void DamageBossTo(float ratio)
+    {
+        Boss boss = Find<Boss>();
+        int damage = Mathf.CeilToInt((boss.GetHealthPercent() - ratio) * boss.maxHealth);
+        if (damage > 0) boss.TakeDamage(damage);
+    }
+
     static SpecialItem FindLightning()
     {
         foreach (SpecialItem item in Object.FindObjectsByType<SpecialItem>())
@@ -411,6 +427,41 @@ public static class PlayTests
         S("boss takes damage", 5f, () => Find<Boss>().GetHealthPercent() < 1f, () => Find<Boss>().TakeDamage(25)),
         Wait(1f),
         Capture("boss"),
+        S("boss fires orb patterns", 12f, () => CountBullets("BossOrb") > 0),
+        Check("hp bar has phase ticks", () =>
+        {
+            GameObject ticks = GameObject.Find("PhaseTicks");
+            return ticks != null && ticks.transform.childCount == 2;
+        }),
+        S("phase 2 starts below 66%", 5f, () =>
+        {
+            vars["bulletsAfterPhase"] = EnemyBulletController2D.ActiveCount;
+            return Find<Boss>().PhaseIndex == 1;
+        }, () => DamageBossTo(0.6f)),
+        Check("phase change clears bullets and blocks damage", () =>
+        {
+            Boss boss = Find<Boss>();
+            float before = boss.GetHealthPercent();
+            boss.TakeDamage(10);
+            Log($"bullets after phase change: {vars["bulletsAfterPhase"]}, invulnerable: {boss.IsInvulnerable}");
+            return boss.IsInvulnerable && Mathf.Approximately(before, boss.GetHealthPercent()) && (int)vars["bulletsAfterPhase"] <= 1;
+        }),
+        Wait(0.5f),
+        Capture("phase_change"),
+        S("phase 2 attacks after transition", 8f, () => !Find<Boss>().IsInvulnerable && CountBullets("Boss") + CountBullets("EnemyBullet") > 6),
+        Wait(1.5f),
+        Capture("phase2"),
+        S("phase 3 starts below 33%", 8f, () =>
+        {
+            Boss boss = Find<Boss>();
+            vars["p3x"] = boss.transform.position.x;
+            return boss.PhaseIndex == 2;
+        }, () => DamageBossTo(0.3f)),
+        Wait(1.2f),
+        S("phase 3 spiral fires", 6f, () => CountBullets("BossOrbSmall") > 20),
+        Wait(1.2f),
+        Capture("phase3"),
+        Check("boss moves side to side", () => Mathf.Abs(Find<Boss>().transform.position.x - (float)vars["p3x"]) > 0.15f),
         S("kill boss", 5f, () =>
         {
             Boss boss = Find<Boss>();

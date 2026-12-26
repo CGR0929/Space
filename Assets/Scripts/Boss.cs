@@ -2,12 +2,13 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// 보스: 등장 연출 후 공격 패턴을 반복하고, 체력이 0이 되면 BossGameManager에 알린다.
+/// 보스: 위에서 내려와 자리를 잡은 뒤 체력에 따라 페이즈별 탄막을 쏜다.
+/// 페이즈가 바뀔 때는 잠깐 무적이 되며 화면의 탄을 지우고, 체력이 0이 되면 BossGameManager에 알린다.
 /// </summary>
 public class Boss : MonoBehaviour, IDamageable
 {
     [Header("체력")]
-    public int maxHealth = 100;
+    public int maxHealth = 200;
     private int currentHealth;
 
     [Header("등장")]
@@ -19,17 +20,24 @@ public class Boss : MonoBehaviour, IDamageable
     private bool hasEntered;
     private Vector3 entryTarget;
 
-    [Header("공격 패턴")]
-    [Tooltip("다음 패턴까지의 대기 시간 (초)")]
-    public float patternInterval = 1f;
-    private float patternTimer;
-    private int currentPattern;
-
-    [Header("이펙트 및 탄환")]
-    public GameObject explosionEffect;
-    [Tooltip("패턴 순서대로 발사할 총알 프리팹")]
-    public GameObject[] bulletPrefabs;
+    [Header("페이즈·탄막")]
+    [Tooltip("체력 비율에 따라 바뀌는 페이즈 (첫 페이즈의 healthBelow는 1)")]
+    public BossPhase[] phases;
+    [Tooltip("탄막에 쓰는 총알 프리팹 (패턴의 bullet 번호)")]
+    public GameObject[] bullets;
+    [Tooltip("정면 사격(Volley) 위치")]
     public Transform[] firePoints;
+    [Tooltip("탄막이 나가는 위치 (보스 중심 기준, 월드 단위)")]
+    public Vector2 muzzleOffset = new Vector2(0f, -2f);
+    [Tooltip("등장 후 첫 공격까지 대기 (초)")]
+    public float firstAttackDelay = 0.8f;
+    [Tooltip("페이즈 전환 중 무적 시간 (초)")]
+    public float phaseTransitionTime = 1f;
+    [Tooltip("총알 미리 만들어 둘 개수 (종류별)")]
+    public int prewarmBullets = 80;
+
+    [Header("이펙트")]
+    public GameObject explosionEffect;
 
     [Header("사운드")]
     public AudioClip deathSound;
@@ -46,17 +54,42 @@ public class Boss : MonoBehaviour, IDamageable
 
     /// <summary>피해를 입을 때마다 호출 (피격 연출용)</summary>
     public event System.Action<int> Damaged;
+    /// <summary>페이즈가 바뀔 때 호출 (새 페이즈 번호, 0부터)</summary>
+    public event System.Action<int> PhaseChanged;
 
     public bool IsAlive => currentHealth > 0;
+    public int PhaseIndex => phaseIndex;
+    public bool IsInvulnerable => invulnerable;
+
+    private int phaseIndex;
+    private bool invulnerable;
+    private Coroutine attackRoutine;
+    private Transform player;
+    private HitFlash hitFlash;
+    private Vector3 baseScale;
+    private float moveTime;
+    private float moveAmplitude;
+    private float spiralAngle;
+
+    private void Awake()
+    {
+        hitFlash = GetComponent<HitFlash>();
+        baseScale = transform.localScale;
+    }
 
     private void Start()
     {
         currentHealth = maxHealth;
         hasEntered = false;
+        phaseIndex = 0;
 
         Vector2 target = Playfield.FromNormalized(targetPosition);
         entryTarget = new Vector3(target.x, target.y, transform.position.z);
         transform.position = new Vector3(target.x, Playfield.Top + spawnAbove, transform.position.z);
+
+        if (bullets != null)
+            foreach (GameObject prefab in bullets)
+                if (prefab != null) Pool.Prewarm(prefab, prewarmBullets);
     }
 
     private void Update()
@@ -66,44 +99,205 @@ public class Boss : MonoBehaviour, IDamageable
         if (!hasEntered)
         {
             transform.position = Vector3.MoveTowards(transform.position, entryTarget, entrySpeed * Time.deltaTime);
-            if ((transform.position - entryTarget).sqrMagnitude < 0.0001f) hasEntered = true;
+            if ((transform.position - entryTarget).sqrMagnitude < 0.0001f)
+            {
+                hasEntered = true;
+                attackRoutine = StartCoroutine(Attack(firstAttackDelay));
+            }
             return;
         }
 
-        patternTimer += Time.deltaTime;
-        if (patternTimer < patternInterval) return;
-        patternTimer = 0f;
-
-        if (bulletPrefabs == null || bulletPrefabs.Length == 0 || firePoints == null || firePoints.Length == 0) return;
-
-        FirePattern(currentPattern);
-        currentPattern = (currentPattern + 1) % bulletPrefabs.Length;
+        Move();
     }
 
-    private void FirePattern(int index)
+    /// <summary>페이즈에 따라 좌우로 오가고 살짝 위아래로 떠 있음</summary>
+    private void Move()
     {
-        foreach (Transform point in firePoints)
+        BossPhase phase = CurrentPhase;
+        float targetAmplitude = phase != null ? phase.moveAmplitude : 0f;
+        float speed = phase != null ? phase.moveSpeed : 0f;
+
+        moveAmplitude = Mathf.MoveTowards(moveAmplitude, targetAmplitude, 1.2f * Time.deltaTime);
+        moveTime += Time.deltaTime * speed;
+        float x = entryTarget.x + Mathf.Sin(moveTime) * moveAmplitude;
+        float y = entryTarget.y + Mathf.Sin(Time.time * 1.3f) * 0.08f;
+        transform.position = new Vector3(x, y, entryTarget.z);
+    }
+
+    private BossPhase CurrentPhase =>
+        phases != null && phases.Length > 0 ? phases[Mathf.Clamp(phaseIndex, 0, phases.Length - 1)] : null;
+
+    private Vector2 Muzzle => (Vector2)transform.position + muzzleOffset;
+
+    private Vector2 PlayerPosition
+    {
+        get
         {
-            // 발사 위치가 보스와 함께 회전해 있으므로 총알도 그 방향(아래)으로
-            if (point != null) Pool.Spawn(bulletPrefabs[index], point.position, point.rotation);
+            if (player == null || !player.gameObject.activeInHierarchy)
+            {
+                PlayerController pc = FindAnyObjectByType<PlayerController>();
+                player = pc != null ? pc.transform : null;
+            }
+            return player != null ? (Vector2)player.position : Muzzle + Vector2.down * 10f;
         }
     }
+
+    // ───────────────────── 공격 ─────────────────────
+
+    private IEnumerator Attack(float delay)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+
+        while (IsAlive)
+        {
+            BossPhase phase = CurrentPhase;
+            if (phase == null || phase.patterns == null || phase.patterns.Length == 0)
+            {
+                yield return null;
+                continue;
+            }
+
+            foreach (BossPattern pattern in phase.patterns)
+            {
+                yield return RunPattern(pattern, phase.speedMultiplier);
+                yield return new WaitForSeconds(pattern.delayAfter);
+            }
+        }
+    }
+
+    private IEnumerator RunPattern(BossPattern p, float speedMultiplier)
+    {
+        GameObject prefab = bullets != null && p.bullet >= 0 && p.bullet < bullets.Length ? bullets[p.bullet] : null;
+        if (prefab == null) yield break;
+
+        float speed = p.speed * speedMultiplier;
+        float ringOffset = Random.Range(0f, 360f);
+
+        for (int r = 0; r < Mathf.Max(1, p.repeat); r++)
+        {
+            Vector2 origin = Muzzle;
+            switch (p.type)
+            {
+                case BossPatternType.Aimed:
+                    BulletPatterns.Spread(prefab, origin, BulletPatterns.AngleTo(origin, PlayerPosition), p.count, p.spread, speed);
+                    break;
+
+                case BossPatternType.Fan:
+                    BulletPatterns.Spread(prefab, origin, BulletPatterns.Down, p.count, p.spread, speed);
+                    break;
+
+                case BossPatternType.Ring:
+                    BulletPatterns.Ring(prefab, origin, p.count, ringOffset + p.rotateStep * r, speed);
+                    break;
+
+                case BossPatternType.Spiral:
+                    BulletPatterns.Ring(prefab, origin, p.count, spiralAngle, speed);
+                    spiralAngle += p.rotateStep;
+                    break;
+
+                case BossPatternType.Sine:
+                    FireSine(prefab, origin, p, speed, r);
+                    break;
+
+                case BossPatternType.Volley:
+                    if (firePoints != null)
+                        foreach (Transform point in firePoints)
+                            if (point != null) BulletPatterns.Fire(prefab, point.position, BulletPatterns.Down, speed);
+                    break;
+            }
+
+            if (r < p.repeat - 1) yield return new WaitForSeconds(p.interval);
+        }
+    }
+
+    private static void FireSine(GameObject prefab, Vector2 origin, BossPattern p, float speed, int round)
+    {
+        int count = Mathf.Max(1, p.count);
+        for (int i = 0; i < count; i++)
+        {
+            float k = count > 1 ? i / (float)(count - 1) - 0.5f : 0f;
+            EnemyBulletController2D bullet = BulletPatterns.Fire(prefab, origin, BulletPatterns.Down + p.spread * k, speed);
+            // 이웃한 탄끼리 반대로 흔들려 그물처럼 보이게
+            if (bullet != null) bullet.SetWave(p.waveAmplitude, p.waveFrequency, (i + round) % 2 == 0 ? 0f : Mathf.PI);
+        }
+    }
+
+    // ───────────────────── 피해·페이즈 ─────────────────────
 
     public bool HasEntered() => hasEntered;
 
     public void TakeDamage(int damage)
     {
-        // 등장 중이거나 이미 쓰러졌으면 피해 없음
-        if (!hasEntered || !IsAlive) return;
+        // 등장 중·페이즈 전환 중이거나 이미 쓰러졌으면 피해 없음
+        if (!hasEntered || !IsAlive || invulnerable) return;
 
         currentHealth -= damage;
         Damaged?.Invoke(damage);
-        if (currentHealth <= 0) Die();
+        if (currentHealth <= 0)
+        {
+            Die();
+            return;
+        }
+
+        int next = PhaseFor(GetHealthPercent());
+        if (next > phaseIndex) BeginPhase(next);
+    }
+
+    private int PhaseFor(float health)
+    {
+        int result = 0;
+        if (phases == null) return 0;
+        for (int i = 0; i < phases.Length; i++)
+            if (health <= phases[i].healthBelow) result = i;
+        return result;
+    }
+
+    private void BeginPhase(int index)
+    {
+        phaseIndex = index;
+        if (attackRoutine != null) StopCoroutine(attackRoutine);
+        attackRoutine = null;
+        StartCoroutine(PhaseTransition());
+    }
+
+    /// <summary>무적 + 탄 정리 + 번쩍임·흔들림 + 몸체 맥동, 끝나면 새 페이즈 공격 시작</summary>
+    private IEnumerator PhaseTransition()
+    {
+        invulnerable = true;
+        PhaseChanged?.Invoke(phaseIndex);
+
+        EnemyBulletController2D.DespawnAll(withEffect: true);
+        Vector3 center = transform.position;
+        ScreenFlash.Flash(new Color(1f, 0.45f, 0.35f), 0.4f, 0.4f);
+        CameraShake.Add(0.5f);
+        Effects.Shockwave(center, 9f, new Color(1f, 0.5f, 0.4f, 0.9f), 0.5f);
+        Effects.Glow(center, 6f, new Color(1f, 0.7f, 0.6f), 0.3f);
+        for (int i = 0; i < 3; i++)
+            SpawnExplosion(center + (Vector3)(Random.insideUnitCircle * 1.6f) + Vector3.back * 0.1f, Random.Range(0.12f, 0.2f));
+        if (deathSound != null) BGMManager.Instance?.PlaySFX(deathSound, 0.6f);
+
+        float t = 0f;
+        while (t < phaseTransitionTime)
+        {
+            t += Time.deltaTime;
+            float k = t / phaseTransitionTime;
+            // 크게 부풀었다가 원래대로, 빨갛게 깜빡임
+            transform.localScale = baseScale * (1f + 0.08f * Mathf.Sin(k * Mathf.PI) * (1f + 0.4f * Mathf.Sin(t * 30f)));
+            if (hitFlash != null && Mathf.Repeat(t, 0.16f) < 0.02f) hitFlash.Flash(0.6f);
+            yield return null;
+        }
+        transform.localScale = baseScale;
+
+        invulnerable = false;
+        if (IsAlive) attackRoutine = StartCoroutine(Attack(0.3f));
     }
 
     private void Die()
     {
         currentHealth = 0;
+        StopAllCoroutines();
+        attackRoutine = null;
+        transform.localScale = baseScale;
         foreach (Collider2D c in GetComponentsInChildren<Collider2D>()) c.enabled = false;
         if (deathSound != null) BGMManager.Instance?.PlaySFX(deathSound);
 

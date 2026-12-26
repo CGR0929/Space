@@ -4138,6 +4138,8 @@ MonoBehaviour:
   trailSpeed: 0.6
   boss: {fileID: 1465763545}
   fadeSpeed: 1
+  tickColor: {r: 0.08, g: 0.02, b: 0.04, a: 0.85}
+  tickWidth: 4
 --- !u!225 &1034492201
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -5747,10 +5749,6 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3598575032687466327, guid: 93e7f7c03ebf9b347a20e7a97a9da31a, type: 3}
-      propertyPath: maxHealth
-      value: 80
-      objectReference: {fileID: 0}
-    - target: {fileID: 3598575032687466327, guid: 93e7f7c03ebf9b347a20e7a97a9da31a, type: 3}
       propertyPath: deathSound
       value: 
       objectReference: {fileID: 8300000, guid: 56a37fb5517ffbb4ab5cc39d3f024ef2, type: 3}
@@ -5762,18 +5760,6 @@ PrefabInstance:
       propertyPath: explosionEffect
       value: 
       objectReference: {fileID: 8471294964113794203, guid: 8e433b0efa69e684ea4bf58d5f20681b, type: 3}
-    - target: {fileID: 3598575032687466327, guid: 93e7f7c03ebf9b347a20e7a97a9da31a, type: 3}
-      propertyPath: patternInterval
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 3598575032687466327, guid: 93e7f7c03ebf9b347a20e7a97a9da31a, type: 3}
-      propertyPath: 'bulletPrefabs.Array.data[0]'
-      value: 
-      objectReference: {fileID: 6694949928203335051, guid: bb48927f72803d548bc89e3f550fff3e, type: 3}
-    - target: {fileID: 3598575032687466327, guid: 93e7f7c03ebf9b347a20e7a97a9da31a, type: 3}
-      propertyPath: 'bulletPrefabs.Array.data[1]'
-      value: 
-      objectReference: {fileID: 6598151097064015686, guid: 7d9bced061aed454f9ca8e0d82a278d0, type: 3}
     - target: {fileID: 6305457564702354233, guid: 93e7f7c03ebf9b347a20e7a97a9da31a, type: 3}
       propertyPath: m_Name
       value: Boss_0
