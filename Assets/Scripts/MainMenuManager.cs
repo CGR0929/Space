@@ -1,7 +1,5 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 메인 메뉴 UI 버튼 동작을 관리하는 스크립트 (씬 이동 전담)
