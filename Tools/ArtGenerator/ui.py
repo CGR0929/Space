@@ -1,0 +1,410 @@
+"""버튼·패널·로고·슬라이더·설명서·난이도 카드·배경"""
+import os
+import random
+from pixart import *
+import font
+import ships
+import items
+from noise import Noise, step
+from space import *
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def hangul():
+    d, k = {}, None
+    for l in open(HERE + '/hangul.txt', encoding='utf-8').read().split('\n'):
+        if l.startswith('@'):
+            k = l[1:]
+            d[k] = []
+        elif l and k:
+            d[k].append(l)
+    return d
+
+
+KO = hangul()
+
+
+def ko(cv, key, cx, y, color, shadow=None, bold=False):
+    rows = KO[key]
+    w = len(rows[0]) + (1 if bold else 0)
+    x0 = int(round(cx - w / 2))
+    for pas in (0, 1):
+        for j, r in enumerate(rows):
+            for i, ch in enumerate(r):
+                if ch != '#':
+                    continue
+                for b in range(2 if bold else 1):
+                    if pas == 0 and shadow:
+                        cv.set(x0 + i + b + 1, y + j + 1, shadow)
+                    elif pas == 1:
+                        cv.set(x0 + i + b, y + j, color)
+    return w
+
+
+# ───── 버튼 틀 ─────
+THEME = {
+    'orange': dict(line=hx('ffa51e'), line2=hx('8c4a08'), rim=hx('0a3040'), mid=hx('041420'), deep=hx('02060c'), dot=hx('ff4a1e'), text=font.FLAME),
+    'ice': dict(line=hx('4fd8f4'), line2=hx('0e5a84'), rim=hx('0a3050'), mid=hx('041626'), deep=hx('020810'), dot=hx('4fd8f4'), text=font.ICE),
+    'crimson': dict(line=hx('ff4a3c'), line2=hx('7e1018'), rim=hx('3a0a14'), mid=hx('1c050a'), deep=hx('0a0204'), dot=hx('ff8a5a'), text=font.CRIMSON),
+}
+
+
+def octagon_inside(x, y, w, h, c, inset=0):
+    """모서리를 비스듬히 깎은 사각형 안쪽인지"""
+    x0, y0, x1, y1 = inset, inset, w - 1 - inset, h - 1 - inset
+    if x < x0 or y < y0 or x > x1 or y > y1:
+        return False
+    k = c - inset * .42
+    return (x - x0) + (y - y0) >= k and (x1 - x) + (y - y0) >= k and (x - x0) + (y1 - y) >= k and (x1 - x) + (y1 - y) >= k
+
+
+def frame(cv, w, h, cut, th, x0=0, y0=0, thick=2, seed=0, rim=4):
+    for y in range(h):
+        for x in range(w):
+            if not octagon_inside(x, y, w, h, cut):
+                continue
+            if not octagon_inside(x, y, w, h, cut, 1):
+                c = th['line']
+            elif not octagon_inside(x, y, w, h, cut, thick):
+                c = th['line2']
+            else:
+                e = next((i for i in range(1, rim + 1) if not octagon_inside(x, y, w, h, cut, thick + i)), rim + 1)
+                if e <= rim:
+                    c = mix(th['rim'], th['mid'], (e - 1) / rim)
+                else:
+                    v = abs((y + .5) / h - .5) * 2
+                    c = mix(th['deep'], th['mid'], v ** 2 * .8)
+            cv.set(x0 + x, y0 + y, c)
+    # 위쪽 테두리의 빛나는 부분
+    for x in range(int(w * .2), int(w * .5)):
+        cv.set(x0 + x, y0, mix(th['line'], (255, 255, 255, 255), .45))
+
+
+def button(text, w=132, h=32, theme='orange', size=2, seed=1):
+    cv = Canvas(w, h)
+    th = THEME[theme]
+    frame(cv, w, h, 9, th)
+    r = random.Random(sum(map(ord, text)) + seed)
+    for _ in range(7):
+        x, y = r.randrange(10, w - 10), r.choice((r.randrange(4, 7), r.randrange(h - 8, h - 5)))
+        cv.set(x, y, mix(th['dot'], th['deep'], r.uniform(0, .5)))
+    font.draw(cv, text, w / 2, (h - 9 * size) // 2, size=size, style=th['text'], glow_r=4, glow_a=.6)
+    return cv
+
+
+def option(text):
+    """해상도 목록의 한 줄"""
+    cv = Canvas(90, 18)
+    frame(cv, 90, 18, 5, THEME['orange'], thick=1, rim=2)
+    font.draw(cv, text, 45, 5, glow_r=2, glow_a=.45)
+    return cv
+
+
+def option_back():
+    """해상도 목록 뒤 판"""
+    cv = Canvas(142, 70)
+    frame(cv, 142, 70, 8, THEME['orange'], rim=4)
+    return cv
+
+
+def slider_back():
+    w, h = 212, 14
+    cv = Canvas(w, h)
+    for y in range(h):
+        for x in range(w):
+            if not octagon_inside(x, y, w, h, 4):
+                continue
+            if not octagon_inside(x, y, w, h, 4, 1):
+                c = hx('a8500c')
+            elif not octagon_inside(x, y, w, h, 4, 2):
+                c = hx('3a1404')
+            else:
+                c = hx('160804') if (x - 2) % 6 < 5 and 3 < y < h - 4 else hx('0a0402')
+            cv.set(x, y, c)
+    return cv
+
+
+def slider_fill():
+    w, h = 212, 14
+    cv = Canvas(w, h)
+    col = ramp('ffe08a', 'ffb42a', 'ff941a', 'ff7a12', 'f05c0c', 'c8420a')
+    for x in range(4, w - 4):
+        if (x - 2) % 6 >= 5:
+            continue
+        for y in range(3, h - 3):
+            cv.set(x, y, col[min(5, int((y - 3) / (h - 6) * 6))])
+    return cv
+
+
+def slider_ball():
+    n = 24
+    cv = Canvas(n, n)
+    c = n / 2
+    rm = ramp('5a1404', '9c2c08', 'd8500c', 'ff7a14', 'ffb03a', 'ffe49a')
+    for y in range(n):
+        for x in range(n):
+            dx, dy = (x + .5 - c) / 10, (y + .5 - c) / 10
+            q = dx * dx + dy * dy
+            if q <= 1:
+                l = max(0, dx * -.5 + dy * -.6 + math.sqrt(1 - q) * .62)
+                cv.set(x, y, rm[min(5, int(l * 6.2))])
+    cv.outline(hx('2a0a02'))
+    return cv
+
+
+# ───── 로고 ─────
+def logo(s=6):
+    """s = 글자 한 칸의 크기 (메뉴 6, 게임 화면 옆 패널 5)"""
+    text = 'SPACE'
+    w = font.width(text, s, 1)
+    W, H = w + 16, 9 * s + 22
+    cv = Canvas(W, H)
+    m = font.cells(text, s, 1)
+    # 바깥 모서리를 깎아 단단한 금속 글자처럼
+    for _ in range(2):
+        cut = {p for p in m if sum((p[0] + dx, p[1] + dy) not in m for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 2}
+        m = m - cut
+    ox, oy = 8, 7
+    h = 9 * s
+    # 빛
+    ring = {}
+    for (x, y) in m:
+        if any((x + a, y + b) not in m for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            for dx in range(-6, 7):
+                for dy in range(-6, 7):
+                    d = math.hypot(dx, dy)
+                    if d <= 6:
+                        ring[(x + dx, y + dy)] = max(ring.get((x + dx, y + dy), 0), 1 - d / 7)
+    for (x, y), v in ring.items():
+        cv.add(ox + x, oy + y + 2, hx('ff3a00'), v * v * .5)
+    # 아래로 두께
+    for d in range(6, 0, -1):
+        c = hx('5a0a06') if d > 4 else hx('8c140a') if d > 1 else hx('b8200c')
+        for (x, y) in m:
+            cv.set(ox + x, oy + y + d, c)
+    grad = ramp('fff2b0', 'ffdc62', 'ffc234', 'ffa81e', 'ff8e14', 'ff760e', 'fb5a0a', 'f0420a', 'dc2c0c', 'c41c10')
+    for (x, y) in m:
+        k = y / (h - 1)
+        c = grad[min(9, int(k * 10))]
+        if (x, y - 1) not in m or (x - 1, y) not in m:
+            c = hx('fffbe0')
+        elif (x, y - 2) not in m or (x - 2, y) not in m:
+            c = mix(c, hx('fff2b0'), .55)
+        elif (x, y + 1) not in m or (x + 1, y) not in m:
+            c = hx('9c1408')
+        elif (x, y + 2) not in m or (x + 2, y) not in m:
+            c = mix(c, hx('9c1408'), .45)
+        elif 4 * s <= y <= 4 * s + 1:
+            c = mix(c, hx('fff2b0'), .5)
+        cv.set(ox + x, oy + y, c)
+    sparkle(cv, ox + w - 5, oy + 3, 7, STAR_WARM)
+    return cv
+
+
+# ───── 전체 화면 패널 (640×360, 버튼과 같은 도트 크기) ─────
+PW, PH = 640, 360
+
+
+def panel(title, seed, style=font.FLAME, size=5, ty=72, rmp=WINE, warm=.8, meteors=3, star=(500, 38)):
+    cv = Canvas(PW, PH)
+    nebula(cv, rmp, seed, 240, -.04, diag=.42, contrast=1.7)
+    stars(cv, seed + 3, 330, 26, 0, warm=warm)
+    r = random.Random(seed + 5)
+    for _ in range(meteors):
+        meteor(cv, r.randrange(40, 500), r.randrange(130, 330), r.randrange(28, 52))
+    sparkle(cv, star[0], star[1], 15, STAR_WARM)
+    sparkle(cv, 50, 226, 7, STAR_WARM if warm > .5 else STAR_COOL)
+    if title:
+        font.draw(cv, title, PW / 2, ty, size=size, style=style, glow_r=9, glow_a=.7, grid=True)
+    return cv
+
+
+def setting_panel():
+    """설정: 원본에는 슬라이더 이름이 없어 BGM·SFX 글자를 추가"""
+    cv = panel('SETTING', 201, ty=58)
+    font.draw(cv, 'BGM', 0, 138, size=2, left=145, glow_r=4)
+    font.draw(cv, 'SFX', 0, 197, size=2, left=145, glow_r=4)
+    return cv
+
+
+def round_card(text, seed, rmp, style=font.FLAME, warm=.6):
+    cv = panel(None, seed, rmp=rmp, warm=warm, meteors=2)
+    s = 8
+    y = (PH - 9 * s) // 2 - 6
+    for x in range(PW):      # 글자 뒤 어두운 띠와 위아래 선
+        a = 1 - abs(x - PW / 2) / (PW / 2)
+        for yy in range(y - 24, y + 9 * s + 24):
+            cv.blend(x, yy, (0, 0, 0, 255), .55 * min(1, a * 2))
+        for yy in (y - 26, y - 25, y + 9 * s + 24, y + 9 * s + 25):
+            cv.blend(x, yy, style[0][2], min(1, a * 1.6))
+    font.draw(cv, text, PW / 2, y, size=s, style=style, glow_r=11, glow_a=.7, grid=True)
+    return cv
+
+
+def menu_back():
+    cv = Canvas(PW, PH)
+    nebula(cv, NAVY, 11, 200, .02, contrast=2.3)
+    n = Noise(31, PW, PH, 120, 5)
+    cols = (hx('1a1650'), hx('2a2170'), hx('3c2f8c'), hx('2f58b0'))
+    for y in range(PH):      # 보랏빛·푸른 성운 띠
+        for x in range(PW):
+            d = (x / PW * .9 + y / PH * .75 - 1.0)
+            v = math.exp(-((d + .32) / .16) ** 2) * n.at(x, y) + .7 * math.exp(-((d - .42) / .14) ** 2) * n.at(x + 180, y + 80)
+            k = step(min(.99, v * 1.15), 5, x, y, .9)
+            if k:
+                cv.blend(x, y, cols[k - 1], .30 + .1 * k)
+    stars(cv, 4, 620, 50, 0, warm=.5)
+    galaxy(cv, 320, 154, 150, strength=1.12)
+    planet(cv, 92, 68, 38, ramp('4a1a06', '8c3a0a', 'c8640e', 'f08c1c', 'ffb43c', 'ffdc84'), 3, bands=1, glow_c=hx('6a2a08'))
+    planet(cv, 84, 266, 24, ramp('3a0c06', '7a1c0a', 'b8380c', 'ea5c12', 'ff9430', 'ffd07a'), 8, glow_c=hx('5a1a08'))
+    planet(cv, 536, 236, 40, ramp('04142c', '0a2c58', '104c8c', '1a78bc', '3cace0', 'a4e4fa'), 5, bands=1, glow_c=hx('0a3a70'),
+           ring=(((50, 56), (59, 68), (70, 72)), .42, (hx('2a6ea0'), hx('5cb4dc'), hx('3a86b4'))))
+    for x, y, r, p in ((192, 32, 10, STAR_WARM), (456, 24, 12, STAR_COOL), (500, 92, 10, STAR_WARM), (600, 116, 7, STAR_COOL),
+                       (144, 176, 7, STAR_COOL), (444, 320, 9, STAR_WARM), (216, 336, 7, STAR_COOL), (30, 160, 6, STAR_WARM)):
+        sparkle(cv, x, y, r, p)
+    return cv
+
+
+def difficulty_panel():
+    """난이도 선택 배경"""
+    return panel('DIFFICULTY', 233, size=4, ty=26, meteors=2, star=(566, 44))
+
+
+def scroll_map(w=1328, h=440, seed=77, features=True):
+    """게임 중 스크롤 배경 (가로축이 화면 세로로 흐름, 네 방향 모두 이어짐)"""
+    cv = Canvas(w, h)
+    nebula(cv, ramp('02030b', '03040e', '050714', '070a1c', '0a0f28', '0f1636'), seed, 210, -.02, contrast=1.9)
+    if features:
+        n = Noise(seed + 50, w, h, 160, 4)
+        for y in range(h):
+            for x in range(w):
+                v = max(0, n.at(x, y) - .56) * 3.2
+                k = step(min(.99, v), 5, x, y, .9)
+                if k:
+                    cv.blend(x, y, (hx('140f34'), hx('1b1548'), hx('241a58'), hx('2c2266'))[k - 1], .55)
+    stars(cv, seed + 1, 1500, 90, 0, warm=.5, wrap=True, bright=.75)
+    stars(cv, seed + 2, 0, 0, 16 if features else 12, big=(4, 8), warm=.55, wrap=True)
+    if features:
+        g = Canvas(170, 170)
+        galaxy(g, 85, 85, 78, tilt=1.15, squash=.42, seed=9, strength=.62)
+        cv.paste(g, 250, 40, .55)
+        q = Canvas(90, 90)
+        planet(q, 45, 45, 26, ramp('030a18', '06142c', '0a2244', '10345e', '1a4c7c'), 12, bands=1)
+        cv.paste(q, 860, 300, .8)
+        q = Canvas(60, 60)
+        planet(q, 30, 30, 13, ramp('140604', '2a0e06', '44180a', '64280e', '823c16'), 15)
+        cv.paste(q, 1130, 90, .85)
+    return cv
+
+
+# ───── 설명서 ─────
+def key(cv, x, y, w, h, label):
+    for yy in range(h):
+        for xx in range(w):
+            if (xx in (0, w - 1)) and (yy in (0, h - 1)):
+                continue
+            e = xx in (0, w - 1) or yy in (0, h - 1)
+            c = hx('ffa51e') if e else hx('6a2c08') if yy >= h - 4 else mix(hx('2c1208'), hx('160804'), yy / h)
+            cv.set(x + xx, y + yy, c)
+    if label in 'UDLR' and len(label) == 1 and label != 'D' or label in ('<', '>', '^', 'v'):
+        cx, cy = x + w // 2, y + h // 2 - 2
+        for i in range(5):
+            for j in range(-i, i + 1):
+                dx, dy = {'^': (j, i - 2), 'v': (j, 2 - i), '<': (i - 2, j), '>': (2 - i, j)}[label]
+                cv.set(cx + dx, cy + dy, font.FLAME[0][1 + (i // 2)])
+    else:
+        font.draw(cv, label, x + w / 2, y + (h - 3 - 9) // 2, glow_r=2, glow_a=.4)
+
+
+def manual():
+    cv = Canvas(440, 150)
+    th = THEME['orange']
+    cols = ((74, 'MOVE'), (220, 'POWER'), (366, 'PAUSE'))
+    for cx, t in cols:
+        frame(cv, 138, 150, 9, dict(th, rim=hx('1c0a06'), mid=hx('100504'), deep=hx('080202')), x0=cx - 69, rim=5)
+        font.draw(cv, t, cx, 11, size=2, glow_r=4, glow_a=.55)
+        for x in range(cx - 48, cx + 49):
+            cv.blend(x, 35, th['line'], 1 - abs(x - cx) / 50)
+    # 이동: WASD + 방향키
+    for lab, dx, dy in (('W', 0, 0), ('A', -20, 20), ('S', 0, 20), ('D', 20, 20)):
+        key(cv, 74 - 30 + dx - 10, 46 + dy, 19, 19, lab)
+    for lab, dx, dy in (('^', 0, 0), ('<', -20, 20), ('v', 0, 20), ('>', 20, 20)):
+        key(cv, 74 + 31 + dx - 9, 46 + dy, 19, 19, lab)
+    font.draw(cv, 'PAD L-STICK', 74, 116, style=font.ICE, glow_r=2, glow_a=.35)
+    # 필살기 (아이콘은 Power 오브젝트가 위에 놓임)
+    key(cv, 220 - 48, 86, 96, 19, 'SPACE')
+    font.draw(cv, 'PAD A', 220, 116, style=font.ICE, glow_r=2, glow_a=.35)
+    # 일시정지
+    key(cv, 366 - 22, 58, 44, 24, 'ESC')
+    font.draw(cv, 'PAD START', 366, 116, style=font.ICE, glow_r=2, glow_a=.35)
+    return cv
+
+
+# ───── 난이도 카드 ─────
+def pip(cv, cx, cy, on, th):
+    """난이도 표시 마름모"""
+    for y in range(-5, 6):
+        for x in range(-5, 6):
+            d = abs(x) + abs(y)
+            if d > 5:
+                continue
+            if d == 5:
+                c = th['line'] if on else hx('3a3f50')
+            else:
+                g = th['text'][0]
+                c = g[max(0, min(6, y + 3))] if on else hx('10121c')
+            cv.set(cx + x, cy + y, c)
+    if on:
+        cv.set(cx - 1, cy - 2, hx('ffffff'))
+
+
+def card(level):
+    name, theme, n, ship, sc, desc = (
+        ('EASY', 'ice', 1, 'fighter', 1.0, ('easy1', 'easy2')),
+        ('NORMAL', 'orange', 2, 'bomber', 1.0, ('normal1', 'normal2')),
+        ('HARD', 'crimson', 3, 'boss', .40, ('hard1', 'hard2')))[level]
+    w, h = 172, 204
+    th = THEME[theme]
+    cv = Canvas(w, h)
+    frame(cv, w, h, 14, th, rim=7)
+    r = random.Random(40 + level)
+    for _ in range(46):
+        x, y = r.randrange(8, w - 8), r.randrange(8, 112)
+        cv.blend(x, y, r.choice(STAR_COOL if level == 0 else STAR_WARM), r.uniform(.2, .8))
+    glow(cv, w / 2, 62, 58, th['line'], .42, 1.7, steps=8)
+    s = Canvas(120, 120)
+    ships.FUNCS[ship](Pen(s, 60, 62, sc))
+    s.outline()
+    s = s.rot_cw().rot_cw()          # 적은 아래를 향함
+    cv.paste(s, w // 2 - 60, 2)
+    for x in range(16, w - 16):
+        a = 1 - abs(x - w / 2) / (w / 2 - 14)
+        cv.blend(x, 117, th['line'], min(1, a * 1.6))
+    font.draw(cv, name, w / 2, 126, size=2, style=th['text'], glow_r=5, glow_a=.7)
+    for i in range(3):
+        pip(cv, w // 2 - 18 + i * 18, 156, i < n, th)
+    ko(cv, desc[0], w / 2, 169, hx('f4f6ff'))
+    ko(cv, desc[1], w / 2, 184, mix(th['line'], (255, 255, 255, 255), .25))
+    return cv
+
+
+if __name__ == '__main__':
+    import sys
+    S = sys.argv[1]
+    a = Canvas(560, 330, hx('05060e'))
+    y = 4
+    for i, (t, w) in enumerate((('START', 132), ('SETTING', 132), ('QUIT', 132), ('MANUAL', 132), ('CLOSE', 132), ('RESUME', 132), ('RETRY', 160), ('MAIN MENU', 160), ('RESOLUTION', 176), ('BACK', 132))):
+        a.paste(button(t, w), 4 + (i % 3) * 180, 4 + (i // 3) * 36)
+    a.paste(option('1920*1080'), 200, 114)
+    a.paste(slider_back(), 4, 154)
+    a.paste(slider_fill().crop(0, 0, 130, 14), 4, 154)
+    a.paste(slider_ball(), 124, 149)
+    a.paste(logo(), 300, 116)
+    a.paste(manual(), 4, 176)
+    a.save(S + '/pv_ui.png', 3)
+    b = Canvas(172 * 3 + 40, 214, hx('0a0205'))
+    for i in range(3):
+        b.paste(card(i), 10 + i * 182, 5)
+    b.save(S + '/pv_cards.png', 3)
+    menu_back().save(S + '/pv_menu.png', 5)

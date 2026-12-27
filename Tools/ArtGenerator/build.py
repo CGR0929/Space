@@ -1,0 +1,189 @@
+"""게임 그림 전체를 다시 그려 Assets/Sprites 에 내보낸다.
+
+    python build.py            전부
+    python build.py ships ui   일부 (ships items ui panels maps story)
+
+· 게임 속 물체는 1 월드 유닛 = 45도트, ×4 확대본(회전해도 도트가 뭉개지지 않게 밉맵 사용)
+· 화면 UI는 1도트 = 캔버스 4픽셀(2560×1440 기준), 원래 크기 그대로 + Point 필터
+· .meta 는 GUID·스프라이트 ID를 유지한 채 영역·크기 설정만 고쳐서 씬/프리팹 연결이 끊기지 않는다.
+"""
+import os
+import re
+import sys
+import uuid
+import ships
+import items
+import ui
+import scenes
+import font
+from space import NAVY, WINE
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+SPR = ROOT + '/Assets/Sprites/'
+DENSITY = 45.0
+
+
+def set_key(t, key, val):
+    return re.sub(rf'(?m)^(\s*(?:- )?{key}: ).*$', lambda m: m.group(1) + str(val), t)
+
+
+def write_meta(path, w, h, ppu, world, keep=None, wrap=None, mip=True):
+    m = path + '.meta'
+    t = open(m, encoding='utf-8').read().replace('\r\n', '\n')
+    t = set_key(t, 'spritePixelsToUnits', f'{ppu:.6g}')
+    t = set_key(t, 'filterMode', 1 if world else 0)
+    t = set_key(t, 'enableMipMap', 1 if world and mip and not wrap else 0)
+    t = set_key(t, 'textureCompression', 2 if world else 0)
+    if wrap:
+        t = set_key(set_key(set_key(t, 'wrapU', 0), 'wrapV', 0), 'maxTextureSize', 4096)
+    mode = re.search(r'spriteMode: (\d)', t).group(1)
+    if mode == '2':
+        head, rest = t.split('    sprites:\n', 1)
+        i = rest.index('\n    outline: []')
+        body, tail = rest[:i + 1], rest[i + 1:]
+        entries = ['    - serializedVersion: 2\n      name:' + e for e in body.split('    - serializedVersion: 2\n      name:')[1:]]
+        pick = entries[0]
+        if keep:
+            pick = next(e for e in entries if e.split('name:', 1)[1].split('\n')[0].strip() == keep)
+        pick = re.sub(r'x: [\d.]+\n(\s+)y: [\d.]+\n\s+width: [\d.]+\n\s+height: [\d.]+',
+                      lambda q: f'x: 0\n{q.group(1)}y: 0\n{q.group(1)}width: {w}\n{q.group(1)}height: {h}', pick, count=1)
+        # 이전 그림의 윤곽·충돌 모양은 비워서 새 그림으로 다시 만들게 함
+        pick = re.sub(r'(?m)^      (outline|physicsShape|vertices|edges|weights|bones):(?: \[\])?\n(?:      -.*\n|        .*\n)*',
+                      lambda q: f'      {q.group(1)}: []\n', pick)
+        pick = re.sub(r'(?m)^      indices: .*$', '      indices: ', pick)
+        t = head + '    sprites:\n' + pick + tail
+    open(m, 'w', encoding='utf-8', newline='\n').write(t)
+
+
+def new_meta(path, template):
+    """새 그림의 .meta 를 비슷한 그림의 설정으로 만든다"""
+    if os.path.exists(path + '.meta'):
+        return
+    t = open(template + '.meta', encoding='utf-8').read().replace('\r\n', '\n')
+    t = re.sub(r'guid: \w+', 'guid: ' + uuid.uuid5(uuid.NAMESPACE_URL, os.path.basename(path)).hex, t, count=1)
+    old = re.search(r'second: (.*)', t).group(1)
+    oid = re.search(r'213: (-?\d+)', t).group(1)
+    name = os.path.splitext(os.path.basename(path))[0] + '_0'
+    nid = str(uuid.uuid5(uuid.NAMESPACE_URL, name).int >> 66)
+    t = t.replace(old, name).replace(oid, nid)
+    t = re.sub(r'spriteID: \w{20,}', 'spriteID: ' + uuid.uuid5(uuid.NAMESPACE_DNS, name).hex, t)
+    open(path + '.meta', 'w', encoding='utf-8', newline='\n').write(t)
+
+
+def trim4(cv):
+    """×4 확대 후에도 블록 압축(4×4)이 도트와 맞도록 여백만 정리"""
+    x0, y0, x1, y1 = cv.bbox()
+    return cv.crop(x0, y0, x1, y1)
+
+
+def center_crop(cv):
+    """회전 중심(캔버스 중앙)을 유지하면서 여백 제거"""
+    x0, y0, x1, y1 = cv.bbox()
+    mx = min(x0, cv.w - x1)
+    my = min(y0, cv.h - y1)
+    return cv.crop(mx, my, cv.w - mx, cv.h - my)
+
+
+def world(name, cv, scale, density=DENSITY, up=4, keep=None):
+    """scale = 프리팹 크기 배율. 화면에서 1유닛 = density 도트가 되도록 PPU 계산"""
+    p = SPR + name
+    cv.save(p, up)
+    write_meta(p, cv.w * up, cv.h * up, density * up * scale, True, keep)
+    print(f'{name:28s} {cv.w}x{cv.h} dots -> {cv.w / density:.2f}x{cv.h / density:.2f} units')
+
+
+def flat(name, cv, template=None):
+    """화면에 고정된 그림: 원래 크기 + Point"""
+    p = SPR + name
+    cv.save(p, 1)
+    if template:
+        new_meta(p, SPR + template)
+    write_meta(p, cv.w, cv.h, 100, False)
+    print(f'{name:28s} {cv.w}x{cv.h}')
+
+
+def smooth(name, cv, template=None):
+    """버튼처럼 크기가 변하는 UI: ×4 확대본 + 부드러운 필터 (중간 크기에서도 도트가 고르게 보임)"""
+    p = SPR + name
+    cv.save(p, 4)
+    if template:
+        new_meta(p, SPR + template)
+    write_meta(p, cv.w * 4, cv.h * 4, 100, True, mip=False)
+    print(f'{name:28s} {cv.w}x{cv.h} (x4)')
+
+
+def do_ships():
+    # 플레이어는 오른쪽(+x), 적은 왼쪽(-x)을 보는 그림. 프리팹이 90도 돌려서 위/아래를 향한다.
+    world('InGame/Player.png', center_crop(ships.sprite('player', .75).rot_cw()), .3124315)
+    world('InGame/Enemy1.png', center_crop(ships.sprite('fighter', 1).rot_ccw()), .14171904)
+    world('InGame/Enemy2.png', center_crop(ships.sprite('bomber', 1).rot_ccw()), .2149)
+    world('InGame/Boss.png', center_crop(ships.sprite('boss', 1).rot_ccw()), .55)
+
+
+def do_items():
+    it = items.all_items()
+    world('InGame/Bullet1.png', it['Bullet1'], .09306491)
+    world('InGame/EnemyBullet.png', it['EnemyBullet'], .1666)
+    world('InGame/SecondBullt.png', it['SecondBullt'], .11967102)
+    world('InGame/BossBullet.png', it['BossBullet'], .1666)
+    world('InGame/Special.png', it['Special'], .1212)
+    world('InGame/Boom.png', it['Boom'], .8535)
+    world('InGame/Lazer.png', it['Lazer'], 1.0, up=2, keep='Lazer_3')
+    world('FX/OrbRed.png', it['OrbRed'], .46)
+    world('FX/OrbViolet.png', it['OrbViolet'], .34)
+    smooth('InGame/Energy.png', it['Energy'])
+
+
+def do_ui():
+    for f, text, w in (('START', 'START', 132), ('SETTING', 'SETTING', 132), ('Quit', 'QUIT', 132), ('Manual', 'MANUAL', 132),
+                       ('ClOSED', 'CLOSE', 132), ('RESUME', 'RESUME', 132), ('RETRY', 'RETRY', 160),
+                       ('MainMenuButton', 'MAIN MENU', 160), ('Resolution', 'RESOLUTION', 176)):
+        smooth(f'Button/{f}.png', ui.button(text, w))
+    smooth('Button/BACK.png', ui.button('BACK', 132), 'Button/START.png')
+    for f, text in (('1280X720', '1280*720'), ('1980X1080', '1920*1080'), ('2560X1440', '2560*1440')):
+        smooth(f'Button/{f}_Emphasis.png', ui.option(text))
+    flat('Button/Slider1.png', ui.slider_fill())
+    flat('Button/Slider2.png', ui.slider_back())
+    flat('Button/OptionBack.png', ui.option_back(), 'Button/START.png')
+    smooth('Button/Ball.png', ui.slider_ball())
+    smooth('InGame/Space.png', ui.logo())
+    flat('InGame/SpaceSmall.png', ui.logo(5), 'InGame/Space.png')
+    flat('Back/Manual12 1.png', ui.manual())
+    for i, n in enumerate(('Easy', 'Normal', 'Hard')):
+        smooth(f'Button/Difficulty{n}.png', ui.card(i), 'Button/START.png')
+
+
+def do_panels():
+    flat('Back/SETTINGBACK.png', ui.setting_panel())
+    flat('Back/MenualBack.png', ui.panel('MANUAL', 211))
+    flat('Back/Paused.png', ui.panel('PAUSED', 221))
+    flat('Back/GameOVER.png', ui.panel('GAME OVER', 251, style=font.CRIMSON))
+    flat('Back/Clear.png', ui.panel('CLEAR', 241, size=7, ty=84))
+    flat('Back/DifficultyBack.png', ui.difficulty_panel(), 'Back/SETTINGBACK.png')
+    for i in (1, 2, 3):
+        flat(f'Back/Round{i}.png', ui.round_card(f'ROUND {i}', 260 + i * 7, NAVY, warm=.5))
+    flat('Back/BOSS 1.png', ui.round_card('BOSS', 291, WINE, style=font.CRIMSON, warm=.8))
+    flat('Back/MainMenu.png', ui.menu_back())
+
+
+def do_maps():
+    cv = ui.scroll_map()
+    p = SPR + 'Back/Map.png'
+    cv.save(p, 2)
+    write_meta(p, cv.w * 2, cv.h * 2, 100, True, wrap=True)
+    print('Back/Map.png', cv.w, cv.h)
+    for n, s in (('Map1', 177), ('Map2', 277)):
+        c = ui.scroll_map(664, 220, s, features=False)
+        c.save(SPR + f'Back/{n}.png', 2)
+        write_meta(SPR + f'Back/{n}.png', c.w * 2, c.h * 2, 100, True, wrap=True)
+
+
+def do_story():
+    for k, f in scenes.ALL.items():
+        flat(f'Story/{k}.png', f())
+
+
+if __name__ == '__main__':
+    todo = sys.argv[1:] or ['ships', 'items', 'ui', 'panels', 'maps', 'story']
+    for k in todo:
+        globals()['do_' + k]()
