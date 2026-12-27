@@ -79,6 +79,7 @@ public class Boss : MonoBehaviour, IDamageable
 
     private void Start()
     {
+        maxHealth = Difficulty.Scale(maxHealth, Difficulty.Settings.bossHealth);
         currentHealth = maxHealth;
         hasEntered = false;
         phaseIndex = 0;
@@ -160,7 +161,7 @@ public class Boss : MonoBehaviour, IDamageable
             foreach (BossPattern pattern in phase.patterns)
             {
                 yield return RunPattern(pattern, phase.speedMultiplier);
-                yield return new WaitForSeconds(pattern.delayAfter);
+                yield return new WaitForSeconds(pattern.delayAfter * Difficulty.Settings.bossPause);
             }
         }
     }
@@ -172,6 +173,9 @@ public class Boss : MonoBehaviour, IDamageable
 
         float speed = p.speed * speedMultiplier;
         float ringOffset = Random.Range(0f, 360f);
+        int count = ScaledCount(p);
+        // 나선은 팔 개수 대신 연사 간격으로 촘촘함을 조절
+        float interval = p.type == BossPatternType.Spiral ? p.interval / Difficulty.Settings.bossBullets : p.interval;
 
         for (int r = 0; r < Mathf.Max(1, p.repeat); r++)
         {
@@ -179,15 +183,15 @@ public class Boss : MonoBehaviour, IDamageable
             switch (p.type)
             {
                 case BossPatternType.Aimed:
-                    BulletPatterns.Spread(prefab, origin, BulletPatterns.AngleTo(origin, PlayerPosition), p.count, p.spread, speed);
+                    BulletPatterns.Spread(prefab, origin, BulletPatterns.AngleTo(origin, PlayerPosition), count, p.spread, speed);
                     break;
 
                 case BossPatternType.Fan:
-                    BulletPatterns.Spread(prefab, origin, BulletPatterns.Down, p.count, p.spread, speed);
+                    BulletPatterns.Spread(prefab, origin, BulletPatterns.Down, count, p.spread, speed);
                     break;
 
                 case BossPatternType.Ring:
-                    BulletPatterns.Ring(prefab, origin, p.count, ringOffset + p.rotateStep * r, speed);
+                    BulletPatterns.Ring(prefab, origin, count, ringOffset + p.rotateStep * r, speed);
                     break;
 
                 case BossPatternType.Spiral:
@@ -196,7 +200,7 @@ public class Boss : MonoBehaviour, IDamageable
                     break;
 
                 case BossPatternType.Sine:
-                    FireSine(prefab, origin, p, speed, r);
+                    FireSine(prefab, origin, p, count, speed, r);
                     break;
 
                 case BossPatternType.Volley:
@@ -206,13 +210,24 @@ public class Boss : MonoBehaviour, IDamageable
                     break;
             }
 
-            if (r < p.repeat - 1) yield return new WaitForSeconds(p.interval);
+            if (r < p.repeat - 1) yield return new WaitForSeconds(interval);
         }
     }
 
-    private static void FireSine(GameObject prefab, Vector2 origin, BossPattern p, float speed, int round)
+    /// <summary>난이도에 맞춘 탄 수. 조준탄은 가운데 탄이 플레이어를 향하도록 홀수를 유지</summary>
+    private static int ScaledCount(BossPattern p)
     {
-        int count = Mathf.Max(1, p.count);
+        float multiplier = Difficulty.Settings.bossBullets;
+        if (p.count <= 1 || p.type == BossPatternType.Spiral || Mathf.Approximately(multiplier, 1f)) return p.count;
+
+        if (p.type != BossPatternType.Aimed) return Difficulty.Scale(p.count, multiplier);
+        // 3발은 쉬움에서도 3발이면 줄지 않으므로 한 단계(2발)씩 조절
+        return Mathf.Max(1, p.count + (multiplier > 1f ? 2 : -2));
+    }
+
+    private static void FireSine(GameObject prefab, Vector2 origin, BossPattern p, int count, float speed, int round)
+    {
+        count = Mathf.Max(1, count);
         for (int i = 0; i < count; i++)
         {
             float k = count > 1 ? i / (float)(count - 1) - 0.5f : 0f;

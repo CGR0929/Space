@@ -37,7 +37,7 @@ public class ItemSpawner2D : MonoBehaviour
 
     private void SetNextSpawnTime()
     {
-        spawnTimer = Random.Range(minSpawnTime, maxSpawnTime);
+        spawnTimer = Random.Range(minSpawnTime, maxSpawnTime) * Difficulty.Settings.itemInterval;
     }
 
     private void SpawnRandomItem()

@@ -21,6 +21,8 @@ public static class PlayTests
 {
     const string KeyQueue = "PlayTests.Queue";
     const string KeyFailed = "PlayTests.Failed";
+    const string KeyPref = "PlayTests.Difficulty";
+    const string KeyPrefSaved = "PlayTests.DifficultySaved";
 
     class Step
     {
@@ -47,10 +49,15 @@ public static class PlayTests
     }
 
     // ───────────── 진입점 ─────────────
-    public static void All() => Begin("Menu,Stage1,Boss");
+    public static void All() => Begin("Menu,Stage1,Boss,Easy,Hard");
     public static void Menu() => Begin("Menu");
     public static void Stage1() => Begin("Stage1");
     public static void Boss() => Begin("Boss");
+
+    /// <summary>보스전을 난이도별로 짧게 확인 (배율 적용·탄막)</summary>
+    public static void Levels() => Begin("Easy,Hard");
+    public static void Easy() => Begin("Easy");
+    public static void Hard() => Begin("Hard");
 
     static void Begin(string queue)
     {
@@ -65,6 +72,9 @@ public static class PlayTests
         if (string.IsNullOrEmpty(queue))
         {
             bool failed = SessionState.GetBool(KeyFailed, false);
+            int saved = SessionState.GetInt(KeyPref, -1);
+            if (saved < 0) PlayerPrefs.DeleteKey("Difficulty"); else PlayerPrefs.SetInt("Difficulty", saved);
+            PlayerPrefs.Save();
             Debug.Log(failed ? "[TEST] ALL DONE: FAILED" : "[TEST] ALL DONE: PASSED");
             EditorApplication.update -= Tick;
             EditorApplication.Exit(failed ? 1 : 0);
@@ -75,9 +85,16 @@ public static class PlayTests
         string scenePath = next switch
         {
             "Menu" => "Assets/Scenes/MainMenu.unity",
-            "Boss" => "Assets/Scenes/BossStage.unity",
+            "Boss" or "Easy" or "Hard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
         };
+        // 테스트가 사용자의 난이도 설정을 바꾸지 않도록 저장해 두고, 시나리오마다 정해진 난이도로 시작
+        if (!SessionState.GetBool(KeyPrefSaved, false))
+        {
+            SessionState.SetInt(KeyPref, PlayerPrefs.GetInt("Difficulty", -1));
+            SessionState.SetBool(KeyPrefSaved, true);
+        }
+        PlayerPrefs.SetInt("Difficulty", next == "Easy" ? 0 : next == "Hard" ? 2 : 1);
         EditorSceneManager.OpenScene(scenePath);
         EditorApplication.update -= Tick;
         EditorApplication.update += Tick;
@@ -220,6 +237,25 @@ public static class PlayTests
 
     static Step Capture(string name) => S("capture " + name, 10f, () => { TestCapture.Save(name); return true; });
 
+    /// <summary>화면의 모든 스프라이트·이미지에 그림이 연결돼 있는지 (깨진 연결 찾기)</summary>
+    static Step CheckSprites() => Check("no missing sprites", () =>
+    {
+        vars["missing"] = "none";
+        foreach (SpriteRenderer sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include))
+            if (sr.sprite == null) { vars["missing"] = sr.name; return false; }
+        foreach (UnityEngine.UI.Image image in Object.FindObjectsByType<UnityEngine.UI.Image>(FindObjectsInactive.Include))
+            if (IsBrokenReference(image, "m_Sprite")) { vars["missing"] = image.name; return false; }
+        return true;
+    }, () => (string)vars["missing"]);
+
+    /// <summary>연결은 돼 있는데 대상이 사라진 경우만 true (처음부터 비워 둔 단색 이미지는 제외)</summary>
+    static bool IsBrokenReference(Object target, string property)
+    {
+        using var so = new SerializedObject(target);
+        SerializedProperty p = so.FindProperty(property);
+        return p.objectReferenceValue == null && p.objectReferenceEntityIdValue != EntityId.None;
+    }
+
     static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>();
 
     static Step WaitGameplayStart() => S("story/round intro finish", 60f, () =>
@@ -282,6 +318,8 @@ public static class PlayTests
         {
             case "Menu": return MenuScenario();
             case "Boss": return BossScenario();
+            case "Easy": return LevelScenario(DifficultyLevel.Easy, 140, 2.7f);
+            case "Hard": return LevelScenario(DifficultyLevel.Hard, 280, 4.5f);
             default: return Stage1Scenario();
         }
     }
@@ -298,9 +336,87 @@ public static class PlayTests
             return sel != null && sel.name.Contains("Start");
         }, () => EventSystem.current?.currentSelectedGameObject?.name ?? "none"),
         Capture("menu"),
-        S("start game -> Stage1", 15f, () => SceneManager.GetActiveScene().name == "Stage1",
+        CheckSprites(),
+        S("open settings", 2f, () => StepTime > 0.6f, () => Find<MainMenuManager>().settingsPanel.SetActive(true)),
+        Capture("settings"),
+        S("open resolution list", 2f, () => StepTime > 0.3f, () => Object.FindAnyObjectByType<DropdownToggle>().ToggleDropdown()),
+        Capture("resolution"),
+        S("open manual", 2f, () => StepTime > 0.6f, () =>
+        {
+            Object.FindAnyObjectByType<DropdownToggle>().Close();
+            Find<ManualManager>().OpenManual();
+        }),
+        Capture("manual"),
+        S("Esc closes manual", 3f, () => !Find<ManualManager>().IsOpen, () => Press(Key.Escape)),
+        Wait(0.2f),
+        S("Esc closes settings", 3f, () => !Find<MainMenuManager>().settingsPanel.activeSelf, () => Press(Key.Escape)),
+        Wait(0.3f),
+        S("START opens difficulty select", 3f, () => Find<MainMenuManager>().difficultyPanel.activeSelf,
             () => Find<MainMenuManager>().OnStartButton()),
+        Wait(0.6f),
+        Check("NORMAL is preselected", () => SelectedName() == "NormalCard", SelectedName),
+        Capture("difficulty"),
+        S("right arrow selects HARD", 3f, () => SelectedName() == "HardCard", () => Press(Key.RightArrow)),
+        Wait(0.4f),
+        Capture("difficulty_hard"),
+        S("down arrow selects BACK", 3f, () => SelectedName() == "BackButton", () => Press(Key.DownArrow)),
+        Wait(0.2f),
+        S("Esc closes difficulty select", 3f, () => !Find<MainMenuManager>().difficultyPanel.activeSelf, () => Press(Key.Escape)),
+        Wait(0.2f),
+        Check("still in menu, START selected again", () => SceneManager.GetActiveScene().name == "MainMenu" && SelectedName().Contains("Start"), SelectedName),
+        S("reopen with START", 3f, () => SelectedName() == "NormalCard", () => Press(Key.Enter)),
+        Wait(0.3f),
+        S("left arrow selects EASY", 3f, () => SelectedName() == "EasyCard", () => Press(Key.LeftArrow)),
+        Wait(0.2f),
+        S("Enter on EASY -> Stage1", 15f, () => SceneManager.GetActiveScene().name == "Stage1", () => Press(Key.Enter)),
+        Check("difficulty is EASY and saved", () => Difficulty.Current == DifficultyLevel.Easy && PlayerPrefs.GetInt("Difficulty", -1) == 0),
         Check("only one Systems object", () => Object.FindObjectsByType<BGMManager>(FindObjectsInactive.Include).Length == 1),
+    };
+
+    static string SelectedName()
+    {
+        GameObject go = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+        return go != null ? go.name : "none";
+    }
+
+    /// <summary>난이도별 보스전: 체력·탄 속도 배율과 HUD 표시 확인 후 3페이즈 화면 저장</summary>
+    static List<Step> LevelScenario(DifficultyLevel level, int bossHealth, float maxOrbSpeed) => new List<Step>
+    {
+        Check("difficulty loaded", () => Difficulty.Current == level),
+        WaitGameplayStart(),
+        S("boss enters", 30f, () => Find<Boss>() != null && Find<Boss>().HasEntered(), MakePlayerTough),
+        Check("boss health scaled", () => Find<Boss>().maxHealth == bossHealth, () => Find<Boss>().maxHealth.ToString()),
+        Check("HUD shows mode", () =>
+        {
+            DifficultyLabel label = Find<DifficultyLabel>();
+            return label != null && label.GetComponent<TMPro.TMP_Text>().text == level.ToString().ToUpperInvariant();
+        }),
+        S("orb speed scaled", 20f, () =>
+        {
+            foreach (EnemyBulletController2D b in Object.FindObjectsByType<EnemyBulletController2D>())
+            {
+                if (!b.name.StartsWith("BossOrbSmall")) continue;
+                // 1페이즈 부채꼴 탄 속도 3.6 × 난이도 배율
+                float expected = 3.6f * Difficulty.Settings.bulletSpeed;
+                Log($"orb speed {b.CurrentSpeed:F2}, expected {expected:F2}");
+                if (Mathf.Abs(expected - maxOrbSpeed) > 0.01f || Mathf.Abs(b.CurrentSpeed - expected) > 0.05f)
+                    throw new Exception("orb speed not scaled");
+                return true;
+            }
+            return false;
+        }),
+        S("phase 3", 8f, () => Find<Boss>().PhaseIndex == 2, () => DamageBossTo(0.3f)),
+        Wait(5f),
+        Capture("boss_" + level.ToString().ToLowerInvariant()),
+        S("game over", 5f, () => GameOverManager.IsShowing, () => Find<PlayerHealth>().TakeDamage(10000000)),
+        Wait(2f),
+        Check("RETRY is preselected", () => SelectedName() == "RetryButton", SelectedName),
+        Capture("gameover"),
+        // 죽은 플레이어는 꺼져 있으므로, 다시 찾아지면 스테이지가 새로 시작된 것
+        S("RETRY restarts the stage", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null,
+            () => Press(Key.Enter)),
+        WaitGameplayStart(),
+        Check("RETRY keeps the difficulty", () => Difficulty.Current == level && Find<Boss>().maxHealth == bossHealth, () => Difficulty.Current.ToString()),
     };
 
     static List<Step> Stage1Scenario() => new List<Step>
@@ -337,6 +453,11 @@ public static class PlayTests
             Transform t = Find<PlayerController>().transform;
             t.position = new Vector3(50f, -50f, t.position.z);
         }),
+        // 적이 다 죽어 다음 스테이지로 넘어가기 전에 확인
+        S("Esc pauses", 3f, () => PauseManager.IsPaused && Time.timeScale == 0f, () => Press(Key.Escape)),
+        Wait(0.5f),
+        Capture("pause"),
+        S("Esc resumes", 3f, () => !PauseManager.IsPaused && Time.timeScale == 1f, () => Press(Key.Escape)),
         S("player bullet kills an enemy", 60f, () =>
         {
             SteerPlayerUnderEnemy();
@@ -390,21 +511,21 @@ public static class PlayTests
             LaserBeam laser = Object.FindAnyObjectByType<LaserBeam>();
             if (laser == null) return false;
             vars["laserUp"] = laser.transform.right.y;
+            vars["laserHalf"] = laser.GetComponent<Collider2D>().bounds.extents.x;
             return true;
         }, () => Press(Key.Space)),
-        Wait(0.1f),
+        Wait(0.25f),
         Capture("laser"),
+        CheckSprites(),
         Check("laser points up", () => (float)vars["laserUp"] > 0.95f),
+        Check("laser hitbox matches the visible beam", () => (float)vars["laserHalf"] > 0.4f && (float)vars["laserHalf"] < 0.7f,
+            () => $"half width {vars["laserHalf"]:F2}"),
         Check("bullets are pooled", () =>
         {
             int count = Object.FindObjectsByType<PlayerBulletController2D>(FindObjectsInactive.Include).Length;
             vars["bullets"] = count;
             return count < 40;
         }, () => $"{vars["bullets"]} player bullet objects exist"),
-        S("Esc pauses", 3f, () => PauseManager.IsPaused && Time.timeScale == 0f, () => Press(Key.Escape)),
-        Wait(0.5f),
-        Capture("pause"),
-        S("Esc resumes", 3f, () => !PauseManager.IsPaused && Time.timeScale == 1f, () => Press(Key.Escape)),
         S("kill remaining -> Stage2", 60f, () =>
         {
             if (SceneManager.GetActiveScene().name == "Stage2") return true;
@@ -461,6 +582,7 @@ public static class PlayTests
         S("phase 3 spiral fires", 6f, () => CountBullets("BossOrbSmall") > 20),
         Wait(1.2f),
         Capture("phase3"),
+        CheckSprites(),
         Check("boss moves side to side", () => Mathf.Abs(Find<Boss>().transform.position.x - (float)vars["p3x"]) > 0.15f),
         S("kill boss", 5f, () =>
         {

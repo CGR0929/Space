@@ -20,6 +20,7 @@ public class EnemyBulletController2D : MonoBehaviour
     public static int ActiveCount => activeBullets.Count;
 
     private Vector2 velocity;
+    public float CurrentSpeed => velocity.magnitude;
     private float despawnTime;
 
     // 물결탄: 진행 방향의 수직으로 흔들림
@@ -33,7 +34,7 @@ public class EnemyBulletController2D : MonoBehaviour
     private void OnEnable()
     {
         activeBullets.Add(this);
-        velocity = -transform.right * speed;
+        velocity = -transform.right * (speed * Difficulty.Settings.bulletSpeed);
         despawnTime = Time.time + lifetime;
         basePosition = transform.position;
         waveAmplitude = 0f;
@@ -45,11 +46,11 @@ public class EnemyBulletController2D : MonoBehaviour
         activeBullets.Remove(this);
     }
 
-    /// <summary>방향과 속도를 지정해 발사 (총알 그림도 진행 방향을 향하도록 회전)</summary>
+    /// <summary>방향과 속도를 지정해 발사 (난이도 배율이 곱해짐. 총알 그림도 진행 방향을 향하도록 회전)</summary>
     public void Launch(Vector2 direction, float launchSpeed)
     {
         direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.down;
-        velocity = direction * launchSpeed;
+        velocity = direction * (launchSpeed * Difficulty.Settings.bulletSpeed);
         basePosition = transform.position;
 
         // 총알 그림은 왼쪽(-right)이 앞쪽

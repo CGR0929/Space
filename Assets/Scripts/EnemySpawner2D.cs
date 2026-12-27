@@ -29,6 +29,7 @@ public class EnemySpawner2D : MonoBehaviour
 
     private void Start()
     {
+        spawnInterval *= Difficulty.Settings.spawnInterval;
         timer = spawnInterval;
     }
 

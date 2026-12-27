@@ -41,6 +41,7 @@ public class Enemy : MonoBehaviour, IDamageable
     public event System.Action<int> Damaged;
 
     public bool IsAlive => currentHealth > 0;
+    public int CurrentHealth => currentHealth;
     /// <summary>화면 위에서 내려오는 중인지</summary>
     public bool IsEntering => entering;
 
@@ -58,6 +59,11 @@ public class Enemy : MonoBehaviour, IDamageable
 
     private void Start()
     {
+        DifficultySettings difficulty = Difficulty.Settings;
+        maxHealth = Difficulty.Scale(maxHealth, difficulty.enemyHealth);
+        moveSpeed *= difficulty.enemyMove;
+        fireRate *= difficulty.fireInterval;
+
         currentHealth = maxHealth;
         fireTimer = fireRate * Random.Range(0.6f, 1f);
 
