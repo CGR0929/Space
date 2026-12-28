@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// 스테이지를 깰 때마다 뜨는 무기 선택 화면. 카드 세 장 중 하나를 고르거나 지금 무기를 그대로 쓴다.
+/// 스테이지를 깰 때마다 뜨는 무기 선택 화면. 가운데 카드는 언제나 쓰던 무기의 다음 등급, 양옆은 새 무기 두 가지.
 /// Resources/WeaponSelect 프리팹을 그때그때 불러 쓰고, 다 고르면 지운다.
 /// </summary>
 public class WeaponSelect : MonoBehaviour
@@ -15,9 +15,12 @@ public class WeaponSelect : MonoBehaviour
     public RectTransform title;
     [Tooltip("무기 카드 버튼 (왼쪽부터)")]
     public Button[] cards;
-    [Tooltip("무기별 카드 그림 (WeaponType 순서)")]
+    [Tooltip("카드 그림 (WeaponType 순서로, 무기마다 등급 I~IV)")]
     public Sprite[] cardSprites;
-    public Button keepButton;
+    [Tooltip("카드 위의 표시 (cards와 같은 순서)")]
+    public Image[] ribbons;
+    public Sprite upgradeRibbon;
+    public Sprite newRibbon;
     [Tooltip("지금 무기 이름")]
     public TMP_Text currentText;
     [Tooltip("선택되지 않은 카드의 색")]
@@ -28,14 +31,12 @@ public class WeaponSelect : MonoBehaviour
     /// <summary>지금 열려 있는 선택 화면 (없으면 null)</summary>
     public static WeaponSelect Current { get; private set; }
 
-    /// <summary>카드로 나온 무기들</summary>
-    public IReadOnlyList<WeaponType> Offered => offered;
+    /// <summary>카드로 나온 무기들 (왼쪽부터)</summary>
+    public IReadOnlyList<WeaponOffer> Offered => offered;
     /// <summary>고를 수 있는 상태인지 (등장 연출이 끝났고 아직 고르지 않음)</summary>
     public bool CanPick => !done && Time.unscaledTime >= unlockTime;
 
-    private const int Keep = -1;
-
-    private List<WeaponType> offered;
+    private List<WeaponOffer> offered;
     private Image[] images;
     private float unlockTime;
     private int highlighted;
@@ -57,20 +58,21 @@ public class WeaponSelect : MonoBehaviour
 
     private IEnumerator Run(PlayerShooting shooting)
     {
-        offered = Weapons.Offer(shooting.Weapon, cards.Length);
+        offered = Weapons.Offer(shooting.Weapon, shooting.Mark, cards.Length);
         images = new Image[cards.Length];
         for (int i = 0; i < cards.Length; i++)
         {
             int index = i;
             images[i] = cards[i].GetComponent<Image>();
-            images[i].sprite = cardSprites[(int)offered[i]];
+            images[i].sprite = cardSprites[(int)offered[i].type * Weapons.MarkCount + offered[i].mark - 1];
+            ribbons[i].sprite = offered[i].upgrade ? upgradeRibbon : newRibbon;
+            ribbons[i].SetNativeSize();
             cards[i].onClick.AddListener(() => Pick(index));
         }
-        keepButton.onClick.AddListener(() => Pick(Keep));
         if (currentText != null)
         {
             WeaponSpec spec = shooting.Spec;
-            currentText.text = $"NOW  <color=#{ColorUtility.ToHtmlStringRGB(spec.color)}>{spec.label}</color>";
+            currentText.text = $"NOW  <color=#{ColorUtility.ToHtmlStringRGB(spec.color)}>{spec.label} {Weapons.Numeral(shooting.Mark)}</color>";
         }
 
         CursorManager.SetVisible(true);
@@ -81,14 +83,14 @@ public class WeaponSelect : MonoBehaviour
         while (!done) yield return null;
 
         CursorManager.SetVisible(false);
-        if (picked != Keep) shooting.SetWeapon(offered[picked]);
+        shooting.SetWeapon(offered[picked].type, offered[picked].mark);
         yield return Disappear();
     }
 
-    /// <summary>카드 고르기 (0~2). -1이면 지금 무기를 그대로 씀</summary>
+    /// <summary>카드 고르기 (0~2, 가운데가 쓰던 무기의 업그레이드)</summary>
     public void Pick(int index)
     {
-        if (!CanPick || index >= cards.Length) return;
+        if (!CanPick || index < 0 || index >= cards.Length) return;
         picked = index;
         done = true;
     }
@@ -100,16 +102,15 @@ public class WeaponSelect : MonoBehaviour
         GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
         for (int i = 0; i < cards.Length; i++)
             if (cards[i].gameObject == selected) highlighted = i;
-        bool keeping = selected == keepButton.gameObject;
 
         // Enter·클릭·A는 버튼이 직접 받고, 필살기 키(Space)로도 고를 수 있게
-        if (CanPick && GameInput.SpecialPressed && selected != null) Pick(keeping ? Keep : highlighted);
+        if (CanPick && GameInput.SpecialPressed && selected != null) Pick(highlighted);
 
         float k = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
         for (int i = 0; i < images.Length; i++)
         {
-            bool bright = done ? i == picked : !keeping && i == highlighted;
-            images[i].color = Color.Lerp(images[i].color, bright ? Color.white : dimColor, k);
+            bool bright = i == (done ? picked : highlighted);
+            images[i].color = ribbons[i].color = Color.Lerp(images[i].color, bright ? Color.white : dimColor, k);
         }
     }
 
@@ -138,7 +139,7 @@ public class WeaponSelect : MonoBehaviour
     /// <summary>고른 카드는 커지며 빛나고 화면 전체가 사라짐</summary>
     private IEnumerator Disappear()
     {
-        if (picked != Keep) BGMManager.Instance?.PlaySFX(ProceduralSfx.WeaponPicked, 0.6f);
+        BGMManager.Instance?.PlaySFX(ProceduralSfx.WeaponPicked, 0.6f);
         group.interactable = false;
         yield return Tween.Run(0.28f, t =>
         {

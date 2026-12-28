@@ -5,6 +5,8 @@ using UnityEngine;
 /// 최고 점수는 난이도별로 저장한다.
 ///   콤보: 적을 잡을 때마다 +1, 일정 시간 안에 다음 적을 못 잡거나 맞으면 0
 ///   배율: 콤보 5 → ×2, 12 → ×3, 25 → ×4
+///   익스텐드: 정해진 점수를 넘을 때마다 하트를 하나 되찾음 (PlayerHealth가 처리)
+///   등급: 맞은 횟수·놓친 스펠카드·다시 시작한 횟수로 클리어 화면에서 S~D
 /// </summary>
 public static class ScoreKeeper
 {
@@ -19,9 +21,25 @@ public static class ScoreKeeper
     /// <summary>이번 라운드에서 맞은 횟수 (무피격 보너스 판정용)</summary>
     public static int StageHits { get; private set; }
 
+    /// <summary>이번 라운드에서 필살기를 쓴 횟수</summary>
+    public static int StageSpecials { get; private set; }
+
+    /// <summary>이번 게임에서 맞은 횟수, 다시 시작한 횟수, 보너스까지 받은 스펠카드와 전체 스펠카드 수</summary>
+    public static int Hits { get; private set; }
+    public static int Retries { get; private set; }
+    public static int SpellsCaptured { get; private set; }
+    public static int SpellsFaced { get; private set; }
+
+    /// <summary>이 점수를 넘을 때마다 익스텐드</summary>
+    public static readonly int[] ExtendScores = { 20000, 50000, 100000 };
+    /// <summary>익스텐드 점수에 닿을 때 호출</summary>
+    public static event System.Action Extended;
+
     /// <summary>이번 게임에서 탄을 아슬아슬하게 스친 횟수</summary>
     public static int Graze { get; private set; }
     public const int GrazeScore = 10;
+    /// <summary>이번 게임에서 먹은 점수 조각 수</summary>
+    public static int Gems { get; private set; }
 
     /// <summary>점수가 바뀔 때 호출</summary>
     public static event System.Action Changed;
@@ -29,7 +47,8 @@ public static class ScoreKeeper
     public static event System.Action<int, int> ComboChanged;
 
     private static float comboLeft;
-    private static int checkpointScore, checkpointMaxCombo, checkpointGraze;
+    private static int checkpointScore, checkpointMaxCombo, checkpointGraze, checkpointHits, checkpointCaptured, checkpointFaced;
+    private static int stageStartGraze;
     private static float nextGrazeSound;
     private static int savedBest = -1;
     private static DifficultyLevel savedBestLevel;
@@ -41,7 +60,20 @@ public static class ScoreKeeper
     /// <summary>현재 난이도의 최고 점수 (지금 넘어섰으면 지금 점수)</summary>
     public static int Best => Mathf.Max(SavedBest, Score);
     /// <summary>저장된 최고 점수를 넘었는지 (첫 기록은 제외하지 않음)</summary>
-    public static bool IsNewRecord => Score > 0 && Score > SavedBest;
+    public static bool IsNewRecord => !Practice.Active && Score > 0 && Score > SavedBest;
+
+    /// <summary>이번 라운드에서 스친 횟수</summary>
+    public static int StageGraze => Graze - stageStartGraze;
+
+    /// <summary>클리어 등급 (S, A, B, C, D)</summary>
+    public static string Rank
+    {
+        get
+        {
+            int points = 100 - 6 * Hits - 5 * (SpellsFaced - SpellsCaptured) - 12 * Retries + Mathf.Min(10, Graze / 40);
+            return points >= 90 ? "S" : points >= 74 ? "A" : points >= 56 ? "B" : points >= 38 ? "C" : "D";
+        }
+    }
 
     public static int MultiplierFor(int combo)
     {
@@ -72,18 +104,20 @@ public static class ScoreKeeper
     /// <summary>새 게임: 모두 0부터</summary>
     public static void BeginRun()
     {
-        Score = MaxCombo = Graze = 0;
+        Score = MaxCombo = Graze = Gems = Hits = Retries = SpellsCaptured = SpellsFaced = 0;
         savedBest = -1;
-        SaveCheckpoint();
         BeginStage();
     }
 
-    /// <summary>라운드를 마쳤을 때의 점수를 기억 (다음 라운드에서 Retry하면 여기로 돌아옴)</summary>
-    public static void SaveCheckpoint()
+    /// <summary>라운드를 시작할 때의 점수를 기억 (Retry하면 여기로 돌아옴)</summary>
+    private static void SaveCheckpoint()
     {
         checkpointScore = Score;
         checkpointMaxCombo = MaxCombo;
         checkpointGraze = Graze;
+        checkpointHits = Hits;
+        checkpointCaptured = SpellsCaptured;
+        checkpointFaced = SpellsFaced;
     }
 
     /// <summary>다시 시작: 라운드를 시작할 때의 점수로</summary>
@@ -92,6 +126,10 @@ public static class ScoreKeeper
         Score = checkpointScore;
         MaxCombo = checkpointMaxCombo;
         Graze = checkpointGraze;
+        Hits = checkpointHits;
+        SpellsCaptured = checkpointCaptured;
+        SpellsFaced = checkpointFaced;
+        Retries++;
         savedBest = -1;
         BeginStage(keepCombo: false);
     }
@@ -99,8 +137,10 @@ public static class ScoreKeeper
     /// <summary>라운드 시작 (콤보는 이어짐)</summary>
     public static void BeginStage(bool keepCombo = true)
     {
-        StageHits = 0;
+        StageHits = StageSpecials = 0;
+        stageStartGraze = Graze;
         if (!keepCombo) SetCombo(0);
+        SaveCheckpoint();   // 앞 라운드를 깬 뒤 날아와 먹은 점수 조각까지 포함됨
         Changed?.Invoke();
     }
 
@@ -131,6 +171,13 @@ public static class ScoreKeeper
         if (position.HasValue) ScorePopup.Show(position.Value, value, 1);
     }
 
+    /// <summary>점수 조각을 먹음 (팝업 없이 점수만)</summary>
+    public static void AddGem(int value)
+    {
+        Gems++;
+        Add(value);
+    }
+
     /// <summary>탄 스치기: 배율을 곱한 작은 점수와 함께 콤보 시간을 다시 채움</summary>
     public static void AddGraze(Vector3 position)
     {
@@ -143,16 +190,32 @@ public static class ScoreKeeper
         BGMManager.Instance?.PlaySFX(ProceduralSfx.Graze, 0.22f);
     }
 
+    /// <summary>스펠카드 하나가 끝남 (bonus가 0이면 캡처 실패)</summary>
+    public static void AddSpell(int bonus)
+    {
+        SpellsFaced++;
+        if (bonus <= 0) return;
+        SpellsCaptured++;
+        Add(bonus);
+    }
+
+    /// <summary>필살기를 씀 (스펠카드·라운드 보너스 판정용)</summary>
+    public static void OnSpecialUsed() => StageSpecials++;
+
     private static void Add(int value)
     {
-        Score += value;
+        int before = Score;
+        int after = Score += value;
         Changed?.Invoke();
+        foreach (int line in ExtendScores)
+            if (before < line && after >= line) Extended?.Invoke();
     }
 
     /// <summary>플레이어가 맞음: 콤보가 끊김</summary>
     public static void OnPlayerHit()
     {
         StageHits++;
+        Hits++;
         SetCombo(0);
     }
 
@@ -182,9 +245,12 @@ public static class ScoreKeeper
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
-        Score = Combo = MaxCombo = StageHits = Graze = checkpointScore = checkpointMaxCombo = checkpointGraze = 0;
+        Score = Combo = MaxCombo = StageHits = Graze = Gems = checkpointScore = checkpointMaxCombo = checkpointGraze = 0;
         nextGrazeSound = 0f;
         savedBest = -1;
+        StageSpecials = Hits = Retries = SpellsCaptured = SpellsFaced = stageStartGraze = 0;
+        checkpointHits = checkpointCaptured = checkpointFaced = 0;
+        Extended = null;
         Changed = null;
         ComboChanged = null;
     }

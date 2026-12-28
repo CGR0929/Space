@@ -85,7 +85,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 841310903458927900, guid: 73b2be2dd543565c8832a30cc04d1367, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.78}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -140,6 +140,7 @@ MonoBehaviour:
   pierce: 0
   turnRate: 0
   impactColor: {r: 0.5, g: 1, b: 0.65, a: 1}
+  fragmentPrefab: {fileID: 0}
 --- !u!61 &7226798479736649359
 BoxCollider2D:
   m_ObjectHideFlags: 0

@@ -254,12 +254,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0835f4da8b0173d41ac0d33d62fc626c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 520
+  maxHealth: 720
   targetPosition: {x: 0.5, y: 0.86}
   spawnAbove: 3.5
   entrySpeed: 3.2
   phases:
-  - name: "Phase 1 - \uC870\uC900\xB7\uC9C1\uC120"
+  - name: SCARLET FAN
+    timeLimit: 45
+    captureBonus: 3000
     healthBelow: 1
     moveAmplitude: 0
     moveSpeed: 0.8
@@ -304,7 +306,9 @@ MonoBehaviour:
       waveAmplitude: 0.8
       waveFrequency: 1.2
       delayAfter: 0.5
-  - name: "Phase 2 - \uBD80\uCC44\uAF34\xB7\uC6D0\uD615"
+  - name: STARFALL CURTAIN
+    timeLimit: 50
+    captureBonus: 4000
     healthBelow: 0.66
     moveAmplitude: 1.6
     moveSpeed: 0.7
@@ -362,7 +366,9 @@ MonoBehaviour:
       waveAmplitude: 0.8
       waveFrequency: 1.2
       delayAfter: 0.4
-  - name: "Phase 3 - \uB098\uC120\xB7\uBB3C\uACB0"
+  - name: LAST BLOOM
+    timeLimit: 60
+    captureBonus: 5000
     healthBelow: 0.33
     moveAmplitude: 2
     moveSpeed: 1

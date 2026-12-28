@@ -44,6 +44,14 @@ public class RoundIntroManager : MonoBehaviour
 
         while (StoryIntroManager.IsPlaying) yield return null;
 
+        if (Practice.ChooseWeapon)
+        {
+            PlayerShooting shooting = FindAnyObjectByType<PlayerShooting>();
+            yield return WeaponSelect.Choose(shooting);
+            shooting.CarryToNextStage();
+            Practice.ChooseWeapon = false;
+        }
+
         BGMManager.Instance?.PlayBGM(BGMType.InGame);
         CursorManager.SetVisible(false);
         yield return null; // 음악을 불러오느라 끊긴 프레임은 연출 전에 흘려보냄

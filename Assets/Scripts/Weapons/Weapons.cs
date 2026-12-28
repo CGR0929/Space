@@ -17,6 +17,32 @@ public enum FirePattern
     Missiles,
 }
 
+/// <summary>
+/// 무기 등급(I~IV)에서 달라지는 점. 스테이지를 깨고 같은 무기의 업그레이드 카드를 고르면 한 등급 오른다.
+/// 강화 단계(캡슐 아이템, 1~3)의 성능에 곱하거나 더해진다.
+/// </summary>
+public class WeaponMark
+{
+    /// <summary>한 발의 피해 배율</summary>
+    public float power = 1f;
+    /// <summary>한 번에 더 나가는 총알 수</summary>
+    public int shots;
+    /// <summary>퍼지는 각도 배율</summary>
+    public float spread = 1f;
+    /// <summary>맞은 자리의 폭발 반경에 더해지는 값 (월드 단위)</summary>
+    public float splash;
+    /// <summary>적을 꿰뚫고 지나가는지</summary>
+    public bool pierce;
+    /// <summary>총알 크기 배율</summary>
+    public float size = 1f;
+    /// <summary>양옆 보조포: 한쪽 문 수, 벌어지는 각도(도), 본 총알 대비 피해</summary>
+    public int sideShots;
+    public float sideAngle = 14f;
+    public float sidePower = 0.35f;
+    /// <summary>폭발할 때 사방으로 튀는 파편 수</summary>
+    public int fragments;
+}
+
 /// <summary>무기 하나의 성능. 배열은 강화 단계(1~3)별 값</summary>
 public class WeaponSpec
 {
@@ -40,16 +66,25 @@ public class WeaponSpec
     /// <summary>발사음 음량과, 몇 번 쏠 때마다 소리를 낼지</summary>
     public float volume = 0.45f;
     public int soundEvery = 1;
+    /// <summary>등급 I~IV의 특징</summary>
+    public WeaponMark[] marks;
     /// <summary>총구 섬광·HUD 이름의 색</summary>
     public Color color;
 }
 
 /// <summary>
-/// 무기 목록. 스테이지를 깰 때마다 새 무기를 고를 수 있고(WeaponSelect), 저마다 공격력과 연사 속도의 장단점이 다르다.
+/// 무기 목록. 스테이지를 깰 때마다 쓰던 무기를 한 등급 올리거나 새 무기로 바꿀 수 있고(WeaponSelect),
+/// 저마다 공격력과 연사 속도의 장단점이 다르다.
 /// </summary>
 public static class Weapons
 {
+    /// <summary>총 강화(캡슐 아이템) 단계 수</summary>
     public const int LevelCount = 3;
+    /// <summary>무기 등급 수 (I~IV)</summary>
+    public const int MarkCount = 4;
+
+    private static readonly string[] numerals = { "I", "II", "III", "IV" };
+    public static string Numeral(int mark) => numerals[Mathf.Clamp(mark, 1, MarkCount) - 1];
 
     private static readonly WeaponSpec[] table =
     {
@@ -59,6 +94,13 @@ public static class Weapons
             type = WeaponType.Vulcan, label = "VULCAN", pattern = FirePattern.Parallel,
             interval = new[] { 0.16f, 0.16f, 0.16f }, damage = new[] { 0.5f, 0.45f, 0.42f }, shots = new[] { 2, 3, 4 },
             spread = new[] { 0f, 1.5f, 2f }, volume = 0.38f, color = new Color(1f, 0.72f, 0.25f),
+            marks = new[]
+            {
+                new WeaponMark(),
+                new WeaponMark { sideShots = 1, sideAngle = 13f, sidePower = 0.35f },
+                new WeaponMark { shots = 1, power = 0.95f, sideShots = 1, sideAngle = 13f, sidePower = 0.4f },
+                new WeaponMark { shots = 1, power = 1.05f, sideShots = 2, sideAngle = 11f, sidePower = 0.45f },
+            },
         },
         // 약하지만 매우 빠름
         new WeaponSpec
@@ -66,6 +108,13 @@ public static class Weapons
             type = WeaponType.Gatling, label = "GATLING", pattern = FirePattern.Alternate,
             interval = new[] { 0.045f, 0.04f, 0.04f }, damage = new[] { 0.32f, 0.37f, 0.24f }, shots = new[] { 1, 1, 2 },
             spread = new[] { 2.2f, 2.4f, 2.8f }, volume = 0.2f, soundEvery = 2, color = new Color(1f, 0.95f, 0.45f),
+            marks = new[]
+            {
+                new WeaponMark(),
+                new WeaponMark { power = 1.2f, spread = 0.6f },
+                new WeaponMark { shots = 1, power = 0.85f, spread = 0.7f },
+                new WeaponMark { shots = 1, power = 0.98f, spread = 0.7f, pierce = true, size = 1.2f },
+            },
         },
         // 느리지만 한 방이 강하고 폭발함
         new WeaponSpec
@@ -74,6 +123,14 @@ public static class Weapons
             interval = new[] { 0.8f, 0.78f, 0.74f }, damage = new[] { 6f, 8f, 10f }, shots = new[] { 1, 1, 1 },
             spread = new[] { 0f, 0f, 0f }, splash = new[] { 1.1f, 1.35f, 1.6f }, shake = 0.1f, volume = 0.55f,
             color = new Color(1f, 0.45f, 0.2f),
+            spacing = 0.7f,
+            marks = new[]
+            {
+                new WeaponMark(),
+                new WeaponMark { power = 1.2f, splash = 0.4f, size = 1.2f },
+                new WeaponMark { shots = 1, power = 0.72f, splash = 0.4f, size = 1.1f },
+                new WeaponMark { shots = 1, power = 0.8f, splash = 0.6f, size = 1.25f, fragments = 10 },
+            },
         },
         // 넓게 퍼짐. 가까울수록 많이 맞음
         new WeaponSpec
@@ -81,6 +138,13 @@ public static class Weapons
             type = WeaponType.Spread, label = "SPREAD", pattern = FirePattern.Fan,
             interval = new[] { 0.32f, 0.32f, 0.32f }, damage = new[] { 0.8f, 0.8f, 0.85f }, shots = new[] { 5, 7, 9 },
             spread = new[] { 42f, 54f, 64f }, volume = 0.4f, color = new Color(0.45f, 1f, 0.6f),
+            marks = new[]
+            {
+                new WeaponMark(),
+                new WeaponMark { shots = 2 },
+                new WeaponMark { shots = 4, spread = 1.1f, pierce = true },
+                new WeaponMark { shots = 6, power = 1.2f, spread = 1.2f, pierce = true },
+            },
         },
         // 적을 따라감. 대신 약함
         new WeaponSpec
@@ -88,6 +152,13 @@ public static class Weapons
             type = WeaponType.Homing, label = "HOMING", pattern = FirePattern.Missiles,
             interval = new[] { 0.36f, 0.34f, 0.34f }, damage = new[] { 0.95f, 1.2f, 0.85f }, shots = new[] { 2, 2, 4 },
             spread = new[] { 38f, 38f, 30f }, volume = 0.3f, color = new Color(1f, 0.55f, 0.85f),
+            marks = new[]
+            {
+                new WeaponMark(),
+                new WeaponMark { shots = 2, power = 0.6f, spread = 0.85f },
+                new WeaponMark { shots = 2, power = 0.74f, spread = 0.85f, splash = 0.75f },
+                new WeaponMark { shots = 4, power = 0.64f, spread = 0.75f, splash = 0.75f },
+            },
         },
         // 적을 꿰뚫고 지나감
         new WeaponSpec
@@ -95,6 +166,13 @@ public static class Weapons
             type = WeaponType.Lance, label = "LANCE", pattern = FirePattern.Parallel,
             interval = new[] { 0.42f, 0.4f, 0.38f }, damage = new[] { 2.3f, 3f, 1.9f }, shots = new[] { 1, 1, 2 },
             spread = new[] { 0f, 0f, 0f }, spacing = 0.5f, volume = 0.4f, color = new Color(0.45f, 0.9f, 1f),
+            marks = new[]
+            {
+                new WeaponMark(),
+                new WeaponMark { power = 1.25f, size = 1.5f },
+                new WeaponMark { shots = 1, power = 0.8f, size = 1.3f },
+                new WeaponMark { shots = 1, power = 0.95f, size = 1.5f, sideShots = 1, sideAngle = 18f, sidePower = 0.7f },
+            },
         },
     };
 
@@ -108,8 +186,11 @@ public static class Weapons
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void BeginRun() => seen.Clear();
 
-    /// <summary>선택 카드로 보여줄 무기들. 지금 무기는 빼고, 아직 안 나온 무기를 먼저 섞어서 고른다</summary>
-    public static List<WeaponType> Offer(WeaponType current, int count)
+    /// <summary>
+    /// 선택 카드로 보여줄 무기들. 가운데는 언제나 지금 무기의 다음 등급이고, 나머지는 새 무기(지금과 같은 등급)다.
+    /// 새 무기는 아직 안 나온 것부터 섞어서 고른다. 이미 최고 등급이면 가운데는 지금 무기 그대로.
+    /// </summary>
+    public static List<WeaponOffer> Offer(WeaponType current, int mark, int count)
     {
         seen.Add(current);
         var fresh = new List<WeaponType>();
@@ -122,9 +203,20 @@ public static class Weapons
         Shuffle(fresh);
         Shuffle(rest);
         fresh.AddRange(rest);
-        if (fresh.Count > count) fresh.RemoveRange(count, fresh.Count - count);
-        foreach (WeaponType type in fresh) seen.Add(type);
-        return fresh;
+
+        var offers = new List<WeaponOffer>();
+        for (int i = 0; i < count; i++)
+        {
+            if (i == count / 2)
+            {
+                offers.Add(new WeaponOffer(current, Mathf.Min(mark + 1, MarkCount), true));
+                continue;
+            }
+            WeaponType type = fresh[offers.Count > count / 2 ? i - 1 : i];
+            seen.Add(type);
+            offers.Add(new WeaponOffer(type, mark, false));
+        }
+        return offers;
     }
 
     private static void Shuffle(List<WeaponType> list)
@@ -135,4 +227,23 @@ public static class Weapons
             (list[i], list[j]) = (list[j], list[i]);
         }
     }
+}
+
+/// <summary>선택 카드 한 장: 어떤 무기를 몇 등급으로</summary>
+public readonly struct WeaponOffer
+{
+    public readonly WeaponType type;
+    /// <summary>골랐을 때의 등급 (1~4)</summary>
+    public readonly int mark;
+    /// <summary>쓰던 무기의 업그레이드인지 (아니면 새 무기)</summary>
+    public readonly bool upgrade;
+
+    public WeaponOffer(WeaponType type, int mark, bool upgrade)
+    {
+        this.type = type;
+        this.mark = mark;
+        this.upgrade = upgrade;
+    }
+
+    public override string ToString() => $"{type} {Weapons.Numeral(mark)}{(upgrade ? " (upgrade)" : "")}";
 }

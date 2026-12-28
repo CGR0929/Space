@@ -2605,6 +2605,8 @@ MonoBehaviour:
   bestText: {fileID: 1309155600}
   detailText: {fileID: 0}
   recordText: {fileID: 1610199728}
+  rankText: {fileID: 0}
+  rankGroup: {fileID: 0}
   countTime: 1.1
   startDelay: 0.5
 --- !u!1 &396366460
@@ -5907,8 +5909,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FitToPlayfield
   region: 0
-  min: {x: 0.04, y: 0.8}
-  max: {x: 0.4, y: 0.91}
+  min: {x: 0.04, y: 0.735}
+  max: {x: 0.4, y: 0.845}
 --- !u!225 &1067338639
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -9567,7 +9569,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9b39150af210f514ebfbc6cebf3dbf29, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  totalEnemies: 45
+  totalEnemies: 36
   nextSceneName: BossStage
   banner: {fileID: 1452818424}
   clearSprite: {fileID: 1384185948692993534, guid: 38e97017a88354b6b134ddceaa56c3d2, type: 3}
@@ -9576,6 +9578,8 @@ MonoBehaviour:
   selectDelay: 1.15
   heartBonus: 300
   noHitBonus: 1000
+  noLaserBonus: 500
+  grazeBonus: 10
   enemyCountText: {fileID: 254025732}
 --- !u!1 &1794085560
 GameObject:
@@ -11244,6 +11248,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5266ab1ae48b7724ebf7485117938e5c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DifficultyLabel
+  caption: {fileID: 22913629}
 --- !u!114 &2084232205
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11907,7 +11912,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: waves.Array.size
-      value: 12
+      value: 11
       objectReference: {fileID: 0}
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: enemyPrefabs.Array.size
@@ -12007,11 +12012,11 @@ PrefabInstance:
       objectReference: {fileID: 7167772223517160376, guid: 68958aab4dec0f241abed5b106745469, type: 3}
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: waves.Array.data[10].count
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: waves.Array.data[10].delay
-      value: 1.8
+      value: 1.2
       objectReference: {fileID: 0}
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: waves.Array.data[11].count
@@ -12068,7 +12073,7 @@ PrefabInstance:
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: waves.Array.data[10].prefab
       value: 
-      objectReference: {fileID: 1766856859269247251, guid: c2a32f4affb7fb94da07089d8801e460, type: 3}
+      objectReference: {fileID: 2859911226322267818, guid: 4225c6a4f652f7f47b5f362ed500dca2, type: 3}
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: waves.Array.data[11].prefab
       value: 
@@ -12119,7 +12124,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: waves.Array.data[10].interval
-      value: 1.4
+      value: 0.8
       objectReference: {fileID: 0}
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: waves.Array.data[11].interval
@@ -12128,6 +12133,10 @@ PrefabInstance:
     - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
       propertyPath: waves.Array.data[12].interval
       value: 1.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 9095641256174324609, guid: 749b09c182b9de94da70b909ea988129, type: 3}
+      propertyPath: waves.Array.data[10].waitClear
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

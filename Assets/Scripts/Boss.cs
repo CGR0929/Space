@@ -2,10 +2,11 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// 보스: 위에서 내려와 자리를 잡은 뒤 체력에 따라 페이즈별 탄막을 쏜다.
-/// 페이즈가 바뀔 때는 잠깐 무적이 되며 화면의 탄을 지우고, 체력이 0이 되면 BossGameManager에 알린다.
+/// 보스: 위에서 내려와 자리를 잡은 뒤 체력에 따라 페이즈별 탄막을 쏜다. 페이즈마다 이름과 제한 시간이 있는 스펠카드다.
+/// 페이즈가 바뀔 때는 잠깐 무적이 되며 화면의 탄을 점수 조각으로 바꾸고, 체력이 0이 되면 BossGameManager에 알린다.
+/// 제한 시간을 넘기면 보너스 없이 다음 페이즈로 넘어간다.
 /// </summary>
-public class Boss : MonoBehaviour, IDamageable
+public class Boss : MonoBehaviour, IDamageable, ILaserResistant
 {
     [Header("체력")]
     public int maxHealth = 200;
@@ -70,16 +71,18 @@ public class Boss : MonoBehaviour, IDamageable
     public bool IsAlive => currentHealth > 0;
     public int PhaseIndex => phaseIndex;
     public bool IsInvulnerable => invulnerable;
+    public bool TakesLaser => IsAlive && hasEntered && !invulnerable;
+    /// <summary>지금 쓰는 스펠카드 (등장·전환 중에는 null)</summary>
+    public SpellCard Spell { get; private set; }
 
     private int phaseIndex;
     private bool invulnerable;
     private Coroutine attackRoutine;
-    private Transform player;
     private HitFlash hitFlash;
     private Vector3 baseScale;
     private float moveTime;
     private float moveAmplitude;
-    private float spiralAngle;
+    private PatternRunner runner;
 
     private void OnDestroy() { if (Current == this) Current = null; }
 
@@ -101,9 +104,9 @@ public class Boss : MonoBehaviour, IDamageable
         entryTarget = new Vector3(target.x, target.y, transform.position.z);
         transform.position = new Vector3(target.x, Playfield.Top + spawnAbove, transform.position.z);
 
-        if (bullets != null)
-            foreach (GameObject prefab in bullets)
-                if (prefab != null) Pool.Prewarm(prefab, prewarmBullets);
+        runner = new PatternRunner(bullets, () => (Vector2)transform.position + muzzleOffset, firePoints);
+        runner.Prewarm(prewarmBullets);
+        EnemyMarker.Follow(transform);
     }
 
     private void Update()
@@ -116,12 +119,13 @@ public class Boss : MonoBehaviour, IDamageable
             if ((transform.position - entryTarget).sqrMagnitude < 0.0001f)
             {
                 hasEntered = true;
-                attackRoutine = StartCoroutine(Attack(firstAttackDelay));
+                BeginSpell(firstAttackDelay);
             }
             return;
         }
 
         Move();
+        if (Spell != null && Spell.Tick(Time.deltaTime)) TimeOut();
     }
 
     /// <summary>페이즈에 따라 좌우로 오가고 살짝 위아래로 떠 있음</summary>
@@ -141,136 +145,31 @@ public class Boss : MonoBehaviour, IDamageable
     private BossPhase CurrentPhase =>
         phases != null && phases.Length > 0 ? phases[Mathf.Clamp(phaseIndex, 0, phases.Length - 1)] : null;
 
-    private Vector2 Muzzle => (Vector2)transform.position + muzzleOffset;
-
-    private Vector2 PlayerPosition
+    /// <summary>지금 페이즈의 스펠카드와 탄막을 시작</summary>
+    private void BeginSpell(float delay)
     {
-        get
-        {
-            if (player == null || !player.gameObject.activeInHierarchy)
-            {
-                PlayerController pc = FindAnyObjectByType<PlayerController>();
-                player = pc != null ? pc.transform : null;
-            }
-            return player != null ? (Vector2)player.position : Muzzle + Vector2.down * 10f;
-        }
+        BossPhase phase = CurrentPhase;
+        if (phase == null) return;
+        Spell = SpellCard.Begin(phase.name, phase.timeLimit, phase.captureBonus);
+        attackRoutine = StartCoroutine(runner.Loop(phase.patterns, phase.speedMultiplier, delay));
     }
 
-    // ───────────────────── 공격 ─────────────────────
-
-    private IEnumerator Attack(float delay)
+    private void StopAttack()
     {
-        if (delay > 0f) yield return new WaitForSeconds(delay);
-
-        while (IsAlive)
-        {
-            BossPhase phase = CurrentPhase;
-            if (phase == null || phase.patterns == null || phase.patterns.Length == 0)
-            {
-                yield return null;
-                continue;
-            }
-
-            foreach (BossPattern pattern in phase.patterns)
-            {
-                yield return RunPattern(pattern, phase.speedMultiplier);
-                yield return new WaitForSeconds(pattern.delayAfter * Difficulty.Settings.bossPause);
-            }
-        }
+        if (attackRoutine != null) StopCoroutine(attackRoutine);
+        attackRoutine = null;
     }
 
-    private IEnumerator RunPattern(BossPattern p, float speedMultiplier)
+    /// <summary>제한 시간이 끝남: 남은 체력과 상관없이 다음 페이즈로 (마지막이면 끝)</summary>
+    private void TimeOut()
     {
-        GameObject prefab = bullets != null && p.bullet >= 0 && p.bullet < bullets.Length ? bullets[p.bullet] : null;
-        if (prefab == null) yield break;
-
-        float speed = p.speed * speedMultiplier;
-        float ringOffset = Random.Range(0f, 360f);
-        int count = ScaledCount(p);
-        // 나선은 팔 개수 대신 연사 간격으로 촘촘함을 조절
-        bool spiral = p.type == BossPatternType.Spiral || p.type == BossPatternType.Flower;
-        float interval = spiral ? p.interval / Difficulty.Settings.bulletCount : p.interval;
-        GameObject second = p.secondBullet >= 0 && p.secondBullet < bullets.Length ? bullets[p.secondBullet] : prefab;
-        float gapX = PlayerPosition.x;
-
-        for (int r = 0; r < Mathf.Max(1, p.repeat); r++)
+        Spell.End(false);
+        if (phaseIndex + 1 < phases.Length)
         {
-            Vector2 origin = Muzzle;
-            switch (p.type)
-            {
-                case BossPatternType.Aimed:
-                    BulletPatterns.Spread(prefab, origin, BulletPatterns.AngleTo(origin, PlayerPosition), count, p.spread, speed);
-                    break;
-
-                case BossPatternType.Fan:
-                    BulletPatterns.Spread(prefab, origin, BulletPatterns.Down, count, p.spread, speed);
-                    break;
-
-                case BossPatternType.Ring:
-                    BulletPatterns.Ring(prefab, origin, count, ringOffset + p.rotateStep * r, speed, r % 2 == 0 ? p.curve : -p.curve);
-                    break;
-
-                case BossPatternType.Spiral:
-                    BulletPatterns.Ring(prefab, origin, p.count, spiralAngle, speed);
-                    spiralAngle += p.rotateStep;
-                    break;
-
-                case BossPatternType.Flower:
-                    BulletPatterns.Ring(prefab, origin, p.count, spiralAngle, speed, p.curve);
-                    BulletPatterns.Ring(second, origin, p.count, -spiralAngle, speed, -p.curve);
-                    spiralAngle += p.rotateStep;
-                    break;
-
-                case BossPatternType.Layers:
-                    for (int layer = 0; layer < 3; layer++)
-                        BulletPatterns.Ring(layer % 2 == 0 ? prefab : second, origin, count,
-                            ringOffset + p.rotateStep * r + 180f / count * layer, speed * (1f - 0.18f * layer));
-                    break;
-
-                case BossPatternType.Curtain:
-                    // 빈틈은 앞 줄에서 따라갈 수 있을 만큼만 옮겨 감
-                    gapX = Mathf.Clamp(gapX + Random.Range(-2.2f, 2.2f), Playfield.Left + 1.2f, Playfield.Right - 1.2f);
-                    BulletPatterns.Curtain(prefab, count, gapX, 1.05f, speed);
-                    break;
-
-                case BossPatternType.Sine:
-                    FireSine(prefab, origin, p, count, speed, r);
-                    break;
-
-                case BossPatternType.Volley:
-                    if (firePoints != null)
-                        foreach (Transform point in firePoints)
-                            if (point != null) BulletPatterns.Fire(prefab, point.position, BulletPatterns.Down, speed);
-                    break;
-            }
-
-            if (r < p.repeat - 1) yield return new WaitForSeconds(interval);
+            currentHealth = Mathf.Min(currentHealth, maxHealth * phases[phaseIndex + 1].healthBelow);
+            BeginPhase(phaseIndex + 1);
         }
-    }
-
-    /// <summary>난이도에 맞춘 탄 수. 조준탄은 가운데 탄이 플레이어를 향하도록 홀수를 유지</summary>
-    private static int ScaledCount(BossPattern p)
-    {
-        switch (p.type)
-        {
-            case BossPatternType.Spiral:
-            case BossPatternType.Flower: return p.count;
-            case BossPatternType.Aimed: return BulletPatterns.ScaleOdd(p.count);
-            case BossPatternType.Curtain: return Mathf.Max(12, BulletPatterns.Scale(p.count));
-            default: return BulletPatterns.Scale(p.count);
-        }
-    }
-
-    private static void FireSine(GameObject prefab, Vector2 origin, BossPattern p, int count, float speed, int round)
-    {
-        count = Mathf.Max(1, count);
-        for (int i = 0; i < count; i++)
-        {
-            float k = count > 1 ? i / (float)(count - 1) - 0.5f : 0f;
-            EnemyBulletController2D bullet = BulletPatterns.Fire(prefab, origin, BulletPatterns.Down + p.spread * k, speed);
-            // 이웃한 탄끼리 반대로 흔들려 그물처럼 보이게
-            if (bullet != null) bullet.SetWave(p.waveAmplitude, p.waveFrequency, (i + round) % 2 == 0 ? 0f : Mathf.PI);
-        }
+        else Die();
     }
 
     // ───────────────────── 피해·페이즈 ─────────────────────
@@ -285,30 +184,23 @@ public class Boss : MonoBehaviour, IDamageable
         currentHealth -= damage;
         ScoreKeeper.KeepCombo();
         Damaged?.Invoke(damage);
-        if (currentHealth <= 0)
+        if (phaseIndex + 1 < phases.Length)
         {
-            Die();
-            return;
+            // 한 번에 큰 피해를 받아도 다음 페이즈는 정해진 체력에서 시작
+            float line = maxHealth * phases[phaseIndex + 1].healthBelow;
+            if (currentHealth > line) return;
+            currentHealth = line;
+            Spell?.End(true);
+            BeginPhase(phaseIndex + 1);
         }
-
-        int next = PhaseFor(GetHealthPercent());
-        if (next > phaseIndex) BeginPhase(next);
-    }
-
-    private int PhaseFor(float health)
-    {
-        int result = 0;
-        if (phases == null) return 0;
-        for (int i = 0; i < phases.Length; i++)
-            if (health <= phases[i].healthBelow) result = i;
-        return result;
+        else if (currentHealth <= 0) Die();
     }
 
     private void BeginPhase(int index)
     {
         phaseIndex = index;
-        if (attackRoutine != null) StopCoroutine(attackRoutine);
-        attackRoutine = null;
+        Spell = null;
+        StopAttack();
         StartCoroutine(PhaseTransition());
     }
 
@@ -325,7 +217,8 @@ public class Boss : MonoBehaviour, IDamageable
         ScoreKeeper.AddBonus(phaseScore, transform.position);
         DropPhaseItem();
 
-        EnemyBulletController2D.DespawnAll(withEffect: true);
+        EnemyBulletController2D.ConvertAll();
+        ScoreGem.Burst(transform.position, 12);
         Vector3 center = transform.position;
         ScreenFlash.Flash(new Color(1f, 0.45f, 0.35f), 0.4f, 0.4f);
         CameraShake.Add(0.5f);
@@ -348,7 +241,7 @@ public class Boss : MonoBehaviour, IDamageable
         transform.localScale = baseScale;
 
         invulnerable = false;
-        if (IsAlive) attackRoutine = StartCoroutine(Attack(0.3f));
+        if (IsAlive) BeginSpell(0.3f);
     }
 
     /// <summary>페이즈를 넘긴 상으로 아이템을 떨어뜨림. 하트 차례인데 하트가 가득하면 총 강화로 바꿈</summary>
@@ -360,12 +253,14 @@ public class Boss : MonoBehaviour, IDamageable
         bool heart = drop.TryGetComponent(out SpecialItem item) && item.type == SpecialItem.ItemType.Heart;
         PlayerHealth health = PlayerHealth.Current;
         if (heart && (health == null || !health.CanGainHeart)) drop = phaseDrops[0];
-        Instantiate(drop, Playfield.FromNormalized(0.5f, 0.38f), Quaternion.identity);
+        Instantiate(drop, Playfield.FromNormalized(0.5f, 0.6f), Quaternion.identity);
     }
 
     private void Die()
     {
         currentHealth = 0;
+        Spell?.End(true);
+        Spell = null;
         ScoreKeeper.AddKill(scoreValue, transform.position);
         StopAllCoroutines();
         attackRoutine = null;

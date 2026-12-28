@@ -7,6 +7,7 @@ using UnityEngine.InputSystem;
 /// 플레이어 목숨(하트). 탄에 맞으면 피해량과 상관없이 하트가 하나 줄고 잠깐 무적이 된다.
 /// 하트가 모두 없어지면 폭발 후 게임 오버. 하트 수는 난이도별로 정해져 있고(Difficulty) 그보다 늘어나지 않는다.
 /// 하트 아이템은 잃은 하트를 하나 되찾게 해 주며, 새 라운드는 하트를 모두 채우고 시작한다.
+/// 맞은 직후 아주 짧은 순간(lastChanceTime) 안에 필살기를 쓰면 하트를 잃지 않는다.
 /// (에디터에서만: K키로 즉시 사망 테스트)
 /// </summary>
 public class PlayerHealth : MonoBehaviour, IDamageable
@@ -14,6 +15,13 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     [Header("피격 무적")]
     [Tooltip("맞은 뒤 무적 시간 (초). 이 동안 기체가 깜빡이고 탄은 그대로 지나간다")]
     public float invincibleTime = 2f;
+    [Tooltip("맞은 뒤 필살기로 하트를 지킬 수 있는 시간 (초). 필살기가 준비돼 있을 때만")]
+    public float lastChanceTime = 0.15f;
+    [Tooltip("필살기가 끝난 뒤에도 이어지는 무적 시간 (초)")]
+    public float afterLaserShield = 0.6f;
+
+    [Tooltip("익스텐드 때 하트도 필살기도 가득하면 대신 받는 점수")]
+    public int extendScore = 1000;
 
     [Header("폭발 이펙트")]
     public GameObject explosionEffectPrefab;
@@ -39,36 +47,112 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public float InvincibleRatio => invincibleTime > 0f ? Mathf.Clamp01((invincibleUntil - Time.time) / invincibleTime) : 0f;
 
     /// <summary>피격 직후이거나, 라운드 클리어·보스 처치 뒤 연출 중이라 피해를 받지 않는지</summary>
-    public bool IsInvulnerable => Time.time < invincibleUntil || GameManager.IsStageCleared || BossGameManager.IsBossDefeated;
+    public bool IsInvulnerable => IsHitPending || Time.time < invincibleUntil || Time.time < shieldUntil ||
+                                  (shooting != null && shooting.IsLaserFiring) ||
+                                  GameManager.IsStageCleared || BossGameManager.IsBossDefeated;
+
+    /// <summary>맞았지만 아직 필살기로 되돌릴 수 있는 순간인지</summary>
+    public bool IsHitPending => pendingUntil > 0f;
 
     private int hearts;
     private float invincibleUntil;
+    private float shieldUntil;
+    private float pendingUntil;
+    private PlayerShooting shooting;
 
     /// <summary>지금 조종 중인 기체 (쓰러졌으면 null)</summary>
     public static PlayerHealth Current { get; private set; }
 
-    private void Awake() => hearts = MaxHearts;
-    private void OnEnable() => Current = this;
-    private void OnDisable() { if (Current == this) Current = null; }
+    private void Awake()
+    {
+        hearts = MaxHearts;
+        shooting = GetComponent<PlayerShooting>();
+    }
+
+    private void OnEnable()
+    {
+        Current = this;
+        ScoreKeeper.Extended += OnExtend;
+    }
+
+    private void OnDisable()
+    {
+        if (Current == this) Current = null;
+        ScoreKeeper.Extended -= OnExtend;
+    }
+
+    /// <summary>익스텐드: 하트를 하나 되찾음. 하트가 가득하면 필살기를, 그것도 있으면 점수를 받음</summary>
+    private void OnExtend()
+    {
+        if (!IsAlive) return;
+        string gift = "LIFE +1";
+        if (!GainHeart())
+        {
+            if (shooting != null && !shooting.IsSpecialReady)
+            {
+                shooting.EnableSpecialAttack();
+                if (TryGetComponent(out PlayerSpecialEnergy energy)) energy.GainEnergy();
+                gift = "LASER READY";
+            }
+            else
+            {
+                ScoreKeeper.AddBonus(extendScore);
+                gift = $"FULL LIFE  +{extendScore}";
+            }
+        }
+        SpellHud.Message("EXTEND!", gift, new Color(1f, 0.6f, 0.75f));
+        BGMManager.Instance?.PlaySFX(ProceduralSfx.Extend, 0.6f);
+    }
 
     private void Start()
     {
         if (gameOverManager == null) gameOverManager = FindAnyObjectByType<GameOverManager>();
     }
 
-#if UNITY_EDITOR
     private void Update()
     {
+#if UNITY_EDITOR
         if (Keyboard.current != null && Keyboard.current.kKey.wasPressedThisFrame)
+        {
             Kill();
-    }
+            return;
+        }
 #endif
+        bool firing = shooting != null && shooting.IsLaserFiring;
+        if (firing) shieldUntil = Time.time + afterLaserShield;
+        if (!IsHitPending) return;
 
-    /// <summary>탄에 맞음: 피해량과 상관없이 하트 하나를 잃는다</summary>
+        if (firing || GameManager.IsStageCleared || BossGameManager.IsBossDefeated)
+        {
+            pendingUntil = 0f;
+            if (!firing) return;
+            Effects.Glow(transform.position, 3f, new Color(0.6f, 0.95f, 1f), 0.35f);
+            SpellHud.Message("SAVED!", "LAST CHANCE LASER", new Color(0.6f, 0.95f, 1f));
+        }
+        else if (Time.time >= pendingUntil)
+        {
+            pendingUntil = 0f;
+            LoseHeart();
+        }
+    }
+
+    /// <summary>탄에 맞음: 피해량과 상관없이 하트 하나를 잃는다 (필살기가 있으면 아주 잠깐 되돌릴 기회를 줌)</summary>
     public void TakeDamage(float damage)
     {
         if (!IsAlive || IsInvulnerable) return;
 
+        if (lastChanceTime > 0f && shooting != null && shooting.IsSpecialReady)
+        {
+            pendingUntil = Time.time + lastChanceTime;
+            Effects.Glow(transform.position, 1.8f, new Color(1f, 0.35f, 0.35f), lastChanceTime);
+            BGMManager.Instance?.PlaySFX(ProceduralSfx.LastChance, 0.5f);
+            return;
+        }
+        LoseHeart();
+    }
+
+    private void LoseHeart()
+    {
         SetHearts(hearts - 1);
         ScoreKeeper.OnPlayerHit();
         Damaged?.Invoke(1);
@@ -98,6 +182,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public void Kill()
     {
         if (!IsAlive) return;
+        pendingUntil = 0f;
         SetHearts(0);
         Die();
     }

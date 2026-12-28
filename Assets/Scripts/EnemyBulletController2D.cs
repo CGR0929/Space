@@ -34,13 +34,21 @@ public class EnemyBulletController2D : MonoBehaviour
     private float curveLeft;   // 앞으로 더 휠 시간
     private bool grazed;
 
+    private Vector3 baseScale;
+
     private const float CurveTime = 1.4f;
+    // 나타날 때 크게 번졌다가 제 크기로 줄어드는 시간 (어디서 탄이 나오는지 눈에 띄게)
+    private const float AppearTime = 0.12f;
+    private const float AppearScale = 1.9f;
     /// <summary>탄이 이 거리(기체 중심 기준, 월드) 안을 스치면 점수</summary>
     public const float GrazeDistance = 0.62f;
+
+    private void Awake() => baseScale = transform.localScale;
 
     private void OnEnable()
     {
         activeBullets.Add(this);
+        transform.localScale = baseScale * AppearScale;
         velocity = -transform.right * (speed * Difficulty.Settings.bulletSpeed);
         despawnTime = Time.time + lifetime;
         basePosition = transform.position;
@@ -102,6 +110,23 @@ public class EnemyBulletController2D : MonoBehaviour
         }
     }
 
+    /// <summary>화면의 적 총알을 모두 점수 조각으로 바꿈 (필살기·스펠카드 격파)</summary>
+    public static int ConvertAll()
+    {
+        int count = 0;
+        for (int i = activeBullets.Count - 1; i >= 0; i--)
+        {
+            if (i >= activeBullets.Count) continue;
+            EnemyBulletController2D bullet = activeBullets[i];
+            if (bullet == null) continue;
+            Vector3 p = bullet.transform.position;
+            if (!Playfield.IsOutside(p, 0.2f)) ScoreGem.FromBullet(p);
+            Pool.Despawn(bullet.gameObject);
+            count++;
+        }
+        return count;
+    }
+
     /// <summary>세로 띠(가운데 x, 반폭, 아래 끝 y) 안의 적 총알을 회수 (레이저가 탄을 지움)</summary>
     public static int DespawnInStrip(float centerX, float halfWidth, float minY, float maxY = float.PositiveInfinity)
     {
@@ -114,7 +139,7 @@ public class EnemyBulletController2D : MonoBehaviour
             Vector3 p = bullet.transform.position;
             if (Mathf.Abs(p.x - centerX) <= halfWidth && p.y >= minY && p.y <= maxY)
             {
-                Effects.Impact(p, new Color(1f, 0.85f, 0.4f));
+                ScoreGem.FromBullet(p);
                 Pool.Despawn(bullet.gameObject);
                 count++;
             }
@@ -125,6 +150,8 @@ public class EnemyBulletController2D : MonoBehaviour
     private void Update()
     {
         float dt = Time.deltaTime;
+        if (age < AppearTime)
+            transform.localScale = baseScale * Mathf.Lerp(AppearScale, 1f, Ease.OutQuad(Mathf.Clamp01((age + dt) / AppearTime)));
         age += dt;
         if (curve != 0f)
         {

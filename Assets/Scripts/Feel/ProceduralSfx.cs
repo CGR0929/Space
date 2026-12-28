@@ -174,6 +174,26 @@ public static class ProceduralSfx
     /// <summary>탄을 스치는 소리: 아주 짧고 높은 칙 소리</summary>
     public static AudioClip Graze => graze != null ? graze : graze = Blip("Graze", 0.045f, 2600f, 3400f, 0.35f, 0.9f, 31);
 
+    private static AudioClip gem, lastChance, spellStart, spellBonus, extend, tick;
+
+    /// <summary>점수 조각을 먹는 소리: 아주 짧은 맑은 음</summary>
+    public static AudioClip Gem => gem != null ? gem : gem = Melody("Gem", 0.02f, 0.06f, 1760f, 2637f);
+
+    /// <summary>맞은 순간의 경고음 (필살기로 되돌릴 수 있는 짧은 틈)</summary>
+    public static AudioClip LastChance => lastChance != null ? lastChance : lastChance = Blip("LastChance", 0.16f, 1900f, 700f, 0.2f, 0.6f, 33);
+
+    /// <summary>스펠카드 시작: 낮게 깔리며 올라가는 음</summary>
+    public static AudioClip SpellStart => spellStart != null ? spellStart : spellStart = Melody("SpellStart", 0.07f, 0.5f, 220f, 293.7f, 440f, 587.3f);
+
+    /// <summary>스펠카드 보너스·등급 발표: 밝은 화음 올림</summary>
+    public static AudioClip SpellBonus => spellBonus != null ? spellBonus : spellBonus = Melody("SpellBonus", 0.055f, 0.5f, 659.3f, 830.6f, 987.8f, 1318.5f, 1661.2f);
+
+    /// <summary>익스텐드: 여섯 음으로 길게 올라가는 음</summary>
+    public static AudioClip Extend => extend != null ? extend : extend = Melody("Extend", 0.08f, 0.6f, 523.3f, 659.3f, 784f, 1046.5f, 1318.5f, 1568f);
+
+    /// <summary>스펠카드 시간이 얼마 남지 않았을 때 1초마다</summary>
+    public static AudioClip Tick => tick != null ? tick : tick = Melody("Tick", 0.02f, 0.07f, 1318.5f);
+
     private static readonly AudioClip[] shots = new AudioClip[Weapons.Count];
 
     /// <summary>무기별 발사음 (기본 무기는 음원 파일을 쓰므로 제외)</summary>

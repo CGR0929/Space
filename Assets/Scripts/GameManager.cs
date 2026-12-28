@@ -31,6 +31,9 @@ public class GameManager : MonoBehaviour
     [Header("라운드 클리어 보너스")]
     public int heartBonus = 300;
     public int noHitBonus = 1000;
+    public int noLaserBonus = 500;
+    [Tooltip("이번 라운드에서 탄을 스친 횟수에 곱하는 점수")]
+    public int grazeBonus = 10;
 
     [Header("UI 설정")]
     [Tooltip("남은 적 수를 표시할 TextMeshPro")]
@@ -94,7 +97,7 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    /// <summary>탄 정리 → ROUND CLEAR → 무기 선택 → 기체가 위로 날아감 → 다음 라운드</summary>
+    /// <summary>탄 정리 → ROUND CLEAR → 무기 선택 → 기체가 위로 날아감 → 다음 라운드 (연습 모드는 메뉴로)</summary>
     private IEnumerator StageClearSequence()
     {
         EnemyBulletController2D.DespawnAll(withEffect: true);
@@ -106,13 +109,19 @@ public class GameManager : MonoBehaviour
                 if (item.type == SpecialItem.ItemType.WeaponUp) item.Collect(player.gameObject);
         }
         string bonus = AddClearBonus();
-        ScoreKeeper.SaveCheckpoint();
         BGMManager.Instance?.PlaySFX(ProceduralSfx.RoundClear, 0.6f);
         Narrator.Say("clear", interrupt: true);
 
         if (banner != null && clearSprite != null)
             StartCoroutine(banner.Play(clearSprite, clearLineColor, clearHold, bonus));
         yield return new WaitForSeconds(selectDelay);
+
+        if (Practice.Active)
+        {
+            yield return new WaitForSeconds(1f);
+            ScreenFader.LoadScene("MainMenu");
+            yield break;
+        }
 
         if (shooting != null)
         {
@@ -126,18 +135,26 @@ public class GameManager : MonoBehaviour
         ScreenFader.LoadScene(nextSceneName, playfieldOnly: true, coverTime: 0.25f);
     }
 
-    /// <summary>남은 하트와 무피격 보너스를 더하고, 배너 아래에 보여줄 글을 돌려준다</summary>
+    /// <summary>남은 하트·스치기·무피격·필살기 절약 보너스를 더하고, 배너 아래에 보여줄 글을 돌려준다</summary>
     private string AddClearBonus()
     {
         int hearts = player != null ? player.Hearts : 0;
-        string text = $"LIFE x{hearts}  +{hearts * heartBonus}";
-        ScoreKeeper.AddBonus(hearts * heartBonus);
+        int graze = ScoreKeeper.StageGraze;
+        int total = hearts * heartBonus + graze * grazeBonus;
+        string text = $"LIFE x{hearts}  +{hearts * heartBonus}     GRAZE x{graze}  +{graze * grazeBonus}";
+        string extra = "";
         if (ScoreKeeper.StageHits == 0)
         {
-            ScoreKeeper.AddBonus(noHitBonus);
-            text += $"\nNO DAMAGE  +{noHitBonus}";
+            total += noHitBonus;
+            extra = $"NO DAMAGE  +{noHitBonus}";
         }
-        return text;
+        if (ScoreKeeper.StageSpecials == 0)
+        {
+            total += noLaserBonus;
+            extra += (extra.Length > 0 ? "     " : "") + $"NO LASER  +{noLaserBonus}";
+        }
+        ScoreKeeper.AddBonus(total);
+        return extra.Length > 0 ? text + "\n" + extra : text;
     }
 
     private void UpdateEnemyCountUI()

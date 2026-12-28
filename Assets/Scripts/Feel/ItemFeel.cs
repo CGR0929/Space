@@ -18,7 +18,6 @@ public class ItemFeel : MonoBehaviour
 
     private SpecialItem item;
     private SpriteRenderer spriteRenderer;
-    private Vector3 basePosition;
     private Vector3 baseScale;
     private float time;
 
@@ -32,7 +31,6 @@ public class ItemFeel : MonoBehaviour
     private void OnEnable()
     {
         SpecialItem.Collected += OnCollected;
-        basePosition = transform.position;
         time = 0f;
         transform.localScale = Vector3.zero;
     }
@@ -42,13 +40,14 @@ public class ItemFeel : MonoBehaviour
         SpecialItem.Collected -= OnCollected;
     }
 
-    private void Update()
+    // SpecialItem이 위치를 옮긴 다음에 둥실거림을 더함
+    private void LateUpdate()
     {
         time += Time.deltaTime;
 
         float pop = popTime > 0f ? Mathf.Clamp01(time / popTime) : 1f;
         transform.localScale = baseScale * Ease.OutBack(pop);
-        transform.position = basePosition + Vector3.up * (Mathf.Sin(time * bobSpeed) * bobHeight);
+        transform.position = new Vector3(item.Anchor.x, item.Anchor.y, transform.position.z) + Vector3.up * (Mathf.Sin(time * bobSpeed) * bobHeight);
 
         bool visible = true;
         float remaining = item.RemainingRatio;

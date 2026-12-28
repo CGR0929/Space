@@ -10,6 +10,8 @@ public class EnemyWave
     public float interval = 1.7f;
     [Tooltip("앞 무리가 다 나온 뒤 기다리는 시간 (초). 화면이 비면 더 빨리 나온다")]
     public float delay = 2.5f;
+    [Tooltip("화면의 적을 모두 잡은 뒤에 나옴 (중간 보스)")]
+    public bool waitClear;
 }
 
 /// <summary>
@@ -67,6 +69,7 @@ public class EnemySpawner2D : MonoBehaviour
         if (timer > 0f || Enemy.AliveCount >= maxAlive) return;
 
         EnemyWave wave = waves[waveIndex];
+        if (wave.waitClear && spawnedInWave == 0 && Enemy.AliveCount > 0) return;
         if (wave.prefab != null && wave.prefab.TryGetComponent(out SwarmEnemy _)) SpawnSwarm(wave);
         else SpawnOne(wave);
 

@@ -63,7 +63,7 @@ public class BossGameManager : MonoBehaviour
         isBossDefeated = true;
 
         // 연출 중 플레이어가 맞지 않도록 남은 적 총알 정리
-        EnemyBulletController2D.DespawnAll();
+        EnemyBulletController2D.ConvertAll();
         PlayerHealth player = FindAnyObjectByType<PlayerHealth>();
         if (player != null) ScoreKeeper.AddBonus(player.Hearts * heartBonus);
         StartCoroutine(EndingSequence());
@@ -74,7 +74,7 @@ public class BossGameManager : MonoBehaviour
         // 보스 폭발 연출(슬로 모션 포함)이 보이도록 실제 시간으로 기다림
         yield return new WaitForSecondsRealtime(endingDelay);
 
-        if (endingStoryManager != null)
+        if (endingStoryManager != null && !Practice.Active)
             endingStoryManager.StartEnding();
         else
             ShowClearUI();

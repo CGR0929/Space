@@ -4853,9 +4853,9 @@ MonoBehaviour:
   holdTime: 0.75
   releaseTime: 0.32
   damage: 999
-  bossTickDamage: 8
+  bossTickDamage: 6
   bossTickInterval: 0.2
-  bossMaxDamage: 32
+  bossMaxDamage: 30
   hitHalfWidth: 0.5
   bulletClearHalfWidth: 0.8
   beam: {fileID: 3245195354296839640}

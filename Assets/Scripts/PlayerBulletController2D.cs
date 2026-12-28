@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 플레이어 총알: 앞(transform.right)으로 날아가 적·보스에게 피해를 준다. 오브젝트 풀로 재사용된다.
-/// 무기에 따라 적을 따라가거나(turnRate), 꿰뚫거나(pierce), 맞은 자리에서 폭발한다(splash).
+/// 무기에 따라 적을 따라가거나(turnRate), 꿰뚫거나(pierce), 맞은 자리에서 폭발하고(splash) 파편을 흩뿌린다(fragments).
 /// </summary>
 public class PlayerBulletController2D : MonoBehaviour
 {
@@ -18,17 +18,31 @@ public class PlayerBulletController2D : MonoBehaviour
     public float turnRate;
     [Tooltip("맞은 자리의 불꽃 색")]
     public Color impactColor = new Color(1f, 0.85f, 0.5f);
+    [Tooltip("폭발할 때 튀는 파편 (대포 IV 등급)")]
+    public GameObject fragmentPrefab;
 
-    private const float SplashDamage = 0.5f;   // 폭발에 휘말린 적이 받는 피해 비율
+    private const float SplashDamage = 0.5f;     // 폭발에 휘말린 적이 받는 피해 비율
+    private const float FragmentDamage = 0.06f;  // 파편 하나의 피해 비율
 
     private static readonly List<Collider2D> nearby = new List<Collider2D>();
     private float despawnTime;
     private float splashRadius;
     private Transform target;
     private float nextSearch;
+    private Vector3 baseScale;
+    private bool piercing;
+    // 관통탄이 이미 맞힌 대상 (울퉁불퉁한 보스를 지나며 두 번 맞지 않게)
+    private readonly List<Collider2D> pierced = new List<Collider2D>();
+    private int fragments;
+
+    private void Awake() => baseScale = transform.localScale;
 
     private void OnEnable()
     {
+        transform.localScale = baseScale;
+        piercing = pierce;
+        pierced.Clear();
+        fragments = 0;
         despawnTime = Time.time + lifetime;
         splashRadius = 0f;
         target = null;
@@ -36,10 +50,13 @@ public class PlayerBulletController2D : MonoBehaviour
     }
 
     /// <summary>무기 성능을 적용. late는 발사 시점부터 이미 지난 시간</summary>
-    public void Launch(float shotDamage, float splash, float late = 0f)
+    public void Launch(float shotDamage, float splash, float late = 0f, bool pierceAll = false, float size = 1f, int fragmentCount = 0)
     {
         damage = shotDamage;
         splashRadius = splash;
+        piercing = pierce || pierceAll;
+        fragments = fragmentCount;
+        transform.localScale = baseScale * size;
         if (late > 0f) transform.position += transform.right * (speed * late);
     }
 
@@ -67,12 +84,13 @@ public class PlayerBulletController2D : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (!IsTarget(other, out IDamageable hit)) return;
+        if (!IsTarget(other, out IDamageable hit) || pierced.Contains(other)) return;
+        if (piercing) pierced.Add(other);
 
         hit.TakeDamage(damage);
         Effects.Impact(transform.position, impactColor);
         if (splashRadius > 0f) Explode(other);
-        if (!pierce) Pool.Despawn(gameObject);
+        if (!piercing) Pool.Despawn(gameObject);
     }
 
     private static bool IsTarget(Collider2D other, out IDamageable target)
@@ -92,5 +110,13 @@ public class PlayerBulletController2D : MonoBehaviour
         Physics2D.OverlapCircle(center, splashRadius, ContactFilter2D.noFilter, nearby);
         foreach (Collider2D c in nearby)
             if (c != direct && IsTarget(c, out IDamageable hit)) hit.TakeDamage(damage * SplashDamage);
+
+        if (fragments <= 0 || fragmentPrefab == null) return;
+        float offset = Random.Range(0f, 360f);
+        for (int i = 0; i < fragments; i++)
+        {
+            GameObject go = Pool.Spawn(fragmentPrefab, center, Quaternion.Euler(0f, 0f, offset + 360f / fragments * i));
+            if (go != null && go.TryGetComponent(out PlayerBulletController2D shard)) shard.Launch(damage * FragmentDamage, 0f);
+        }
     }
 }

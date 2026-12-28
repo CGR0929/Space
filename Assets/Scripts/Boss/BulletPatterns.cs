@@ -8,6 +8,9 @@ public static class BulletPatterns
 {
     public const float Down = -90f;
 
+    /// <summary>탄이 나오는 자리가 기체와 이보다 가까우면 쏘지 않음 (피할 수 없는 탄을 막음, 월드 단위)</summary>
+    public const float SafeDistance = 1.1f;
+
     public static Vector2 Direction(float degrees)
     {
         float r = degrees * Mathf.Deg2Rad;
@@ -32,10 +35,17 @@ public static class BulletPatterns
         return Mathf.Max(1, count + (multiplier > 1f ? 2 : -2));
     }
 
-    /// <summary>총알 하나 발사</summary>
+    /// <summary>기체 코앞이라 쏘면 안 되는 자리인지</summary>
+    public static bool TooClose(Vector2 position)
+    {
+        PlayerHealth player = PlayerHealth.Current;
+        return player != null && ((Vector2)player.transform.position - position).sqrMagnitude < SafeDistance * SafeDistance;
+    }
+
+    /// <summary>총알 하나 발사 (기체 코앞이면 쏘지 않고 null)</summary>
     public static EnemyBulletController2D Fire(GameObject prefab, Vector2 position, float degrees, float speed)
     {
-        if (prefab == null) return null;
+        if (prefab == null || TooClose(position)) return null;
         GameObject go = Pool.Spawn(prefab, position, Quaternion.identity);
         if (go == null || !go.TryGetComponent(out EnemyBulletController2D bullet)) return null;
         bullet.Launch(Direction(degrees), speed);

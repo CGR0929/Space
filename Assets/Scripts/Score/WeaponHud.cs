@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>오른쪽 패널의 무기 이름과 강화 단계(칸 3개). 단계가 올라가면 새 칸이 튀고, 내려가면 빨갛게 번쩍인다.</summary>
+/// <summary>오른쪽 패널의 무기 이름·등급과 강화 단계(칸 3개). 단계가 올라가면 새 칸이 튀고, 내려가면 빨갛게 번쩍인다.</summary>
 public class WeaponHud : MonoBehaviour
 {
     public Image[] pips;
@@ -61,7 +61,7 @@ public class WeaponHud : MonoBehaviour
         }
         if (nameText != null && shooting != null)
         {
-            nameText.text = shooting.Spec.label;
+            nameText.text = $"{shooting.Spec.label} {Weapons.Numeral(shooting.Mark)}";
             nameText.color = shooting.Spec.color;
             nameText.rectTransform.localScale = Vector3.one * (1f + 0.35f * namePunch);
         }

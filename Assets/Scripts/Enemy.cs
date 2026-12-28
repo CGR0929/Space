@@ -64,6 +64,8 @@ public class Enemy : MonoBehaviour, IDamageable
     [Header("처치")]
     [Tooltip("처치 점수 (콤보 배율이 곱해짐)")]
     public int scoreValue = 100;
+    [Tooltip("쓰러질 때 흩어지는 점수 조각 수")]
+    public int gems = 2;
     [Tooltip("쓰러질 때 떨어뜨리는 아이템 (비워두면 없음)")]
     public GameObject dropItem;
     [Tooltip("폭발 연출의 크기 배율")]
@@ -77,12 +79,17 @@ public class Enemy : MonoBehaviour, IDamageable
 
     public bool IsAlive => currentHealth > 0;
     public float CurrentHealth => currentHealth;
+    /// <summary>피해를 받지 않는 상태인지 (중간 보스의 등장·퇴장)</summary>
+    protected virtual bool Shielded => false;
     /// <summary>화면 위에서 내려오는 중인지</summary>
     public virtual bool IsEntering => entering;
 
     /// <summary>지금 화면에 살아 있는 적의 수 (스포너가 한꺼번에 몰리지 않게 조절)</summary>
     public static int AliveCount => active.Count;
     private static readonly List<Enemy> active = new List<Enemy>();
+
+    // 이보다 아래(플레이 영역 비율)에서는 쏘지 않음
+    private const float LowestShot = 0.32f;
 
     private float currentHealth;
     private PlayerHealth player;
@@ -248,11 +255,12 @@ public class Enemy : MonoBehaviour, IDamageable
         burstTimer = burstInterval;
     }
 
-    /// <summary>탄막 한 겹</summary>
+    /// <summary>탄막 한 겹 (기체 옆이나 아래로 지나간 뒤에는 쏘지 않음)</summary>
     protected void FireOnce()
     {
         if (bulletPrefab == null) return;
         Vector2 origin = MuzzlePosition;
+        if (origin.y < Mathf.Lerp(Playfield.Bottom, Playfield.Top, LowestShot) || BulletPatterns.TooClose(origin)) return;
         switch (attack)
         {
             case EnemyAttack.Aimed:
@@ -285,7 +293,7 @@ public class Enemy : MonoBehaviour, IDamageable
 
     public void TakeDamage(float damage)
     {
-        if (!IsAlive) return;
+        if (!IsAlive || Shielded) return;
 
         currentHealth -= damage;
         kick = hitKick;
@@ -309,7 +317,16 @@ public class Enemy : MonoBehaviour, IDamageable
         if (dropItem != null) Instantiate(dropItem, Playfield.Clamp(position, Vector2.one * 0.8f), Quaternion.identity);
 
         ScoreKeeper.AddKill(scoreValue, position);
+        ScoreGem.Burst(position, gems);
 
+        Remove();
+    }
+
+    /// <summary>쓰러지지 않고 달아남 (점수 없이 라운드만 진행)</summary>
+    protected void Retreat() => Remove();
+
+    private void Remove()
+    {
         // 보스 스테이지의 잡몹은 스테이지 진행에 영향을 주지 않음
         if (BossGameManager.instance == null && GameManager.instance != null)
             GameManager.instance.OnEnemyKilled();

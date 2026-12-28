@@ -48,8 +48,9 @@ MonoBehaviour:
   weaponItemPrefab: {fileID: 0}
   heartItemPrefab: {fileID: 529036457289573426, guid: 8ec7f8954cdaad147bb8b892cd3db891, type: 3}
   horizontalRange: {x: 0.12, y: 0.88}
-  verticalRange: {x: 0.18, y: 0.55}
+  verticalRange: {x: 0.62, y: 0.82}
   weaponChance: 0.4
+  lowWeaponChance: 0.6
   maxedWeaponChance: 0.12
   energyChance: 0.6
   heldEnergyChance: 0.03

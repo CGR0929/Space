@@ -2,8 +2,9 @@ using UnityEngine;
 
 /// <summary>
 /// 플레이어 사격: 지금 무기(Weapons)로 자동 연사, 총 강화(1~3단계), 필살기 레이저(Space·A).
-/// 무기와 강화 단계는 다음 라운드로 이어지고, 맞으면 강화가 한 단계 내려간다.
+/// 무기와 등급(I~IV), 강화 단계는 다음 라운드로 이어지고, 맞으면 강화가 한 단계 내려간다.
 /// 다시 시작하면 라운드를 시작할 때의 무기와 단계로 돌아간다.
+/// 저속 이동 중에는 탄이 가운데로 모여 한 점을 집중 공격한다.
 /// </summary>
 public class PlayerShooting : MonoBehaviour
 {
@@ -32,7 +33,7 @@ public class PlayerShooting : MonoBehaviour
     public event System.Action LaserFired;
     /// <summary>총 단계가 바뀔 때 호출 (이전, 현재)</summary>
     public event System.Action<int, int> WeaponChanged;
-    /// <summary>무기 종류가 바뀔 때 호출</summary>
+    /// <summary>무기 종류나 등급이 바뀔 때 호출</summary>
     public event System.Action<WeaponType> WeaponSwitched;
 
     public const int MaxWeaponLevel = Weapons.LevelCount;
@@ -40,34 +41,48 @@ public class PlayerShooting : MonoBehaviour
     /// <summary>총 강화 단계 (1~3)</summary>
     public int WeaponLevel { get; private set; } = 1;
     public WeaponType Weapon { get; private set; }
+    /// <summary>무기 등급 (1~4 = I~IV)</summary>
+    public int Mark { get; private set; } = 1;
     public WeaponSpec Spec => Weapons.Get(Weapon);
     public bool IsSpecialReady { get; private set; }
 
     // 이번 라운드를 시작할 때의 무기와 단계 (Retry하면 여기로)
     private static int stageStartLevel = 1;
+    private static int stageStartMark = 1;
     private static WeaponType stageStartWeapon = WeaponType.Vulcan;
 
     // 끊긴 프레임 뒤에 한꺼번에 쏟아지지 않도록 한 프레임에 쏘는 횟수를 제한
     private const int MaxVolleysPerFrame = 4;
+    // 저속 이동 중 탄이 퍼지는 정도
+    private const float FocusSpread = 0.42f;
 
     private float nextFireTime;
     private int volleyCount;
     private PlayerSpecialEnergy energy;
     private LaserBeam laser;
+    private PlayerController controller;
+
+    /// <summary>필살기 레이저를 쏘는 중인지</summary>
+    public bool IsLaserFiring => laser != null && laser.IsFiring;
 
     private void Awake()
     {
         energy = GetComponent<PlayerSpecialEnergy>();
+        controller = GetComponent<PlayerController>();
+        Mark = stageStartMark;
         WeaponLevel = Mathf.Clamp(stageStartLevel, 1, MaxWeaponLevel);
         Weapon = stageStartWeapon;
         if (TryGetComponent(out PlayerHealth health)) health.Damaged += _ => SetWeaponLevel(WeaponLevel - 1);
     }
 
-    /// <summary>새 게임: 기본 무기 1단계부터</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    public static void BeginRun()
+    private static void ResetStatics() => BeginRun();
+
+    /// <summary>새 게임: 기본 무기 1단계부터 (연습 모드는 그 라운드에 어울리는 등급과 단계로 시작)</summary>
+    public static void BeginRun(int mark = 1, int level = 1)
     {
-        stageStartLevel = 1;
+        stageStartLevel = level;
+        stageStartMark = mark;
         stageStartWeapon = WeaponType.Vulcan;
         Weapons.BeginRun();
     }
@@ -77,6 +92,7 @@ public class PlayerShooting : MonoBehaviour
     {
         stageStartLevel = WeaponLevel;
         stageStartWeapon = Weapon;
+        stageStartMark = Mark;
     }
 
     private void Start()
@@ -87,11 +103,13 @@ public class PlayerShooting : MonoBehaviour
 
     private GameObject BulletPrefab => (int)Weapon < weaponBullets.Length ? weaponBullets[(int)Weapon] : null;
 
-    /// <summary>무기를 바꿈 (강화 단계는 그대로)</summary>
-    public void SetWeapon(WeaponType type)
+    /// <summary>무기와 등급을 바꿈 (강화 단계는 그대로)</summary>
+    public void SetWeapon(WeaponType type, int mark = 1)
     {
-        if (Weapon == type) return;
+        mark = Mathf.Clamp(mark, 1, Weapons.MarkCount);
+        if (Weapon == type && Mark == mark) return;
         Weapon = type;
+        Mark = mark;
         nextFireTime = 0f;
         WeaponSwitched?.Invoke(type);
     }
@@ -102,7 +120,7 @@ public class PlayerShooting : MonoBehaviour
             return;
 
         // 레이저를 쏘는 동안에는 기본 사격을 멈춤
-        if (laser == null || !laser.IsFiring) HandleNormalFire();
+        if (!IsLaserFiring) HandleNormalFire();
         HandleSpecialFire();
     }
 
@@ -126,8 +144,10 @@ public class PlayerShooting : MonoBehaviour
     /// <summary>한 번의 발사. late는 이미 지난 시간 (그만큼 앞에서 출발)</summary>
     private void Volley(WeaponSpec spec, int level, float late)
     {
-        int shots = spec.shots[level];
-        float spread = spec.spread[level];
+        WeaponMark mark = spec.marks[Mark - 1];
+        float focus = controller != null && controller.Focused ? FocusSpread : 1f;
+        int shots = spec.shots[level] + mark.shots;
+        float spread = spec.spread[level] * mark.spread * focus;
         volleyCount++;
 
         switch (spec.pattern)
@@ -137,6 +157,13 @@ public class PlayerShooting : MonoBehaviour
                 {
                     float k = i - (shots - 1) * 0.5f;
                     Shoot(spec, level, firePoint, k * spec.spacing, -k * spread, late);
+                }
+                // 양옆 보조포
+                for (int i = 1; i <= mark.sideShots; i++)
+                {
+                    float angle = mark.sideAngle * i * focus;
+                    Shoot(spec, level, leftFirePoint, 0f, angle, late, mark.sidePower);
+                    Shoot(spec, level, rightFirePoint, 0f, -angle, late, mark.sidePower);
                 }
                 Fired?.Invoke(firePoint);
                 break;
@@ -171,14 +198,18 @@ public class PlayerShooting : MonoBehaviour
         if (volleyCount % spec.soundEvery == 0) PlayShotSound(spec);
     }
 
-    private void Shoot(WeaponSpec spec, int level, Transform point, float offset, float angle, float late)
+    private void Shoot(WeaponSpec spec, int level, Transform point, float offset, float angle, float late, float power = 1f)
     {
         if (point == null) return;
         // 바깥 줄일수록 조금 뒤에서 나가 화살촉 모양이 되게
         Vector3 position = point.position + Vector3.right * offset + Vector3.down * (Mathf.Abs(offset) * 0.35f);
         GameObject go = Pool.Spawn(BulletPrefab, position, point.rotation * Quaternion.Euler(0f, 0f, angle));
         if (go != null && go.TryGetComponent(out PlayerBulletController2D bullet))
-            bullet.Launch(spec.damage[level], spec.splash[level], late);
+        {
+            WeaponMark mark = spec.marks[Mark - 1];
+            float splash = spec.splash[level] + mark.splash;
+            bullet.Launch(spec.damage[level] * mark.power * power, splash, late, mark.pierce, mark.size, mark.fragments);
+        }
     }
 
     private void PlayShotSound(WeaponSpec spec)
@@ -192,6 +223,7 @@ public class PlayerShooting : MonoBehaviour
         if (!IsSpecialReady || !GameInput.SpecialPressed || laser != null) return;
 
         IsSpecialReady = false;
+        ScoreKeeper.OnSpecialUsed();
         if (energy != null) energy.ConsumeEnergy();
         if (laserPrefab != null && laserFirePoint != null)
         {

@@ -2428,7 +2428,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 888964049
   m_SortingLayer: 1
-  m_SortingOrder: 7
+  m_SortingOrder: 11
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 96ae533f594a5345b35f2cce190a40fc, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -2614,7 +2614,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 888964049
   m_SortingLayer: 1
-  m_SortingOrder: 8
+  m_SortingOrder: 12
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 05f64a25845055248f0bd357624b5a61, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -5119,6 +5119,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   invincibleTime: 2
+  lastChanceTime: 0.15
+  afterLaserShield: 0.6
+  extendScore: 1000
   explosionEffectPrefab: {fileID: 8471294964113794203, guid: 5160c5f72c876be4a814a7d1501c27d3, type: 3}
   gameOverManager: {fileID: 0}
   explosionClip: {fileID: 8300000, guid: 56a37fb5517ffbb4ab5cc39d3f024ef2, type: 3}
@@ -5135,6 +5138,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   hasEnergy: 0
+  readyAtStart: 1
   energyIconUI: {fileID: 0}
 --- !u!50 &7702000371341182872
 Rigidbody2D:

@@ -350,6 +350,7 @@ MonoBehaviour:
   - {fileID: 8868035875376301530}
   contactRadius: 0.95
   scoreValue: 500
+  gems: 8
   dropItem: {fileID: 4073807775289643675, guid: 7b64f3eaf6064a14190e8be33a751ca6, type: 3}
   explosionScale: 1.6
   deathSound: {fileID: 8300000, guid: 56a37fb5517ffbb4ab5cc39d3f024ef2, type: 3}

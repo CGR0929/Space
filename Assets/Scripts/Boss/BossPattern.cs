@@ -67,12 +67,17 @@ public class BossPattern
 }
 
 /// <summary>
-/// 보스 페이즈: 체력 비율이 healthBelow 이하가 되면 시작해 patterns를 차례로 반복한다.
+/// 보스 페이즈(스펠카드): 체력 비율이 healthBelow 이하가 되면 시작해 patterns를 차례로 반복한다.
 /// </summary>
 [Serializable]
 public class BossPhase
 {
-    public string name = "Phase";
+    [Tooltip("화면에 나오는 스펠카드 이름 (영문)")]
+    public string name = "SPELL";
+    [Tooltip("제한 시간 (초). 넘기면 보너스 없이 다음 페이즈로")]
+    public float timeLimit = 45f;
+    [Tooltip("맞거나 필살기를 쓰지 않고 깨면 받는 점수 (빨리 깰수록 많음)")]
+    public int captureBonus = 3000;
     [Tooltip("체력 비율이 이 값 이하가 되면 이 페이즈 시작 (첫 페이즈는 1)")]
     [Range(0f, 1f)] public float healthBelow = 1f;
     [Tooltip("좌우로 움직이는 폭 (월드 단위, 0이면 제자리)")]
