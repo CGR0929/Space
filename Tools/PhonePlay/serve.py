@@ -26,6 +26,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # 브라우저는 여러 파일을 한꺼번에 받으므로, 기본값(5)이면 일부 연결이 거절됨
+    request_queue_size = 128
+
+
 def address():
     """공유기에서 받은 이 PC의 주소 (실제로 보내는 것은 없음)"""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -43,7 +48,7 @@ def main():
         print('웹 버전이 없습니다:', folder)
         print('Unity 메뉴의 Space > Build Web (Mobile)로 먼저 만들어 주세요.')
         return
-    server = http.server.ThreadingHTTPServer((host, PORT), functools.partial(Handler, directory=folder))
+    server = Server((host, PORT), functools.partial(Handler, directory=folder))
     print()
     print('  폰을 이 PC와 같은 와이파이에 연결하고, 폰 브라우저에서 이 주소를 여세요.')
     print()
