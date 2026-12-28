@@ -5,8 +5,8 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 플레이어 목숨(하트). 탄에 맞으면 피해량과 상관없이 하트가 하나 줄고 잠깐 무적이 된다.
-/// 하트가 모두 없어지면 폭발 후 게임 오버. 시작 하트 수는 난이도에 따라 다르고(Difficulty),
-/// 하트 아이템으로 늘린 만큼은 다음 라운드로 이어진다.
+/// 하트가 모두 없어지면 폭발 후 게임 오버. 하트 수는 난이도별로 정해져 있고(Difficulty) 그보다 늘어나지 않는다.
+/// 하트 아이템은 잃은 하트를 하나 되찾게 해 주며, 새 라운드는 하트를 모두 채우고 시작한다.
 /// (에디터에서만: K키로 즉시 사망 테스트)
 /// </summary>
 public class PlayerHealth : MonoBehaviour, IDamageable
@@ -31,9 +31,9 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     public bool IsAlive => hearts > 0;
     public int Hearts => hearts;
-    /// <summary>표시할 칸 수: 시작 하트 수와 지금까지 가진 최대 하트 수 중 큰 쪽</summary>
-    public int HeartSlots { get; private set; }
-    public int MaxHearts => Difficulty.Settings.maxHearts;
+    /// <summary>난이도별 최대 하트 수 (쉬움 4 / 보통 3 / 어려움 2)</summary>
+    public int MaxHearts => Difficulty.Settings.hearts;
+    /// <summary>하트를 잃은 상태인지 (하트 아이템은 이때만 나온다)</summary>
     public bool CanGainHeart => IsAlive && hearts < MaxHearts;
     /// <summary>무적 시간의 남은 비율 (1 → 0, 깜빡임 연출용)</summary>
     public float InvincibleRatio => invincibleTime > 0f ? Mathf.Clamp01((invincibleUntil - Time.time) / invincibleTime) : 0f;
@@ -41,30 +41,20 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     /// <summary>피격 직후이거나, 라운드 클리어·보스 처치 뒤 연출 중이라 피해를 받지 않는지</summary>
     public bool IsInvulnerable => Time.time < invincibleUntil || GameManager.IsStageCleared || BossGameManager.IsBossDefeated;
 
-    // 라운드를 넘어갈 때 가지고 가는 하트 수 (0이면 없음)
-    private static int carriedHearts;
-
     private int hearts;
     private float invincibleUntil;
 
-    private void Awake()
-    {
-        // 하트가 적게 남았어도 새 라운드는 시작 하트 수부터, 더 모았으면 모은 만큼 이어서
-        hearts = Mathf.Max(Difficulty.Settings.hearts, carriedHearts);
-        carriedHearts = 0;
-        HeartSlots = hearts;
-    }
+    /// <summary>지금 조종 중인 기체 (쓰러졌으면 null)</summary>
+    public static PlayerHealth Current { get; private set; }
+
+    private void Awake() => hearts = MaxHearts;
+    private void OnEnable() => Current = this;
+    private void OnDisable() { if (Current == this) Current = null; }
 
     private void Start()
     {
         if (gameOverManager == null) gameOverManager = FindAnyObjectByType<GameOverManager>();
     }
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => carriedHearts = 0;
-
-    /// <summary>다음 라운드로 하트를 이어 감 (라운드 클리어 때 GameManager가 호출)</summary>
-    public void CarryToNextStage() => carriedHearts = hearts;
 
 #if UNITY_EDITOR
     private void Update()
@@ -75,7 +65,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 #endif
 
     /// <summary>탄에 맞음: 피해량과 상관없이 하트 하나를 잃는다</summary>
-    public void TakeDamage(int damage)
+    public void TakeDamage(float damage)
     {
         if (!IsAlive || IsInvulnerable) return;
 
@@ -90,11 +80,13 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         }
 
         invincibleUntil = Time.time + invincibleTime;
+        // 촘촘한 탄막 속에서 연달아 맞지 않도록 화면의 탄을 지워 숨 돌릴 틈을 줌
+        EnemyBulletController2D.DespawnAll(withEffect: true);
         PlayHitEffects();
         if (hearts == 1) Narrator.Say("danger", interrupt: true, cooldown: 12f);
     }
 
-    /// <summary>하트 아이템: 하나 늘어남 (난이도별 최대치까지)</summary>
+    /// <summary>하트 아이템: 잃은 하트를 하나 되찾음 (최대치를 넘지 않음)</summary>
     public bool GainHeart()
     {
         if (!CanGainHeart) return false;
@@ -113,8 +105,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     private void SetHearts(int value)
     {
         int previous = hearts;
-        hearts = Mathf.Max(0, value);
-        HeartSlots = Mathf.Max(HeartSlots, hearts);
+        hearts = Mathf.Clamp(value, 0, MaxHearts);
         HeartsChanged?.Invoke(previous, hearts);
     }
 

@@ -37,7 +37,7 @@ public class HeartBar : MonoBehaviour
     /// <summary>칸 수에 맞춰 가운데 정렬하고 채움 상태를 그린다</summary>
     private void Refresh()
     {
-        int slots = Mathf.Min(player.HeartSlots, hearts.Length);
+        int slots = Mathf.Min(player.MaxHearts, hearts.Length);
         for (int i = 0; i < hearts.Length; i++)
         {
             hearts[i].gameObject.SetActive(i < slots);

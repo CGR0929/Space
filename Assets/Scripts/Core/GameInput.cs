@@ -8,6 +8,7 @@ using UnityEngine.InputSystem;
 ///
 ///   이동      : WASD / 방향키 / 왼쪽 스틱 / 십자키
 ///   필살기    : Space / A(South) / 오른쪽 트리거
+///   저속 이동 : Shift / 왼쪽·오른쪽 범퍼 (누르고 있는 동안)
 ///   일시정지  : Esc / Start
 ///   뒤로      : Esc / B(East)
 ///   스토리 넘기기 : Space / Enter / 마우스 왼쪽 / A
@@ -15,7 +16,7 @@ using UnityEngine.InputSystem;
 /// </summary>
 public static class GameInput
 {
-    private static InputAction move, special, pause, back, advance, skip, navigate;
+    private static InputAction move, special, focus, pause, back, advance, skip, navigate;
     private static bool ready;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -32,6 +33,7 @@ public static class GameInput
 
         move = player?.FindAction("Move");
         special = player?.FindAction("Special");
+        focus = player?.FindAction("Focus");
         pause = player?.FindAction("Pause");
         back = player?.FindAction("Back");
         advance = player?.FindAction("Advance");
@@ -56,6 +58,7 @@ public static class GameInput
         }
         if (navigate == null) navigate = move;
 
+        focus ??= CreateButton("Focus", "<Keyboard>/leftShift", "<Keyboard>/rightShift", "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder");
         special ??= CreateButton("Special", "<Keyboard>/space", "<Gamepad>/buttonSouth", "<Gamepad>/rightTrigger");
         pause ??= CreateButton("Pause", "<Keyboard>/escape", "<Gamepad>/start");
         back ??= CreateButton("Back", "<Keyboard>/escape", "<Gamepad>/buttonEast");
@@ -82,6 +85,9 @@ public static class GameInput
             return value.sqrMagnitude > 1f ? value.normalized : value;
         }
     }
+
+    /// <summary>저속 이동 키를 누르고 있는지 (촘촘한 탄막을 빠져나갈 때)</summary>
+    public static bool FocusHeld { get { Ensure(); return focus.IsPressed(); } }
 
     public static bool SpecialPressed { get { Ensure(); return special.WasPressedThisFrame(); } }
     public static bool PausePressed { get { Ensure(); return pause.WasPressedThisFrame(); } }

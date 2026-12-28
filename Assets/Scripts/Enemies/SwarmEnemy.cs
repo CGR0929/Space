@@ -1,8 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// 편대형: 여러 대가 줄지어 S자를 그리며 위에서 아래로 훑고 지나간다. 쏘지 않지만 부딪히면 하트를 잃는다.
+/// 편대형: 여러 대가 줄지어 S자를 그리며 위에서 아래로 훑고 지나간다. 부딪히면 하트를 잃는다.
 /// 화면 아래로 빠져나가면 좌우가 바뀐 길로 다시 내려온다 (쓰러뜨릴 때까지 반복).
+/// 정해진 높이를 지날 때마다 플레이어를 향해 쏘므로, 줄지어 오면서 탄도 줄지어 날아온다.
 /// </summary>
 public class SwarmEnemy : Enemy
 {
@@ -14,6 +15,9 @@ public class SwarmEnemy : Enemy
     public float curves = 1.25f;
     [Tooltip("앞뒤 기체 사이의 시간 간격 (초)")]
     public float spacing = 0.3f;
+
+    [Tooltip("내려오면서 쏘는 높이들 (플레이 영역 비율)")]
+    public float[] fireHeights = { 0.84f, 0.6f };
 
     // 화면 위아래 바깥 여유 (이만큼 지나간 뒤 다시 위에서 나옴)
     private const float Margin = 1.2f;
@@ -56,9 +60,15 @@ public class SwarmEnemy : Enemy
 
     protected override void Tick()
     {
+        float previousY = transform.position.y;
         time += Time.deltaTime;
         Vector2 position = PathAt(time);
         SetPosition(position);
+        foreach (float height in fireHeights)
+        {
+            float y = Mathf.Lerp(Playfield.Bottom, Playfield.Top, height);
+            if (previousY > y && position.y <= y) FireOnce();
+        }
         if (Mathf.Repeat(time, LoopTime) > 0.05f) Face(position - PathAt(time - 0.05f));
     }
 }

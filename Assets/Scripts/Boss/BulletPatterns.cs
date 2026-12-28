@@ -21,6 +21,17 @@ public static class BulletPatterns
         return Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
     }
 
+    /// <summary>난이도에 맞춘 탄 수</summary>
+    public static int Scale(int count) => count <= 1 ? count : Difficulty.Scale(count, Difficulty.Settings.bulletCount);
+
+    /// <summary>난이도에 맞춘 조준탄 수. 가운데 탄이 플레이어를 향하도록 홀수를 유지하며 2발씩 조절</summary>
+    public static int ScaleOdd(int count)
+    {
+        float multiplier = Difficulty.Settings.bulletCount;
+        if (count <= 1 || Mathf.Approximately(multiplier, 1f)) return count;
+        return Mathf.Max(1, count + (multiplier > 1f ? 2 : -2));
+    }
+
     /// <summary>총알 하나 발사</summary>
     public static EnemyBulletController2D Fire(GameObject prefab, Vector2 position, float degrees, float speed)
     {
@@ -45,11 +56,26 @@ public static class BulletPatterns
             Fire(prefab, position, start + step * i, speed);
     }
 
-    /// <summary>offset 각도부터 count발을 360도로 고르게</summary>
-    public static void Ring(GameObject prefab, Vector2 position, int count, float offset, float speed)
+    /// <summary>offset 각도부터 count발을 360도로 고르게. curve = 날아가며 휘는 정도 (도/초)</summary>
+    public static void Ring(GameObject prefab, Vector2 position, int count, float offset, float speed, float curve = 0f)
     {
         float step = 360f / Mathf.Max(1, count);
         for (int i = 0; i < count; i++)
-            Fire(prefab, position, offset + step * i, speed);
+        {
+            EnemyBulletController2D bullet = Fire(prefab, position, offset + step * i, speed);
+            if (bullet != null && curve != 0f) bullet.SetCurve(curve);
+        }
+    }
+
+    /// <summary>화면 위에서 가로 한 줄로 내려오는 탄의 벽. gapX 주변(반폭 gapHalf)만 비워 둠</summary>
+    public static void Curtain(GameObject prefab, int count, float gapX, float gapHalf, float speed)
+    {
+        float left = Playfield.Left + 0.2f, right = Playfield.Right - 0.2f;
+        for (int i = 0; i < count; i++)
+        {
+            float x = Mathf.Lerp(left, right, i / (float)(count - 1));
+            if (Mathf.Abs(x - gapX) < gapHalf) continue;
+            Fire(prefab, new Vector2(x, Playfield.Top + 0.4f), Down, speed);
+        }
     }
 }

@@ -159,6 +159,58 @@ public static class ProceduralSfx
         }
     }
 
+    private static AudioClip weaponSelect, weaponPicked;
+
+    /// <summary>무기 선택 화면이 열릴 때</summary>
+    public static AudioClip WeaponSelect =>
+        weaponSelect != null ? weaponSelect : weaponSelect = Melody("WeaponSelect", 0.06f, 0.22f, 392f, 523.25f, 659.25f);
+
+    /// <summary>새 무기를 골랐을 때</summary>
+    public static AudioClip WeaponPicked =>
+        weaponPicked != null ? weaponPicked : weaponPicked = Melody("WeaponPicked", 0.055f, 0.35f, 523.25f, 783.99f, 1046.5f, 1567.98f);
+
+    private static AudioClip graze;
+
+    /// <summary>탄을 스치는 소리: 아주 짧고 높은 칙 소리</summary>
+    public static AudioClip Graze => graze != null ? graze : graze = Blip("Graze", 0.045f, 2600f, 3400f, 0.35f, 0.9f, 31);
+
+    private static readonly AudioClip[] shots = new AudioClip[Weapons.Count];
+
+    /// <summary>무기별 발사음 (기본 무기는 음원 파일을 쓰므로 제외)</summary>
+    public static AudioClip Shot(WeaponType type)
+    {
+        int i = (int)type;
+        if (shots[i] != null) return shots[i];
+        return shots[i] = type switch
+        {
+            // 짧고 가벼운 틱
+            WeaponType.Gatling => Blip("ShotGatling", 0.05f, 900f, 260f, 0.55f, 0.6f, 21),
+            // 묵직한 포성
+            WeaponType.Cannon => Blip("ShotCannon", 0.45f, 210f, 42f, 0.8f, 0.12f, 22),
+            // 산탄이 터지는 소리
+            WeaponType.Spread => Blip("ShotSpread", 0.16f, 520f, 130f, 0.75f, 0.35f, 23),
+            // 미사일이 빠져나가는 바람 소리
+            WeaponType.Homing => Blip("ShotHoming", 0.24f, 330f, 720f, 0.6f, 0.2f, 24),
+            // 쨍한 전자음
+            _ => Blip("ShotLance", 0.2f, 1900f, 420f, 0.15f, 0.5f, 25),
+        };
+    }
+
+    /// <summary>높이가 from에서 to로 미끄러지는 음 + 잡음. noise = 잡음 비율, open = 잡음의 밝기</summary>
+    private static AudioClip Blip(string name, float length, float from, float to, float noise, float open, int seed)
+    {
+        var random = new System.Random(seed);
+        float phase = 0f, low = 0f;
+        return Create(name, length, t =>
+        {
+            float k = t / length;
+            phase += 2f * Mathf.PI * Mathf.Lerp(from, to, Mathf.Sqrt(k)) / Rate;
+            low += ((float)random.NextDouble() * 2f - 1f - low) * open;
+            float tone = Mathf.Sin(phase) + 0.3f * Mathf.Sin(phase * 2f);
+            return (tone * (1f - noise) * 0.45f + low * noise * 0.9f) * Mathf.Clamp01(t * 900f) * (1f - k) * (1f - k);
+        });
+    }
+
     /// <summary>음을 차례로 내는 짧은 멜로디 (마지막 음은 길게 울림)</summary>
     private static AudioClip Melody(string name, float step, float tail, params float[] notes)
     {

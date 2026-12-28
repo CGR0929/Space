@@ -37,7 +37,13 @@ public class HitFlash : MonoBehaviour
         enabled = false;
     }
 
-    private void OnDamaged(int damage) => Flash(hitStrength);
+    /// <summary>약한 총알일수록 옅게. 연사 무기를 맞는 동안 계속 하얗게 보이지 않도록 이미 더 밝으면 그대로 둠</summary>
+    private void OnDamaged(float damage)
+    {
+        float amount = hitStrength * Mathf.Lerp(0.3f, 1f, damage / 3f);
+        if (!enabled || amount >= Mathf.Clamp01(timer / duration) * strength + 0.15f) Flash(amount);
+    }
+
 
     public void Flash(float amount = 1f)
     {

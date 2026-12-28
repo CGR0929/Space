@@ -1,4 +1,18 @@
+using System.Collections.Generic;
 using UnityEngine;
+
+/// <summary>적이 쏘는 탄막 모양</summary>
+public enum EnemyAttack
+{
+    /// <summary>총구에서 정면으로 한 발씩</summary>
+    Straight,
+    /// <summary>플레이어를 향해 (count발을 spread 각도로 벌려서)</summary>
+    Aimed,
+    /// <summary>아래쪽 부채꼴</summary>
+    Fan,
+    /// <summary>사방으로 퍼지는 원형 (쏠 때마다 반 칸씩 돌아감)</summary>
+    Ring,
+}
 
 /// <summary>
 /// 일반 적: 화면 위에서 내려와 상단 구역을 좌우로 오가며 아래로 사격하고, 체력이 0이 되면 폭발한다.
@@ -32,6 +46,16 @@ public class Enemy : MonoBehaviour, IDamageable
     public GameObject bulletPrefab;
     [Tooltip("발사 간격 (초)")]
     public float fireRate = 2f;
+    [Tooltip("탄막 모양")]
+    public EnemyAttack attack = EnemyAttack.Straight;
+    [Tooltip("한 번에 쏘는 탄 수 (난이도에 따라 늘고 줄어듦)")]
+    public int shotCount = 3;
+    [Tooltip("퍼지는 각도 (조준·부채꼴)")]
+    public float shotSpread = 24f;
+    public float shotSpeed = 4.5f;
+    [Tooltip("이어서 쏘는 횟수와 그 간격 (초)")]
+    public int burst = 1;
+    public float burstInterval = 0.16f;
     [Tooltip("총알이 나가는 위치들")]
     public Transform[] firePoints;
     [Tooltip("기체에 부딪혔을 때 피해를 주는 반경 (월드 단위, 0이면 부딪혀도 피해 없음)")]
@@ -49,19 +73,23 @@ public class Enemy : MonoBehaviour, IDamageable
     public AudioClip deathSound;
 
     /// <summary>피해를 입을 때마다 호출 (피격 연출용)</summary>
-    public event System.Action<int> Damaged;
+    public event System.Action<float> Damaged;
 
     public bool IsAlive => currentHealth > 0;
-    public int CurrentHealth => currentHealth;
+    public float CurrentHealth => currentHealth;
     /// <summary>화면 위에서 내려오는 중인지</summary>
     public virtual bool IsEntering => entering;
 
     /// <summary>지금 화면에 살아 있는 적의 수 (스포너가 한꺼번에 몰리지 않게 조절)</summary>
-    public static int AliveCount { get; private set; }
+    public static int AliveCount => active.Count;
+    private static readonly List<Enemy> active = new List<Enemy>();
 
-    private int currentHealth;
+    private float currentHealth;
     private PlayerHealth player;
     private float fireTimer;
+    private int burstLeft;
+    private float burstTimer;
+    private int volley;
     private bool entering = true;
     private Vector2 entryTarget;
     private Vector2 entryVelocity;
@@ -72,11 +100,26 @@ public class Enemy : MonoBehaviour, IDamageable
     private float bobPhase;
     private float kick;
 
-    private void OnEnable() => AliveCount++;
-    private void OnDisable() => AliveCount--;
+    private void OnEnable() => active.Add(this);
+    private void OnDisable() => active.Remove(this);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => AliveCount = 0;
+    private static void ResetStatics() => active.Clear();
+
+    /// <summary>가장 가까운 표적: 화면 안에 있는 적, 없으면 보스 (유도탄용)</summary>
+    public static Transform Nearest(Vector2 from)
+    {
+        Transform best = null;
+        float bestDistance = float.MaxValue;
+        foreach (Enemy e in active)
+        {
+            if (!e.IsAlive || Playfield.IsOutside(e.transform.position, 0f)) continue;
+            float d = ((Vector2)e.transform.position - from).sqrMagnitude;
+            if (d < bestDistance) { bestDistance = d; best = e.transform; }
+        }
+        if (best == null && Boss.Current != null && Boss.Current.IsAlive && Boss.Current.HasEntered()) best = Boss.Current.transform;
+        return best;
+    }
 
     protected virtual void Start()
     {
@@ -86,7 +129,7 @@ public class Enemy : MonoBehaviour, IDamageable
         fireRate *= difficulty.fireInterval;
 
         currentHealth = maxHealth;
-        fireTimer = fireRate * Random.Range(0.6f, 1f);
+        fireTimer = fireRate * Random.Range(0.05f, 0.4f);
 
         float targetY = Mathf.Lerp(Playfield.Bottom, Playfield.Top, Random.Range(patrolHeight.x, patrolHeight.y));
         float targetX = Mathf.Clamp(transform.position.x, Playfield.Left + edgePadding, Playfield.Right - edgePadding);
@@ -119,6 +162,18 @@ public class Enemy : MonoBehaviour, IDamageable
             Shoot();
             fireTimer = fireRate;
         }
+        TickBurst();
+    }
+
+    /// <summary>이어 쏘기의 나머지 발사</summary>
+    private void TickBurst()
+    {
+        if (burstLeft <= 0) return;
+        burstTimer -= Time.deltaTime;
+        if (burstTimer > 0f) return;
+        burstLeft--;
+        burstTimer = burstInterval;
+        FireOnce();
     }
 
     private void Enter()
@@ -185,24 +240,50 @@ public class Enemy : MonoBehaviour, IDamageable
     /// <summary>플레이어를 들이받은 뒤 (기본: 자신도 피해를 입음)</summary>
     protected virtual void OnRammed() => TakeDamage(3);
 
+    /// <summary>공격 시작: 첫 발을 쏘고 나머지는 burstInterval 간격으로 이어짐</summary>
     protected virtual void Shoot()
     {
-        if (bulletPrefab == null) return;
-
-        if (firePoints != null && firePoints.Length > 0)
-        {
-            foreach (Transform point in firePoints)
-            {
-                if (point != null) Pool.Spawn(bulletPrefab, point.position, point.rotation);
-            }
-        }
-        else
-        {
-            Pool.Spawn(bulletPrefab, transform.position, transform.rotation);
-        }
+        FireOnce();
+        burstLeft = burst - 1;
+        burstTimer = burstInterval;
     }
 
-    public void TakeDamage(int damage)
+    /// <summary>탄막 한 겹</summary>
+    protected void FireOnce()
+    {
+        if (bulletPrefab == null) return;
+        Vector2 origin = MuzzlePosition;
+        switch (attack)
+        {
+            case EnemyAttack.Aimed:
+                PlayerHealth target = Player;
+                float aim = target != null ? BulletPatterns.AngleTo(origin, target.transform.position) : BulletPatterns.Down;
+                BulletPatterns.Spread(bulletPrefab, origin, aim, BulletPatterns.ScaleOdd(shotCount), shotSpread, shotSpeed);
+                break;
+
+            case EnemyAttack.Fan:
+                BulletPatterns.Spread(bulletPrefab, origin, BulletPatterns.Down, BulletPatterns.Scale(shotCount), shotSpread, shotSpeed);
+                break;
+
+            case EnemyAttack.Ring:
+                int count = BulletPatterns.Scale(shotCount);
+                BulletPatterns.Ring(bulletPrefab, transform.position, count, (volley % 2) * 180f / count + BulletPatterns.Down, shotSpeed);
+                break;
+
+            default:
+                if (firePoints == null || firePoints.Length == 0) Pool.Spawn(bulletPrefab, transform.position, transform.rotation);
+                else
+                    foreach (Transform point in firePoints)
+                        if (point != null) Pool.Spawn(bulletPrefab, point.position, point.rotation);
+                break;
+        }
+        volley++;
+    }
+
+    protected Vector2 MuzzlePosition =>
+        firePoints != null && firePoints.Length == 1 && firePoints[0] != null ? firePoints[0].position : transform.position;
+
+    public void TakeDamage(float damage)
     {
         if (!IsAlive) return;
 

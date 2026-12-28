@@ -3,7 +3,7 @@ using UnityEngine;
 using TMPro;
 
 /// <summary>
-/// 일반 스테이지 진행: 남은 적 수 표시, 모두 처치하면 기체가 날아가는 연출 뒤 다음 씬으로 이동.
+/// 일반 스테이지 진행: 남은 적 수 표시. 모두 처치하면 다음 무기를 고르고, 기체가 날아가는 연출 뒤 다음 씬으로 이동.
 /// </summary>
 public class GameManager : MonoBehaviour
 {
@@ -24,8 +24,10 @@ public class GameManager : MonoBehaviour
     public RoundBanner banner;
     public Sprite clearSprite;
     public Color clearLineColor = new Color(0.31f, 0.85f, 0.96f);
-    [Tooltip("마지막 폭발을 보여준 뒤 기체가 떠나기 시작할 때까지 (초)")]
-    public float clearDelay = 0.8f;
+    [Tooltip("ROUND CLEAR 글자가 머무는 시간 (초)")]
+    public float clearHold = 0.75f;
+    [Tooltip("마지막 폭발을 보여준 뒤 무기 선택 화면이 뜰 때까지 (초)")]
+    public float selectDelay = 1.15f;
     [Header("라운드 클리어 보너스")]
     public int heartBonus = 300;
     public int noHitBonus = 1000;
@@ -92,17 +94,16 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    /// <summary>탄 정리 → ROUND CLEAR → 기체가 위로 날아감 → 다음 라운드</summary>
+    /// <summary>탄 정리 → ROUND CLEAR → 무기 선택 → 기체가 위로 날아감 → 다음 라운드</summary>
     private IEnumerator StageClearSequence()
     {
         EnemyBulletController2D.DespawnAll(withEffect: true);
-        if (player != null)
+        PlayerShooting shooting = player != null ? player.GetComponent<PlayerShooting>() : null;
+        if (shooting != null)
         {
-            // 화면에 남은 하트는 놓치지 않도록 자동으로 획득
+            // 화면에 남은 총 강화는 놓치지 않도록 자동으로 획득 (하트는 다음 라운드에서 어차피 가득 참)
             foreach (SpecialItem item in FindObjectsByType<SpecialItem>())
-                if (item.type == SpecialItem.ItemType.Heart) item.Collect(player.gameObject);
-            player.CarryToNextStage();
-            if (player.TryGetComponent(out PlayerShooting shooting)) shooting.CarryToNextStage();
+                if (item.type == SpecialItem.ItemType.WeaponUp) item.Collect(player.gameObject);
         }
         string bonus = AddClearBonus();
         ScoreKeeper.SaveCheckpoint();
@@ -110,8 +111,14 @@ public class GameManager : MonoBehaviour
         Narrator.Say("clear", interrupt: true);
 
         if (banner != null && clearSprite != null)
-            StartCoroutine(banner.Play(clearSprite, clearLineColor, 1.3f, bonus));
-        yield return new WaitForSeconds(clearDelay);
+            StartCoroutine(banner.Play(clearSprite, clearLineColor, clearHold, bonus));
+        yield return new WaitForSeconds(selectDelay);
+
+        if (shooting != null)
+        {
+            yield return WeaponSelect.Choose(shooting);
+            shooting.CarryToNextStage();
+        }
 
         if (player != null && player.TryGetComponent(out PlayerFlight flight))
             yield return flight.FlyOut();

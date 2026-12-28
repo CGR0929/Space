@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 보스 탄막 난이도를 숫자로 비교하기 위한 자동 회피 봇.
-/// 사람처럼 0.2초마다 한 번씩 8방향(또는 정지)을 골라 움직이며, 앞으로 0.8초 동안 탄과 가장 덜 부딪히는 쪽을 택한다.
+/// 사람처럼 0.2초마다 한 번씩 8방향(보통·저속) 또는 정지를 골라 움직이며, 앞으로 0.8초 동안 탄과 가장 덜 부딪히는 쪽을 택한다.
 /// </summary>
 public static class DodgeBot
 {
@@ -39,11 +39,12 @@ public static class DodgeBot
             Collect();
             float radius = player.GetComponent<Collider2D>().bounds.extents.x;
             float best = float.MaxValue;
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < 17; i++)
             {
-                Vector2 dir = i == 8 ? Vector2.zero : new Vector2(Mathf.Cos(i * Mathf.PI / 4f), Mathf.Sin(i * Mathf.PI / 4f));
-                float cost = Cost(position, dir * player.moveSpeed, radius, player.edgePadding);
-                if (cost < best) { best = cost; move = dir * player.moveSpeed; }
+                Vector2 dir = i == 16 ? Vector2.zero : new Vector2(Mathf.Cos(i * Mathf.PI / 4f), Mathf.Sin(i * Mathf.PI / 4f));
+                float speed = player.moveSpeed * (i < 8 ? 1f : player.focusMultiplier);
+                float cost = Cost(position, dir * speed, radius, player.edgePadding);
+                if (cost < best) { best = cost; move = dir * speed; }
             }
         }
 

@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// 아이템: 번개(필살기 레이저 충전), 총 강화(캡슐), 하트(목숨 +1). 일정 시간이 지나면 사라진다.
+/// 아이템: 번개(필살기 레이저 충전), 총 강화(캡슐), 하트(잃은 목숨 하나 회복). 일정 시간이 지나면 사라진다.
+/// 이미 가득 찬 것을 또 먹으면 점수로 바뀐다.
 /// </summary>
 public class SpecialItem : MonoBehaviour
 {
@@ -12,6 +13,8 @@ public class SpecialItem : MonoBehaviour
     [Tooltip("기체 중심이 이 거리(월드) 안에 들어오면 획득. 피격 판정은 작지만 날개만 닿아도 먹을 수 있게")]
     public float pickupReach = 0.75f;
 
+    [Tooltip("이미 가득 찼을 때 대신 받는 점수")]
+    public int overflowScore = 300;
     [Tooltip("획득 시 효과음 (선택)")]
     public AudioClip pickupSound;
 
@@ -50,6 +53,12 @@ public class SpecialItem : MonoBehaviour
         switch (type)
         {
             case ItemType.Lightning:
+                if (shooter.IsSpecialReady)
+                {
+                    // 필살기는 중첩되지 않음
+                    Overflow();
+                    break;
+                }
                 shooter.EnableSpecialAttack();
                 if (player.TryGetComponent(out PlayerSpecialEnergy energy)) energy.GainEnergy();
                 Narrator.Say("special", cooldown: 25f);
@@ -60,7 +69,7 @@ public class SpecialItem : MonoBehaviour
                 BGMManager.Instance?.PlaySFX(ProceduralSfx.PowerUp, 0.55f);
                 break;
             case ItemType.Heart:
-                if (player.TryGetComponent(out PlayerHealth health)) health.GainHeart();
+                if (player.TryGetComponent(out PlayerHealth health) && !health.GainHeart()) Overflow();
                 BGMManager.Instance?.PlaySFX(ProceduralSfx.HeartUp, 0.6f);
                 break;
         }
@@ -69,6 +78,8 @@ public class SpecialItem : MonoBehaviour
         Collected?.Invoke(this);
         Destroy(gameObject);
     }
+
+    private void Overflow() => ScoreKeeper.AddBonus(overflowScore, transform.position + Vector3.up * 0.6f);
 
     /// <summary>아이템을 먹었을 때 (획득 연출용)</summary>
     public static event System.Action<SpecialItem> Collected;

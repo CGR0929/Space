@@ -9,7 +9,10 @@ public class Boss : MonoBehaviour, IDamageable
 {
     [Header("체력")]
     public int maxHealth = 200;
-    private int currentHealth;
+    private float currentHealth;
+
+    /// <summary>지금 씬의 보스 (없으면 null)</summary>
+    public static Boss Current { get; private set; }
 
     [Header("등장")]
     [Tooltip("자리 잡을 위치 (플레이 영역 비율 좌표). 화면 위 바깥에서 내려온다")]
@@ -60,7 +63,7 @@ public class Boss : MonoBehaviour, IDamageable
     public float finalExplosionSize = 0.85f;
 
     /// <summary>피해를 입을 때마다 호출 (피격 연출용)</summary>
-    public event System.Action<int> Damaged;
+    public event System.Action<float> Damaged;
     /// <summary>페이즈가 바뀔 때 호출 (새 페이즈 번호, 0부터)</summary>
     public event System.Action<int> PhaseChanged;
 
@@ -78,8 +81,11 @@ public class Boss : MonoBehaviour, IDamageable
     private float moveAmplitude;
     private float spiralAngle;
 
+    private void OnDestroy() { if (Current == this) Current = null; }
+
     private void Awake()
     {
+        Current = this;
         hitFlash = GetComponent<HitFlash>();
         baseScale = transform.localScale;
     }
@@ -182,7 +188,10 @@ public class Boss : MonoBehaviour, IDamageable
         float ringOffset = Random.Range(0f, 360f);
         int count = ScaledCount(p);
         // 나선은 팔 개수 대신 연사 간격으로 촘촘함을 조절
-        float interval = p.type == BossPatternType.Spiral ? p.interval / Difficulty.Settings.bossBullets : p.interval;
+        bool spiral = p.type == BossPatternType.Spiral || p.type == BossPatternType.Flower;
+        float interval = spiral ? p.interval / Difficulty.Settings.bulletCount : p.interval;
+        GameObject second = p.secondBullet >= 0 && p.secondBullet < bullets.Length ? bullets[p.secondBullet] : prefab;
+        float gapX = PlayerPosition.x;
 
         for (int r = 0; r < Mathf.Max(1, p.repeat); r++)
         {
@@ -198,12 +207,30 @@ public class Boss : MonoBehaviour, IDamageable
                     break;
 
                 case BossPatternType.Ring:
-                    BulletPatterns.Ring(prefab, origin, count, ringOffset + p.rotateStep * r, speed);
+                    BulletPatterns.Ring(prefab, origin, count, ringOffset + p.rotateStep * r, speed, r % 2 == 0 ? p.curve : -p.curve);
                     break;
 
                 case BossPatternType.Spiral:
                     BulletPatterns.Ring(prefab, origin, p.count, spiralAngle, speed);
                     spiralAngle += p.rotateStep;
+                    break;
+
+                case BossPatternType.Flower:
+                    BulletPatterns.Ring(prefab, origin, p.count, spiralAngle, speed, p.curve);
+                    BulletPatterns.Ring(second, origin, p.count, -spiralAngle, speed, -p.curve);
+                    spiralAngle += p.rotateStep;
+                    break;
+
+                case BossPatternType.Layers:
+                    for (int layer = 0; layer < 3; layer++)
+                        BulletPatterns.Ring(layer % 2 == 0 ? prefab : second, origin, count,
+                            ringOffset + p.rotateStep * r + 180f / count * layer, speed * (1f - 0.18f * layer));
+                    break;
+
+                case BossPatternType.Curtain:
+                    // 빈틈은 앞 줄에서 따라갈 수 있을 만큼만 옮겨 감
+                    gapX = Mathf.Clamp(gapX + Random.Range(-2.2f, 2.2f), Playfield.Left + 1.2f, Playfield.Right - 1.2f);
+                    BulletPatterns.Curtain(prefab, count, gapX, 1.05f, speed);
                     break;
 
                 case BossPatternType.Sine:
@@ -224,12 +251,14 @@ public class Boss : MonoBehaviour, IDamageable
     /// <summary>난이도에 맞춘 탄 수. 조준탄은 가운데 탄이 플레이어를 향하도록 홀수를 유지</summary>
     private static int ScaledCount(BossPattern p)
     {
-        float multiplier = Difficulty.Settings.bossBullets;
-        if (p.count <= 1 || p.type == BossPatternType.Spiral || Mathf.Approximately(multiplier, 1f)) return p.count;
-
-        if (p.type != BossPatternType.Aimed) return Difficulty.Scale(p.count, multiplier);
-        // 3발은 쉬움에서도 3발이면 줄지 않으므로 한 단계(2발)씩 조절
-        return Mathf.Max(1, p.count + (multiplier > 1f ? 2 : -2));
+        switch (p.type)
+        {
+            case BossPatternType.Spiral:
+            case BossPatternType.Flower: return p.count;
+            case BossPatternType.Aimed: return BulletPatterns.ScaleOdd(p.count);
+            case BossPatternType.Curtain: return Mathf.Max(12, BulletPatterns.Scale(p.count));
+            default: return BulletPatterns.Scale(p.count);
+        }
     }
 
     private static void FireSine(GameObject prefab, Vector2 origin, BossPattern p, int count, float speed, int round)
@@ -248,7 +277,7 @@ public class Boss : MonoBehaviour, IDamageable
 
     public bool HasEntered() => hasEntered;
 
-    public void TakeDamage(int damage)
+    public void TakeDamage(float damage)
     {
         // 등장 중·페이즈 전환 중이거나 이미 쓰러졌으면 피해 없음
         if (!hasEntered || !IsAlive || invulnerable) return;
@@ -294,8 +323,7 @@ public class Boss : MonoBehaviour, IDamageable
             Narrator.Say("boss_final", interrupt: true);
         }
         ScoreKeeper.AddBonus(phaseScore, transform.position);
-        if (phaseDrops != null && phaseIndex <= phaseDrops.Length && phaseDrops[phaseIndex - 1] != null)
-            Instantiate(phaseDrops[phaseIndex - 1], Playfield.FromNormalized(0.5f, 0.38f), Quaternion.identity);
+        DropPhaseItem();
 
         EnemyBulletController2D.DespawnAll(withEffect: true);
         Vector3 center = transform.position;
@@ -321,6 +349,18 @@ public class Boss : MonoBehaviour, IDamageable
 
         invulnerable = false;
         if (IsAlive) attackRoutine = StartCoroutine(Attack(0.3f));
+    }
+
+    /// <summary>페이즈를 넘긴 상으로 아이템을 떨어뜨림. 하트 차례인데 하트가 가득하면 총 강화로 바꿈</summary>
+    private void DropPhaseItem()
+    {
+        if (phaseDrops == null || phaseIndex > phaseDrops.Length) return;
+        GameObject drop = phaseDrops[phaseIndex - 1];
+        if (drop == null) return;
+        bool heart = drop.TryGetComponent(out SpecialItem item) && item.type == SpecialItem.ItemType.Heart;
+        PlayerHealth health = PlayerHealth.Current;
+        if (heart && (health == null || !health.CanGainHeart)) drop = phaseDrops[0];
+        Instantiate(drop, Playfield.FromNormalized(0.5f, 0.38f), Quaternion.identity);
     }
 
     private void Die()
@@ -404,5 +444,5 @@ public class Boss : MonoBehaviour, IDamageable
     }
 
     /// <summary>현재 체력 비율 (0~1)</summary>
-    public float GetHealthPercent() => maxHealth <= 0 ? 0f : (float)currentHealth / maxHealth;
+    public float GetHealthPercent() => maxHealth <= 0 ? 0f : currentHealth / maxHealth;
 }

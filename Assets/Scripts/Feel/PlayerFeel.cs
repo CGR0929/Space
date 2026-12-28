@@ -137,7 +137,8 @@ public class PlayerFeel : MonoBehaviour
         // 앞쪽으로 길쭉한 섬광
         float size = muzzleSize * Mathf.Lerp(0.4f, 1f, k) / parentScale;
         t.localScale = new Vector3(size * 1.4f, size, 1f);
-        Color c = muzzleColor;
+        Color c = shooting != null ? shooting.Spec.color : muzzleColor;
+        c.a = muzzleColor.a;
         c.a *= k;
         m.renderer.color = c;
         m.renderer.enabled = k > 0f;

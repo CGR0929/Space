@@ -30,6 +30,13 @@ public class EnemyBulletController2D : MonoBehaviour
     private float waveFrequency;
     private float wavePhase;
     private float age;
+    private float curve;       // 날아가며 휘는 각도 (도/초)
+    private float curveLeft;   // 앞으로 더 휠 시간
+    private bool grazed;
+
+    private const float CurveTime = 1.4f;
+    /// <summary>탄이 이 거리(기체 중심 기준, 월드) 안을 스치면 점수</summary>
+    public const float GrazeDistance = 0.62f;
 
     private void OnEnable()
     {
@@ -39,6 +46,8 @@ public class EnemyBulletController2D : MonoBehaviour
         basePosition = transform.position;
         waveAmplitude = 0f;
         age = 0f;
+        curve = 0f;
+        grazed = false;
     }
 
     private void OnDisable()
@@ -53,9 +62,21 @@ public class EnemyBulletController2D : MonoBehaviour
         velocity = direction * (launchSpeed * Difficulty.Settings.bulletSpeed);
         basePosition = transform.position;
 
-        // 총알 그림은 왼쪽(-right)이 앞쪽
+        PointTo(direction);
+    }
+
+    /// <summary>총알 그림은 왼쪽(-right)이 앞쪽</summary>
+    private void PointTo(Vector2 direction)
+    {
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 180f;
         transform.rotation = Quaternion.Euler(0f, 0f, angle);
+    }
+
+    /// <summary>처음 얼마 동안 휘면서 날아가게 (Launch 뒤에 호출, 도/초)</summary>
+    public void SetCurve(float degreesPerSecond)
+    {
+        curve = degreesPerSecond;
+        curveLeft = CurveTime;
     }
 
     /// <summary>좌우로 물결치며 날아가게 (Launch 뒤에 호출)</summary>
@@ -105,14 +126,33 @@ public class EnemyBulletController2D : MonoBehaviour
     {
         float dt = Time.deltaTime;
         age += dt;
+        if (curve != 0f)
+        {
+            velocity = Quaternion.Euler(0f, 0f, curve * dt) * velocity;
+            PointTo(velocity);
+            curveLeft -= dt;
+            if (curveLeft <= 0f) curve = 0f;
+        }
         basePosition += velocity * dt;
         Vector2 p = basePosition;
         if (waveAmplitude > 0f)
             p += waveAxis * (Mathf.Sin((age * waveFrequency) * Mathf.PI * 2f + wavePhase) * waveAmplitude);
         transform.position = new Vector3(p.x, p.y, transform.position.z);
 
+        if (!grazed) CheckGraze(p);
         if (Time.time >= despawnTime || Playfield.IsOutside(transform.position, 1.5f))
             Pool.Despawn(gameObject);
+    }
+
+    /// <summary>아슬아슬하게 스쳐 지나가면 점수 (탄 하나에 한 번)</summary>
+    private void CheckGraze(Vector2 position)
+    {
+        PlayerHealth player = PlayerHealth.Current;
+        if (player == null || player.IsInvulnerable) return;
+        Vector2 center = player.transform.position;
+        if ((position - center).sqrMagnitude > GrazeDistance * GrazeDistance) return;
+        grazed = true;
+        ScoreKeeper.AddGraze(Vector2.Lerp(position, center, 0.4f));
     }
 
     private void OnTriggerEnter2D(Collider2D other)

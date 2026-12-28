@@ -3,8 +3,9 @@ using UnityEngine.Serialization;
 
 /// <summary>
 /// 일정 시간마다 총 강화/번개(필살기)/하트 아이템 중 하나를 플레이 영역 안 랜덤 위치에 생성한다.
-/// 하트는 난이도별 확률로 나오고, 하트가 이미 최대이거나 화면에 하트가 있으면 나오지 않는다.
-/// 총 강화는 이미 최대 단계면 드물게(점수용) 나온다.
+///   하트   : 하트를 잃었을 때만 (화면에 이미 하트가 있으면 나오지 않음)
+///   번개   : 이미 번개를 가지고 있으면 거의 나오지 않음 (필살기는 하나만 가질 수 있으므로)
+///   총 강화: 1단계일 때 더 자주, 이미 최대 단계면 드물게 (점수용)
 /// </summary>
 public class ItemSpawner2D : MonoBehaviour
 {
@@ -19,14 +20,19 @@ public class ItemSpawner2D : MonoBehaviour
     [Tooltip("세로 범위 (0~1). 플레이어가 닿기 쉬운 중간~아래쪽")]
     public Vector2 verticalRange = new Vector2(0.18f, 0.55f);
 
-    [Header("총 강화가 나올 확률")]
+    [Header("나올 확률")]
     [Range(0f, 1f)] public float weaponChance = 0.4f;
-    [Tooltip("이미 최대 단계일 때")]
+    [Tooltip("총이 1단계일 때 (맞아서 약해졌을 때 빨리 회복하도록)")]
+    [Range(0f, 1f)] public float lowWeaponChance = 0.6f;
+    [Tooltip("총 강화가 이미 최대 단계일 때")]
     [Range(0f, 1f)] public float maxedWeaponChance = 0.12f;
+    [Range(0f, 1f)] public float energyChance = 0.6f;
+    [Tooltip("번개를 이미 가지고 있을 때")]
+    [Range(0f, 1f)] public float heldEnergyChance = 0.03f;
 
     [Header("생성 간격 (초)")]
-    public float minSpawnTime = 5f;
-    public float maxSpawnTime = 10f;
+    public float minSpawnTime = 4f;
+    public float maxSpawnTime = 7f;
 
     private float spawnTimer;
     private PlayerHealth player;
@@ -47,7 +53,7 @@ public class ItemSpawner2D : MonoBehaviour
         spawnTimer -= Time.deltaTime;
         if (spawnTimer > 0f) return;
 
-        SpawnRandomItem();
+        Spawn(PickItem());
         SetNextSpawnTime();
     }
 
@@ -56,20 +62,31 @@ public class ItemSpawner2D : MonoBehaviour
         spawnTimer = Random.Range(minSpawnTime, maxSpawnTime) * Difficulty.Settings.itemInterval;
     }
 
-    private void SpawnRandomItem()
+    /// <summary>이번에 내보낼 아이템 (필요한 것이 없으면 null)</summary>
+    public GameObject PickItem()
     {
-        bool heart = heartItemPrefab != null && activeHeart == null && player != null && player.CanGainHeart &&
-                     Random.value < Difficulty.Settings.heartChance;
-        bool maxed = shooting != null && shooting.WeaponLevel >= PlayerShooting.MaxWeaponLevel;
-        bool weapon = Random.value < (maxed ? maxedWeaponChance : weaponChance);
-        GameObject item = heart ? heartItemPrefab : weapon ? weaponItemPrefab : energyItemPrefab;
-        if (item == null) item = energyItemPrefab != null ? energyItemPrefab : weaponItemPrefab;
-        if (item == null) return;
+        if (heartItemPrefab != null && activeHeart == null && player != null && player.CanGainHeart &&
+            Random.value < Difficulty.Settings.heartChance)
+            return heartItemPrefab;
 
+        int level = shooting != null ? shooting.WeaponLevel : 1;
+        bool held = shooting != null && shooting.IsSpecialReady;
+        float weapon = level >= PlayerShooting.MaxWeaponLevel ? maxedWeaponChance : level <= 1 ? lowWeaponChance : weaponChance;
+        float energy = held ? heldEnergyChance : energyChance;
+
+        float roll = Random.value;
+        if (roll < weapon) return weaponItemPrefab;
+        return roll < weapon + energy ? energyItemPrefab : null;
+    }
+
+    private void Spawn(GameObject item)
+    {
+        if (item == null) return;
         Vector2 position = Playfield.FromNormalized(
             Random.Range(horizontalRange.x, horizontalRange.y),
             Random.Range(verticalRange.x, verticalRange.y));
+
         GameObject spawned = Instantiate(item, position, Quaternion.identity);
-        if (heart) activeHeart = spawned;
+        if (item == heartItemPrefab) activeHeart = spawned;
     }
 }

@@ -254,10 +254,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0835f4da8b0173d41ac0d33d62fc626c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 290
+  maxHealth: 520
   targetPosition: {x: 0.5, y: 0.86}
   spawnAbove: 3.5
-  entrySpeed: 2
+  entrySpeed: 3.2
   phases:
   - name: "Phase 1 - \uC870\uC900\xB7\uC9C1\uC120"
     healthBelow: 1
@@ -265,150 +265,177 @@ MonoBehaviour:
     moveSpeed: 0.8
     speedMultiplier: 1
     patterns:
-    - type: 5
-      bullet: 2
-      count: 0
-      spread: 0
-      speed: 6
-      repeat: 3
-      interval: 0.28
+    - type: 1
+      bullet: 6
+      count: 11
+      spread: 116
+      speed: 4.3
+      repeat: 4
+      interval: 0.26
       rotateStep: 0
-      waveAmplitude: 0.7
-      waveFrequency: 1
-      delayAfter: 0.6
+      curve: 0
+      secondBullet: -1
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.45
     - type: 0
       bullet: 0
-      count: 3
-      spread: 24
-      speed: 4.5
-      repeat: 3
-      interval: 0.4
+      count: 5
+      spread: 40
+      speed: 5.4
+      repeat: 4
+      interval: 0.2
       rotateStep: 0
-      waveAmplitude: 0.7
-      waveFrequency: 1
-      delayAfter: 0.9
-    - type: 1
-      bullet: 1
-      count: 7
-      spread: 70
-      speed: 3.6
-      repeat: 2
-      interval: 0.55
-      rotateStep: 0
-      waveAmplitude: 0.7
-      waveFrequency: 1
-      delayAfter: 1
+      curve: 0
+      secondBullet: -1
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.45
+    - type: 2
+      bullet: 5
+      count: 22
+      spread: 0
+      speed: 3.5
+      repeat: 4
+      interval: 0.34
+      rotateStep: 8
+      curve: 0
+      secondBullet: -1
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.5
   - name: "Phase 2 - \uBD80\uCC44\uAF34\xB7\uC6D0\uD615"
     healthBelow: 0.66
     moveAmplitude: 1.6
     moveSpeed: 0.7
     speedMultiplier: 1
     patterns:
-    - type: 2
-      bullet: 0
-      count: 16
+    - type: 7
+      bullet: 4
+      count: 20
       spread: 0
-      speed: 3.4
+      speed: 4.2
       repeat: 3
-      interval: 0.45
-      rotateStep: 11.25
-      waveAmplitude: 0.7
-      waveFrequency: 1
-      delayAfter: 0.8
+      interval: 0.6
+      rotateStep: 6
+      curve: 0
+      secondBullet: 5
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.5
     - type: 1
-      bullet: 1
-      count: 9
-      spread: 90
-      speed: 4
-      repeat: 3
-      interval: 0.4
+      bullet: 7
+      count: 13
+      spread: 124
+      speed: 4.6
+      repeat: 5
+      interval: 0.22
       rotateStep: 0
-      waveAmplitude: 0.7
-      waveFrequency: 1
-      delayAfter: 0.6
+      curve: 0
+      secondBullet: -1
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.4
+    - type: 8
+      bullet: 8
+      count: 19
+      spread: 0
+      speed: 3.3
+      repeat: 5
+      interval: 0.62
+      rotateStep: 0
+      curve: 0
+      secondBullet: -1
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.55
     - type: 0
-      bullet: 3
-      count: 5
-      spread: 40
-      speed: 6
-      repeat: 2
-      interval: 0.3
-      rotateStep: 0
-      waveAmplitude: 0.7
-      waveFrequency: 1
-      delayAfter: 0.9
-    - type: 4
-      bullet: 1
-      count: 5
+      bullet: 0
+      count: 7
       spread: 60
-      speed: 3
-      repeat: 3
-      interval: 0.5
+      speed: 5.8
+      repeat: 4
+      interval: 0.18
       rotateStep: 0
-      waveAmplitude: 0.6
-      waveFrequency: 1
-      delayAfter: 0.9
+      curve: 0
+      secondBullet: -1
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.4
   - name: "Phase 3 - \uB098\uC120\xB7\uBB3C\uACB0"
     healthBelow: 0.33
     moveAmplitude: 2
     moveSpeed: 1
     speedMultiplier: 1.1
     patterns:
-    - type: 3
-      bullet: 1
-      count: 3
+    - type: 6
+      bullet: 4
+      count: 5
       spread: 0
-      speed: 3.4
-      repeat: 30
+      speed: 3.3
+      repeat: 36
+      interval: 0.1
+      rotateStep: 11
+      curve: 24
+      secondBullet: 5
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.45
+    - type: 7
+      bullet: 0
+      count: 22
+      spread: 0
+      speed: 4.4
+      repeat: 3
+      interval: 0.5
+      rotateStep: 5
+      curve: 0
+      secondBullet: 8
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.4
+    - type: 3
+      bullet: 7
+      count: 4
+      spread: 0
+      speed: 3.9
+      repeat: 34
       interval: 0.08
       rotateStep: 13
-      waveAmplitude: 0.7
-      waveFrequency: 1
-      delayAfter: 0.6
-    - type: 0
-      bullet: 0
-      count: 5
-      spread: 36
-      speed: 5
-      repeat: 3
-      interval: 0.25
-      rotateStep: 0
-      waveAmplitude: 0.7
-      waveFrequency: 1
-      delayAfter: 0.5
+      curve: 0
+      secondBullet: -1
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.4
     - type: 2
-      bullet: 0
-      count: 20
-      spread: 0
-      speed: 3.2
-      repeat: 4
-      interval: 0.35
-      rotateStep: 9
-      waveAmplitude: 0.7
-      waveFrequency: 1
-      delayAfter: 0.6
-    - type: 4
       bullet: 1
-      count: 7
-      spread: 80
-      speed: 3.4
-      repeat: 4
-      interval: 0.4
-      rotateStep: 0
-      waveAmplitude: 0.7
-      waveFrequency: 1.1
-      delayAfter: 0.8
+      count: 26
+      spread: 0
+      speed: 3.5
+      repeat: 5
+      interval: 0.3
+      rotateStep: 7
+      curve: 18
+      secondBullet: -1
+      waveAmplitude: 0.8
+      waveFrequency: 1.2
+      delayAfter: 0.5
   bullets:
   - {fileID: 5626150243838307467, guid: 2a47d63344cac9649b07280a963e3f2e, type: 3}
   - {fileID: 6664644221627614182, guid: 2de05f75312144241abf477cd914220c, type: 3}
   - {fileID: 6694949928203335051, guid: bb48927f72803d548bc89e3f550fff3e, type: 3}
   - {fileID: 6598151097064015686, guid: 7d9bced061aed454f9ca8e0d82a278d0, type: 3}
+  - {fileID: 3600647853594162402, guid: c91bbb0bfde847847a379a0f372231bb, type: 3}
+  - {fileID: 8182687502020514683, guid: 5bb4e640fa2bf9448887368ed1f99c2a, type: 3}
+  - {fileID: 1682021329534207545, guid: 6ed0311d9b0410b42bfb8fb3ee7044c0, type: 3}
+  - {fileID: 6006128578251963852, guid: 3cb76618ba70fe648bef6e88d114d8cf, type: 3}
+  - {fileID: 7496887915867295834, guid: 752e5adc5b8843549a531fe81cc96b74, type: 3}
   firePoints:
   - {fileID: 790030390244087371}
   - {fileID: 4515806024141648266}
   muzzleOffset: {x: 0, y: -2.1111112}
-  firstAttackDelay: 0.8
-  phaseTransitionTime: 1
+  firstAttackDelay: 0.45
+  phaseTransitionTime: 0.85
   prewarmBullets: 80
   scoreValue: 5000
   phaseScore: 1000
@@ -462,7 +489,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HitFlash
   flashColor: {r: 1, g: 1, b: 1, a: 1}
   duration: 0.09
-  hitStrength: 0.5
+  hitStrength: 0.4
 --- !u!1 &7919736293921637090
 GameObject:
   m_ObjectHideFlags: 0

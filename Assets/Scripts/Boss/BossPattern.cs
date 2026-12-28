@@ -16,6 +16,12 @@ public enum BossPatternType
     Sine,
     /// <summary>발사 위치(FirePoint)들에서 정면으로</summary>
     Volley,
+    /// <summary>서로 반대로 도는 나선 두 겹이 휘며 꽃 모양을 그림 (count = 한 겹의 팔 개수)</summary>
+    Flower,
+    /// <summary>속도가 다른 원형을 겹쳐 한꺼번에 (repeat번)</summary>
+    Layers,
+    /// <summary>화면 위에서 내려오는 탄의 벽. 한 군데만 비어 있음 (count = 한 줄의 탄 수)</summary>
+    Curtain,
 }
 
 /// <summary>
@@ -38,6 +44,10 @@ public class BossPattern
     public float interval = 0.3f;
     [Tooltip("반복할 때마다 돌아가는 각도 (원형·나선)")]
     public float rotateStep = 0f;
+    [Tooltip("날아가며 휘는 정도 (도/초, 원형·꽃)")]
+    public float curve;
+    [Tooltip("두 번째 겹에 쓸 총알 (꽃·겹친 원형, -1이면 같은 총알)")]
+    public int secondBullet = -1;
     [Tooltip("물결 폭 (월드 단위, 물결탄)")]
     public float waveAmplitude = 0.8f;
     [Tooltip("물결 빠르기 (초당 왕복, 물결탄)")]

@@ -1,22 +1,20 @@
 using UnityEngine;
 
 /// <summary>
-/// 플레이어 사격: 자동 연사, 총 강화(1줄 → 2줄 → 3줄), 필살기 레이저(Space·A).
-/// 강화는 다음 라운드로 이어지고 맞으면 한 단계 내려간다. 다시 시작하면 라운드를 시작할 때의 단계로 돌아간다.
+/// 플레이어 사격: 지금 무기(Weapons)로 자동 연사, 총 강화(1~3단계), 필살기 레이저(Space·A).
+/// 무기와 강화 단계는 다음 라운드로 이어지고, 맞으면 강화가 한 단계 내려간다.
+/// 다시 시작하면 라운드를 시작할 때의 무기와 단계로 돌아간다.
 /// </summary>
 public class PlayerShooting : MonoBehaviour
 {
     [Header("총알")]
-    public GameObject bulletPrefab;
+    [Tooltip("무기별 총알 프리팹 (WeaponType 순서)")]
+    public GameObject[] weaponBullets;
     public Transform firePoint;
-    [Tooltip("단계별 발사 간격 (초): 1줄, 2줄, 3줄")]
-    public float[] fireRates = { 0.25f, 0.32f, 0.36f };
-
-    [Header("총 강화")]
     public Transform leftFirePoint;
     public Transform rightFirePoint;
-    [Tooltip("3단계에서 양옆 총알이 벌어지는 각도 (도)")]
-    public float sideAngle = 4f;
+
+    [Header("총 강화")]
     [Tooltip("이미 최대 단계일 때 강화 아이템을 먹으면 받는 점수")]
     public int maxedScore = 500;
 
@@ -25,26 +23,35 @@ public class PlayerShooting : MonoBehaviour
     public Transform laserFirePoint;
 
     [Header("사운드")]
+    [Tooltip("기본 무기 발사음 (다른 무기는 코드로 만든 소리)")]
     [SerializeField] private AudioClip shootClip;
-    [SerializeField, Range(0f, 1f)] private float shootVolume = 0.6f;
 
-    /// <summary>총알을 쏠 때마다 호출 (머즐 플래시 등 연출용)</summary>
+    /// <summary>총알을 쏠 때마다 총구마다 호출 (머즐 플래시 등 연출용)</summary>
     public event System.Action<Transform> Fired;
     /// <summary>레이저를 쏠 때 호출</summary>
     public event System.Action LaserFired;
-
     /// <summary>총 단계가 바뀔 때 호출 (이전, 현재)</summary>
     public event System.Action<int, int> WeaponChanged;
+    /// <summary>무기 종류가 바뀔 때 호출</summary>
+    public event System.Action<WeaponType> WeaponSwitched;
 
-    public const int MaxWeaponLevel = 3;
-    /// <summary>총 단계 (1~3)</summary>
+    public const int MaxWeaponLevel = Weapons.LevelCount;
+
+    /// <summary>총 강화 단계 (1~3)</summary>
     public int WeaponLevel { get; private set; } = 1;
+    public WeaponType Weapon { get; private set; }
+    public WeaponSpec Spec => Weapons.Get(Weapon);
     public bool IsSpecialReady { get; private set; }
 
-    // 이번 라운드를 시작할 때의 단계 (Retry하면 여기로)
+    // 이번 라운드를 시작할 때의 무기와 단계 (Retry하면 여기로)
     private static int stageStartLevel = 1;
+    private static WeaponType stageStartWeapon = WeaponType.Vulcan;
+
+    // 끊긴 프레임 뒤에 한꺼번에 쏟아지지 않도록 한 프레임에 쏘는 횟수를 제한
+    private const int MaxVolleysPerFrame = 4;
 
     private float nextFireTime;
+    private int volleyCount;
     private PlayerSpecialEnergy energy;
     private LaserBeam laser;
 
@@ -52,22 +59,41 @@ public class PlayerShooting : MonoBehaviour
     {
         energy = GetComponent<PlayerSpecialEnergy>();
         WeaponLevel = Mathf.Clamp(stageStartLevel, 1, MaxWeaponLevel);
+        Weapon = stageStartWeapon;
         if (TryGetComponent(out PlayerHealth health)) health.Damaged += _ => SetWeaponLevel(WeaponLevel - 1);
     }
 
+    /// <summary>새 게임: 기본 무기 1단계부터</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => stageStartLevel = 1;
+    public static void BeginRun()
+    {
+        stageStartLevel = 1;
+        stageStartWeapon = WeaponType.Vulcan;
+        Weapons.BeginRun();
+    }
 
-    /// <summary>새 게임을 시작할 때 1단계로</summary>
-    public static void BeginRun() => stageStartLevel = 1;
-
-    /// <summary>다음 라운드로 총 단계를 이어 감 (라운드 클리어 때 GameManager가 호출)</summary>
-    public void CarryToNextStage() => stageStartLevel = WeaponLevel;
+    /// <summary>다음 라운드로 무기와 단계를 이어 감 (라운드 클리어 때 GameManager가 호출)</summary>
+    public void CarryToNextStage()
+    {
+        stageStartLevel = WeaponLevel;
+        stageStartWeapon = Weapon;
+    }
 
     private void Start()
     {
         // 첫 발사 때 끊기지 않도록 총알을 미리 만들어 둠
-        Pool.Prewarm(bulletPrefab, 12);
+        Pool.Prewarm(BulletPrefab, 24);
+    }
+
+    private GameObject BulletPrefab => (int)Weapon < weaponBullets.Length ? weaponBullets[(int)Weapon] : null;
+
+    /// <summary>무기를 바꿈 (강화 단계는 그대로)</summary>
+    public void SetWeapon(WeaponType type)
+    {
+        if (Weapon == type) return;
+        Weapon = type;
+        nextFireTime = 0f;
+        WeaponSwitched?.Invoke(type);
     }
 
     private void Update()
@@ -82,26 +108,83 @@ public class PlayerShooting : MonoBehaviour
 
     private void HandleNormalFire()
     {
-        if (Time.time < nextFireTime || bulletPrefab == null) return;
-        nextFireTime = Time.time + fireRates[Mathf.Clamp(WeaponLevel, 1, fireRates.Length) - 1];
+        if (Time.time < nextFireTime || BulletPrefab == null) return;
 
-        // 1단계: 가운데 / 2단계: 양옆 / 3단계: 가운데 + 살짝 벌어지는 양옆
-        if (WeaponLevel != 2) Fire(firePoint, 0f);
-        if (WeaponLevel >= 2)
+        WeaponSpec spec = Spec;
+        int level = WeaponLevel - 1;
+        float interval = spec.interval[level];
+
+        // 발사 간격이 한 프레임보다 짧을 수 있어(개틀링) 밀린 만큼 이어서 쏨
+        nextFireTime = Mathf.Max(nextFireTime, Time.time - interval * (MaxVolleysPerFrame - 1));
+        while (nextFireTime <= Time.time)
         {
-            float angle = WeaponLevel >= 3 ? sideAngle : 0f;
-            Fire(leftFirePoint, angle);
-            Fire(rightFirePoint, -angle);
+            Volley(spec, level, Time.time - nextFireTime);
+            nextFireTime += interval;
         }
-
-        if (shootClip != null) BGMManager.Instance?.PlaySFX(shootClip, shootVolume);
     }
 
-    private void Fire(Transform point, float angle)
+    /// <summary>한 번의 발사. late는 이미 지난 시간 (그만큼 앞에서 출발)</summary>
+    private void Volley(WeaponSpec spec, int level, float late)
+    {
+        int shots = spec.shots[level];
+        float spread = spec.spread[level];
+        volleyCount++;
+
+        switch (spec.pattern)
+        {
+            case FirePattern.Parallel:
+                for (int i = 0; i < shots; i++)
+                {
+                    float k = i - (shots - 1) * 0.5f;
+                    Shoot(spec, level, firePoint, k * spec.spacing, -k * spread, late);
+                }
+                Fired?.Invoke(firePoint);
+                break;
+
+            case FirePattern.Alternate:
+                for (int i = 0; i < shots; i++)
+                {
+                    Transform point = (volleyCount + i) % 2 == 0 ? leftFirePoint : rightFirePoint;
+                    Shoot(spec, level, point, 0f, Random.Range(-spread, spread), late);
+                    Fired?.Invoke(point);
+                }
+                break;
+
+            case FirePattern.Fan:
+                for (int i = 0; i < shots; i++)
+                    Shoot(spec, level, firePoint, 0f, spread * (0.5f - i / (float)(shots - 1)), late);
+                Fired?.Invoke(firePoint);
+                break;
+
+            case FirePattern.Missiles:
+                for (int i = 0; i < shots; i++)
+                {
+                    bool left = i % 2 == 0;
+                    Shoot(spec, level, left ? leftFirePoint : rightFirePoint, 0f, spread * (1 + i / 2) * (left ? 1f : -1f), late);
+                }
+                Fired?.Invoke(leftFirePoint);
+                Fired?.Invoke(rightFirePoint);
+                break;
+        }
+
+        if (spec.shake > 0f) CameraShake.Add(spec.shake);
+        if (volleyCount % spec.soundEvery == 0) PlayShotSound(spec);
+    }
+
+    private void Shoot(WeaponSpec spec, int level, Transform point, float offset, float angle, float late)
     {
         if (point == null) return;
-        Pool.Spawn(bulletPrefab, point.position, point.rotation * Quaternion.Euler(0f, 0f, angle));
-        Fired?.Invoke(point);
+        // 바깥 줄일수록 조금 뒤에서 나가 화살촉 모양이 되게
+        Vector3 position = point.position + Vector3.right * offset + Vector3.down * (Mathf.Abs(offset) * 0.35f);
+        GameObject go = Pool.Spawn(BulletPrefab, position, point.rotation * Quaternion.Euler(0f, 0f, angle));
+        if (go != null && go.TryGetComponent(out PlayerBulletController2D bullet))
+            bullet.Launch(spec.damage[level], spec.splash[level], late);
+    }
+
+    private void PlayShotSound(WeaponSpec spec)
+    {
+        AudioClip clip = spec.type == WeaponType.Vulcan ? shootClip : ProceduralSfx.Shot(spec.type);
+        if (clip != null) BGMManager.Instance?.PlaySFX(clip, spec.volume);
     }
 
     private void HandleSpecialFire()
@@ -110,7 +193,6 @@ public class PlayerShooting : MonoBehaviour
 
         IsSpecialReady = false;
         if (energy != null) energy.ConsumeEnergy();
-
         if (laserPrefab != null && laserFirePoint != null)
         {
             GameObject go = Instantiate(laserPrefab, laserFirePoint.position, laserFirePoint.rotation);

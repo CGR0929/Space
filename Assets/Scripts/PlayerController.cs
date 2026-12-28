@@ -7,6 +7,8 @@ public class PlayerController : MonoBehaviour
 {
     [Header("이동 속도")]
     public float moveSpeed = 7f;
+    [Tooltip("저속 이동(Shift·LB) 중 속도 배율")]
+    [Range(0.2f, 1f)] public float focusMultiplier = 0.45f;
 
     [Header("이동 제한")]
     [Tooltip("플레이 영역 가장자리에서 떨어뜨릴 거리 (기체 크기의 절반 정도)")]
@@ -23,6 +25,9 @@ public class PlayerController : MonoBehaviour
 
     /// <summary>현재 이동 속도 (기울기 연출 등에 사용)</summary>
     public Vector3 Velocity => currentVelocity;
+
+    /// <summary>저속으로 정밀하게 움직이는 중인지</summary>
+    public bool Focused => !Locked && Time.timeScale > 0f && GameInput.FocusHeld;
 
     /// <summary>true면 입력을 받지 않는다 (자동 비행 연출 중)</summary>
     public bool Locked { get; set; }
@@ -41,7 +46,7 @@ public class PlayerController : MonoBehaviour
         if (Locked) return;
 
         Vector2 input = GameInput.Move;
-        Vector3 targetVelocity = new Vector3(input.x, input.y, 0f) * moveSpeed;
+        Vector3 targetVelocity = new Vector3(input.x, input.y, 0f) * (Focused ? moveSpeed * focusMultiplier : moveSpeed);
         currentVelocity = Vector3.SmoothDamp(currentVelocity, targetVelocity, ref velocityRef, smoothTime);
 
         Vector2 position = transform.position + currentVelocity * Time.deltaTime;

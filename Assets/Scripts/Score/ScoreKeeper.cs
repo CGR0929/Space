@@ -19,13 +19,18 @@ public static class ScoreKeeper
     /// <summary>이번 라운드에서 맞은 횟수 (무피격 보너스 판정용)</summary>
     public static int StageHits { get; private set; }
 
+    /// <summary>이번 게임에서 탄을 아슬아슬하게 스친 횟수</summary>
+    public static int Graze { get; private set; }
+    public const int GrazeScore = 10;
+
     /// <summary>점수가 바뀔 때 호출</summary>
     public static event System.Action Changed;
     /// <summary>콤보가 바뀔 때 호출 (이전, 현재)</summary>
     public static event System.Action<int, int> ComboChanged;
 
     private static float comboLeft;
-    private static int checkpointScore, checkpointMaxCombo;
+    private static int checkpointScore, checkpointMaxCombo, checkpointGraze;
+    private static float nextGrazeSound;
     private static int savedBest = -1;
     private static DifficultyLevel savedBestLevel;
 
@@ -67,7 +72,7 @@ public static class ScoreKeeper
     /// <summary>새 게임: 모두 0부터</summary>
     public static void BeginRun()
     {
-        Score = MaxCombo = 0;
+        Score = MaxCombo = Graze = 0;
         savedBest = -1;
         SaveCheckpoint();
         BeginStage();
@@ -78,6 +83,7 @@ public static class ScoreKeeper
     {
         checkpointScore = Score;
         checkpointMaxCombo = MaxCombo;
+        checkpointGraze = Graze;
     }
 
     /// <summary>다시 시작: 라운드를 시작할 때의 점수로</summary>
@@ -85,6 +91,7 @@ public static class ScoreKeeper
     {
         Score = checkpointScore;
         MaxCombo = checkpointMaxCombo;
+        Graze = checkpointGraze;
         savedBest = -1;
         BeginStage(keepCombo: false);
     }
@@ -122,6 +129,18 @@ public static class ScoreKeeper
     {
         Add(value);
         if (position.HasValue) ScorePopup.Show(position.Value, value, 1);
+    }
+
+    /// <summary>탄 스치기: 배율을 곱한 작은 점수와 함께 콤보 시간을 다시 채움</summary>
+    public static void AddGraze(Vector3 position)
+    {
+        Graze++;
+        KeepCombo();
+        Add(GrazeScore * Multiplier);
+        Effects.Impact(position, new Color(0.75f, 0.95f, 1f));
+        if (Time.unscaledTime < nextGrazeSound) return;
+        nextGrazeSound = Time.unscaledTime + 0.06f;
+        BGMManager.Instance?.PlaySFX(ProceduralSfx.Graze, 0.22f);
     }
 
     private static void Add(int value)
@@ -163,7 +182,8 @@ public static class ScoreKeeper
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
-        Score = Combo = MaxCombo = StageHits = checkpointScore = checkpointMaxCombo = 0;
+        Score = Combo = MaxCombo = StageHits = Graze = checkpointScore = checkpointMaxCombo = checkpointGraze = 0;
+        nextGrazeSound = 0f;
         savedBest = -1;
         Changed = null;
         ComboChanged = null;

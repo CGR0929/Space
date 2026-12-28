@@ -149,10 +149,16 @@ MonoBehaviour:
   bobSpeed: 1.6
   edgePadding: 0.6
   hitKick: 0.12
-  maxHealth: 3
+  maxHealth: 8
   explosionEffect: {fileID: 8471294964113794203, guid: 5160c5f72c876be4a814a7d1501c27d3, type: 3}
-  bulletPrefab: {fileID: 6694949928203335051, guid: 2aec02a81d7863f488a5f94bbba6f9c2, type: 3}
-  fireRate: 2
+  bulletPrefab: {fileID: 8182687502020514683, guid: 5bb4e640fa2bf9448887368ed1f99c2a, type: 3}
+  fireRate: 1.35
+  attack: 3
+  shotCount: 14
+  shotSpread: 0
+  shotSpeed: 3.4
+  burst: 2
+  burstInterval: 0.28
   firePoints:
   - {fileID: 1872660089861761693}
   - {fileID: 7565092059894817983}

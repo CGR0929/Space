@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 돌진형: 위에서 플레이어를 따라 좌우로 움직이다가, 멈춰서 번쩍이며 붉은 조준선을 보여준 뒤 그 방향으로 빠르게 내리꽂힌다.
-/// 화면 아래로 빠져나가면 위에서 다시 나타난다.
+/// 돌진하는 길 양옆으로 천천히 퍼지는 탄을 흘리고, 화면 아래로 빠져나가면 위에서 다시 나타난다.
 /// </summary>
 public class ChargerEnemy : Enemy
 {
@@ -14,6 +14,9 @@ public class ChargerEnemy : Enemy
     public float dashSpeed = 13f;
     [Tooltip("돌진할 수 있는 최대 각도 (바로 아래 기준, 도)")]
     public float maxDashAngle = 24f;
+    [Tooltip("돌진하는 동안 탄을 흘리는 간격 (월드 거리)와 그 탄의 속도")]
+    public float trailSpacing = 1.1f;
+    public float trailSpeed = 1.7f;
     [Tooltip("조준선 (앞쪽으로 뻗는 얇은 띠)")]
     public SpriteRenderer aimLine;
     [Tooltip("조준선 두께 (월드 단위)")]
@@ -29,6 +32,7 @@ public class ChargerEnemy : Enemy
     private float velocityX;
     private HitFlash flash;
     private float nextBlink;
+    private float trailLeft;
 
     public override bool IsEntering => state != State.Track || base.IsEntering;
 
@@ -115,6 +119,7 @@ public class ChargerEnemy : Enemy
 
         if (timer > 0f) return;
         state = State.Dash;
+        trailLeft = trailSpacing;
         if (aimLine != null) aimLine.enabled = false;
         BGMManager.Instance?.PlaySFX(ProceduralSfx.Dash, 0.55f);
         Effects.Shockwave(transform.position, 1.8f, new Color(0.75f, 0.5f, 1f, 0.8f), 0.25f);
@@ -124,12 +129,24 @@ public class ChargerEnemy : Enemy
     {
         Vector2 position = (Vector2)transform.position + dashDirection * (dashSpeed * Time.deltaTime);
         SetPosition(position);
+        DropTrail(position);
         if (position.y > Playfield.Bottom - 2f) return;
 
         // 놓쳤으면 위에서 다시 시작
         SetPosition(new Vector2(Random.Range(Playfield.Left + 1f, Playfield.Right - 1f), Playfield.Top + 1.5f));
         velocityX = 0f;
         BeginTrack();
+    }
+
+    private void DropTrail(Vector2 position)
+    {
+        trailLeft -= dashSpeed * Time.deltaTime;
+        if (trailLeft > 0f || bulletPrefab == null || position.y < Playfield.Bottom + 1f) return;
+        trailLeft = trailSpacing / Mathf.Max(0.5f, Difficulty.Settings.bulletCount);
+        float side = Mathf.Atan2(dashDirection.y, dashDirection.x) * Mathf.Rad2Deg;
+        // 양옆 살짝 아래로
+        BulletPatterns.Fire(bulletPrefab, position, side + 75f, trailSpeed);
+        BulletPatterns.Fire(bulletPrefab, position, side - 75f, trailSpeed);
     }
 
     /// <summary>조준선을 기체 앞에서 화면 아래까지 늘림 (그림의 앞이 -x)</summary>

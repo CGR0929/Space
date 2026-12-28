@@ -330,16 +330,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HeavyEnemy
   moveSpeed: 1
   smoothTime: 0.12
-  entryTime: 1.6
+  entryTime: 1.2
   patrolHeight: {x: 0.74, y: 0.86}
   bobAmount: 0.15
   bobSpeed: 1.6
   edgePadding: 1.3
   hitKick: 0.04
-  maxHealth: 18
+  maxHealth: 38
   explosionEffect: {fileID: 8471294964113794203, guid: 5160c5f72c876be4a814a7d1501c27d3, type: 3}
-  bulletPrefab: {fileID: 6664644221627614182, guid: 2de05f75312144241abf477cd914220c, type: 3}
-  fireRate: 2.4
+  bulletPrefab: {fileID: 6006128578251963852, guid: 3cb76618ba70fe648bef6e88d114d8cf, type: 3}
+  fireRate: 1.05
+  attack: 0
+  shotCount: 3
+  shotSpread: 24
+  shotSpeed: 4.5
+  burst: 1
+  burstInterval: 0.16
   firePoints:
   - {fileID: 8868035875376301530}
   contactRadius: 0.95
@@ -347,9 +353,12 @@ MonoBehaviour:
   dropItem: {fileID: 4073807775289643675, guid: 7b64f3eaf6064a14190e8be33a751ca6, type: 3}
   explosionScale: 1.6
   deathSound: {fileID: 8300000, guid: 56a37fb5517ffbb4ab5cc39d3f024ef2, type: 3}
-  fanCount: 5
-  fanSpread: 56
-  bulletSpeed: 3.6
+  fanCount: 8
+  fanSpread: 92
+  bulletSpeed: 4
+  ringBullet: {fileID: 3600647853594162402, guid: c91bbb0bfde847847a379a0f372231bb, type: 3}
+  ringCount: 20
+  ringSpeed: 3.2
   chargeTime: 0.35
 --- !u!1 &6258169181882547482
 GameObject:

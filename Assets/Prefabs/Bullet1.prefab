@@ -189,7 +189,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4a6c243a9e3ccde4da2d4712d7342cdd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  speed: 20
+  speed: 22
   lifetime: 2
   damage: 1
-  hitEffect: {fileID: 0}
+  pierce: 0
+  turnRate: 0
+  impactColor: {r: 1, g: 0.8, b: 0.45, a: 1}

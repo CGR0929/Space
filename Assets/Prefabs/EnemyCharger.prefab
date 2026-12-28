@@ -279,10 +279,16 @@ MonoBehaviour:
   bobSpeed: 1.6
   edgePadding: 0.6
   hitKick: 0
-  maxHealth: 5
+  maxHealth: 8
   explosionEffect: {fileID: 8471294964113794203, guid: 5160c5f72c876be4a814a7d1501c27d3, type: 3}
-  bulletPrefab: {fileID: 6598151097064015686, guid: 05f843b560dd3934db2cf4e0a3b1753c, type: 3}
+  bulletPrefab: {fileID: 6907235640257394612, guid: bff45a152d7cd87428728f25149fa575, type: 3}
   fireRate: 2
+  attack: 0
+  shotCount: 3
+  shotSpread: 24
+  shotSpeed: 4.5
+  burst: 1
+  burstInterval: 0.16
   firePoints:
   - {fileID: 5218704762350382605}
   contactRadius: 0.6
@@ -290,10 +296,12 @@ MonoBehaviour:
   dropItem: {fileID: 0}
   explosionScale: 1.1
   deathSound: {fileID: 8300000, guid: 56a37fb5517ffbb4ab5cc39d3f024ef2, type: 3}
-  trackTime: 1.3
-  warnTime: 0.65
-  dashSpeed: 13
+  trackTime: 0.95
+  warnTime: 0.55
+  dashSpeed: 14
   maxDashAngle: 24
+  trailSpacing: 1.1
+  trailSpeed: 1.7
   aimLine: {fileID: 2481141620079562239}
   aimWidth: 0.34
 --- !u!1 &5212658363313456423
