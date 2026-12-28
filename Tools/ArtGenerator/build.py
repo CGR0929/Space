@@ -128,7 +128,6 @@ def do_items():
     world('InGame/BossBullet.png', it['BossBullet'], .1666)
     world('InGame/Special.png', it['Special'], .1212)
     world('InGame/Boom.png', it['Boom'], .8535)
-    world('InGame/Lazer.png', it['Lazer'], 1.0, up=2, keep='Lazer_3')
     world('FX/OrbRed.png', it['OrbRed'], .46)
     world('FX/OrbViolet.png', it['OrbViolet'], .34)
     smooth('InGame/Energy.png', it['Energy'])

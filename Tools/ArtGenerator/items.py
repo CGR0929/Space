@@ -159,44 +159,6 @@ def capsule():
     return cv
 
 
-def laser():
-    """필살기 레이저: 왼쪽이 총구. 흰 심지 + 노랑·주황 겹 + 튀는 불꽃"""
-    random.seed(7)
-    w, h = 712, 96
-    cv = Canvas(w, h)
-    cy = h / 2
-    phase = [random.uniform(0, 6.28) for _ in range(6)]
-    cols = [hx('d8430a', 210), hx('ff7a12'), hx('ffb42a'), hx('ffe06a'), hx('fffbe6')]
-    for x in range(w):
-        k = x // 4 * 4   # 4칸 단위로 끊어 도트 느낌
-        wob = 1.6 * math.sin(k * .19 + phase[0]) + 1.2 * math.sin(k * .073 + phase[1]) + random.Random(k).uniform(-1, 1)
-        muzzle = max(0.0, 1 - x / 44.0)
-        end = 1.0
-        radii = [22 + wob, 18 + wob * .8, 13.5 + wob * .5, 9 + wob * .2, 5]
-        for r, c in zip(radii, cols):
-            r = (r + 18 * muzzle ** 1.5) * end
-            if x < 26:
-                r *= math.sqrt(max(0, 1 - ((26 - x) / 26) ** 2))
-            for y in range(int(cy - r), int(cy + r)):
-                cv.set(x, y, c)
-    # 심지 안쪽 흐르는 무늬
-    for _ in range(26):
-        x, y, l = random.randrange(30, w - 60), random.randrange(-7, 7), random.randrange(12, 46)
-        for i in range(l):
-            cv.set(x + i, int(cy + y), hx('ffffff'))
-    # 튀는 불꽃 조각
-    for _ in range(150):
-        x = random.randrange(4, w - 6)
-        d = random.randrange(25, 45)
-        y = int(cy + (d if random.random() < .5 else -d))
-        s = random.choice((2, 2, 3))
-        c = random.choice((hx('ff7a12'), hx('ffb42a'), hx('ffe06a')))
-        for b in range(s):
-            for a in range(s + random.randrange(0, 4)):
-                cv.set(x + a, y + b, c)
-    return cv
-
-
 def boom(k=1.0, seed=4):
     """폭발 (k = 크기 배율)"""
     random.seed(seed)
@@ -258,7 +220,6 @@ def all_items():
         'Energy': energy(),
         'BossBullet': capsule(),
         'Boom': boom(),
-        'Lazer': laser(),
     }
 
 
@@ -273,8 +234,6 @@ if __name__ == '__main__':
     y = 60
     for k in ('Bullet1', 'EnemyBullet', 'SecondBullt'):
         bg.paste(it[k], 100 + 60 * ('Bullet1', 'EnemyBullet', 'SecondBullt').index(k), y)
-    l = it['Lazer']
-    bg.paste(l.crop(0, 16, 326, 80), 2, 86)
     bg.save(sys.argv[1] + '/pv_items.png', 5)
     import font
     f = Canvas(330, 60, hx('05060c'))

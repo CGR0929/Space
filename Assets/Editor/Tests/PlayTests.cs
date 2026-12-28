@@ -49,14 +49,16 @@ public static class PlayTests
     }
 
     // ───────────── 진입점 ─────────────
-    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Easy,Hard");
+    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Laser,Easy,Hard");
     public static void Menu() => Begin("Menu");
     public static void Stage1() => Begin("Stage1");
     public static void Boss() => Begin("Boss");
 
-    /// <summary>보스전을 난이도별로 짧게 확인 (배율 적용·탄막)</summary>
     /// <summary>2 → 3 → 보스 라운드 이동</summary>
     public static void Rounds() => Begin("Rounds");
+    /// <summary>필살기 레이저 (보스 상대). TEST_CAPTURE_DIR이 있으면 2프레임마다 연속 캡처</summary>
+    public static void Laser() => Begin("Laser");
+    /// <summary>보스전을 난이도별로 짧게 확인 (배율 적용·탄막)</summary>
     public static void Levels() => Begin("Easy,Hard");
     public static void Easy() => Begin("Easy");
     public static void Hard() => Begin("Hard");
@@ -95,7 +97,7 @@ public static class PlayTests
         {
             "Menu" => "Assets/Scenes/MainMenu.unity",
             "Rounds" => "Assets/Scenes/Stage2.unity",
-            "Boss" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
+            "Boss" or "Laser" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
         };
         // 테스트가 사용자의 난이도 설정을 바꾸지 않도록 저장해 두고, 시나리오마다 정해진 난이도로 시작
@@ -359,6 +361,7 @@ public static class PlayTests
             case "Easy": return LevelScenario(DifficultyLevel.Easy, 140, 2.7f, 4);
             case "Hard": return LevelScenario(DifficultyLevel.Hard, 280, 4.5f, 2);
             case "Rounds": return RoundsScenario();
+            case "Laser": return LaserScenario();
             case "DodgeEasy": case "DodgeNormal": case "DodgeHard": return DodgeScenario();
             default: return Stage1Scenario();
         }
@@ -641,9 +644,9 @@ public static class PlayTests
         S("special laser fires upward", 5f, () =>
         {
             LaserBeam laser = Object.FindAnyObjectByType<LaserBeam>();
-            if (laser == null) return false;
+            if (laser == null || laser.Head < 5f) return false;
             vars["laserUp"] = laser.transform.right.y;
-            vars["laserHalf"] = laser.GetComponent<Collider2D>().bounds.extents.x;
+            vars["laserHalf"] = laser.hitHalfWidth;
             return true;
         }, () => Press(Key.Space)),
         Wait(0.25f),
@@ -698,6 +701,71 @@ public static class PlayTests
         WaitGameplayStart(),
         CheckHearts("RETRY goes back to 3 hearts", 3),
     };
+
+    static List<Step> LaserScenario() => new List<Step>
+    {
+        S("scene ready", 10f, () => Find<Boss>() != null && Find<PlayerHealth>() != null && Find<EnemySpawner2D>() != null),
+        WaitGameplayStart(),
+        S("boss enters", 30f, () => Find<Boss>().HasEntered(), MakePlayerTough),
+        Wait(3f),
+        S("laser sequence", 90f, () =>
+        {
+            if ((int)vars["frame"] == Time.frameCount) return false;
+            vars["frame"] = Time.frameCount;
+            int n = (int)vars["n"];
+            vars["n"] = n + 1;
+            // 뒤쪽 절반은 옆으로 움직이며 쏴서 기체를 잘 따라가는지 봄
+            CheckLaserFrame();
+            Transform player = Find<PlayerController>().transform;
+            if (n > 40) player.position += Vector3.right * (2.5f * Time.deltaTime);
+            if (n % 2 == 0) TestCapture.Save($"laser_{n:000}");
+            return n >= 100;
+        }, () =>
+        {
+            Time.captureDeltaTime = 1f / 60f;
+            vars["frame"] = -1;
+            vars["n"] = 0;
+            vars["head"] = 0f;
+            vars["shots"] = 0;
+            vars["bossHits"] = 0;
+            vars["bossDamage"] = 0;
+            vars["problem"] = "";
+            Find<PlayerShooting>().Fired += _ =>
+            {
+                LaserBeam laser = Object.FindAnyObjectByType<LaserBeam>();
+                if (laser != null && laser.IsFiring) vars["shots"] = (int)vars["shots"] + 1;
+            };
+            Find<Boss>().Damaged += damage =>
+            {
+                if (damage == 1) return;   // 기본 총알
+                vars["bossHits"] = (int)vars["bossHits"] + 1;
+                vars["bossDamage"] = (int)vars["bossDamage"] + damage;
+            };
+            Find<PlayerShooting>().EnableSpecialAttack();
+            Press(Key.Space);
+        }),
+        S("restore time", 1f, () => { Time.captureDeltaTime = 0f; return true; }),
+        Check("laser stays on the ship and grows from the nose", () => (string)vars["problem"] == "" && (float)vars["head"] > 8f,
+            () => $"reach={vars["head"]:F1} {vars["problem"]}"),
+        Check("normal fire pauses during the laser", () => (int)vars["shots"] == 0, () => $"shots={vars["shots"]}"),
+        Check("boss is hurt gradually", () => (int)vars["bossHits"] >= 3 && (int)vars["bossDamage"] <= 16,
+            () => $"hits={vars["bossHits"]}, damage={vars["bossDamage"]}"),
+        Check("laser is gone and recoil is released", () => Object.FindAnyObjectByType<LaserBeam>() == null && Find<PlayerFeel>().Recoil == 0f),
+        S("normal fire resumes", 2f, () => Object.FindObjectsByType<PlayerBulletController2D>().Length > 0),
+    };
+
+    /// <summary>레이저가 나가는 매 프레임: 기체에 붙어 있는지, 갑자기 나타나지 않고 이어서 뻗는지, 경로의 탄을 지우는지</summary>
+    static void CheckLaserFrame()
+    {
+        LaserBeam laser = Object.FindAnyObjectByType<LaserBeam>();
+        if (laser == null || !laser.IsFiring) return;
+        Transform ship = Find<PlayerController>().transform;
+        float head = (float)vars["head"];
+        if (Mathf.Abs(laser.transform.position.x - ship.position.x) > 0.06f) vars["problem"] = $"x offset at head {laser.Head:F1}";
+        if (laser.transform.position.y - ship.position.y > 0.7f) vars["problem"] = "gap at the nose";
+        if (laser.Head < head - 0.6f || laser.Head > head + 4f) vars["problem"] = $"head jumped {head:F1} -> {laser.Head:F1}";
+        vars["head"] = laser.Head;
+    }
 
     static List<Step> RoundsScenario()
     {
