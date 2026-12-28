@@ -1,0 +1,11 @@
+배경음악 출처 (모두 OpenGameArt, CC0 1.0 = 상업적 이용 가능, 출처 표시 의무 없음)
+내려받은 날: 2026-12-28. 음량을 맞추고 OGG로 다시 저장했음.
+
+Round2.ogg     Space Adventure                    MintoDog    https://opengameart.org/content/space-adventure
+Round3.ogg     8-bit Epic Space Shooter Music     HydroGene   https://opengameart.org/content/8-bit-epic-space-shooter-music
+Boss.ogg       Boss Fight 2                       ansimuz     https://opengameart.org/content/boss-fight-2
+BossFinal.ogg  Battle Zero                        Bobjt       https://opengameart.org/content/battle-zero
+Result.ogg     Space City                         MintoDog    https://opengameart.org/content/space-city
+
+내레이션·교신 음성 (Assets/Resources/Voice)
+HeyGen 음성 합성 (유료 플랜 계정으로 생성). 스토리: Sangho, 교신: Soyoung
