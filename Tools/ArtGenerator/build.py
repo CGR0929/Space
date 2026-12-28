@@ -118,7 +118,8 @@ def do_ships():
     world('InGame/Enemy1.png', center_crop(ships.sprite('fighter', 1).rot_ccw()), .14171904)
     world('InGame/Enemy2.png', center_crop(ships.sprite('bomber', 1).rot_ccw()), .2149)
     world('InGame/Boss.png', center_crop(ships.sprite('boss', 1).rot_ccw()), .55)
-    for name, ship in (('EnemySwarm', 'drone'), ('EnemyCharger', 'charger'), ('EnemyHeavy', 'heavy')):
+    for name, ship in (('EnemySwarm', 'drone'), ('EnemyCharger', 'charger'), ('EnemyHeavy', 'heavy'),
+                       ('MidBoss1', 'scarlet'), ('MidBoss2', 'violet'), ('MidBoss3', 'golden')):
         new_meta(SPR + f'InGame/{name}.png', SPR + 'InGame/Enemy1.png')
         world(f'InGame/{name}.png', center_crop(ships.sprite(ship, 1).rot_ccw()), .2)
 
@@ -142,7 +143,7 @@ def do_items():
             continue             # 기본 무기는 Bullet1.png
         new_meta(SPR + f'InGame/Shot{name}.png', SPR + 'InGame/Bullet1.png')
         world(f'InGame/Shot{name}.png', cv, .1)
-    for name, cv in (('Hitbox', items.hitbox()), ('FocusRing', items.focus_ring())):
+    for name, cv in (('Hitbox', items.hitbox()), ('FocusRing', items.focus_ring()), ('Gem', items.gem()), ('BossMarker', items.marker()), ('ItemLine', items.item_line())):
         new_meta(SPR + f'FX/{name}.png', SPR + 'FX/OrbViolet.png')
         world(f'FX/{name}.png', cv, 1)
     smooth('InGame/Energy.png', it['Energy'])
@@ -170,14 +171,22 @@ def do_ui():
     for i, n in enumerate(('Easy', 'Normal', 'Hard')):
         smooth(f'Button/Difficulty{n}.png', ui.card(i), 'Button/START.png')
     for n in ui.WEAPONS:
-        smooth(f'Button/Weapon{n.title()}.png', ui.weapon_card(n), 'Button/START.png')
-    smooth('Button/KEEP.png', ui.button('KEEP', 132), 'Button/START.png')
+        for mark in range(1, 5):
+            smooth(f'Button/Weapon{n.title()}{mark}.png', ui.weapon_card(n, mark), 'Button/START.png')
+    smooth('Button/RibbonUpgrade.png', ui.ribbon('UPGRADE', 'orange'), 'Button/START.png')
+    smooth('Button/RibbonNew.png', ui.ribbon('NEW', 'ice'), 'Button/START.png')
+    # 연습 모드: 메뉴 버튼과 라운드 고르기
+    smooth('Button/PRACTICE.png', ui.button('PRACTICE', 148), 'Button/START.png')
+    for n in (1, 2, 3):
+        smooth(f'Button/PracticeRound{n}.png', ui.button(f'ROUND {n}', 160), 'Button/START.png')
+    smooth('Button/PracticeBoss.png', ui.button('BOSS', 160, theme='crimson'), 'Button/START.png')
     smooth('UI/WeaponTitle.png', ui.round_text('SELECT WEAPON', 3, font.ICE), 'Button/START.png')
 
 
 def do_panels():
     flat('Back/SETTINGBACK.png', ui.setting_panel())
     flat('Back/MenualBack.png', ui.panel('MANUAL', 211, ty=22))
+    flat('Back/Practice.png', ui.panel('PRACTICE', 217, ty=40), 'Back/Paused.png')
     flat('Back/Paused.png', ui.panel('PAUSED', 221))
     flat('Back/GameOVER.png', ui.panel('GAME OVER', 251, style=font.CRIMSON, ty=46))
     flat('Back/Clear.png', ui.panel('CLEAR', 241, size=7, ty=48))

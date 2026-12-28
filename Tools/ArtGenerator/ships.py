@@ -296,10 +296,133 @@ def heavy(p, flame=1.0):
     p.line((-6, 23), (6, 23), ORANGE[2])
 
 
-SIZES = {'player': (56, 76), 'fighter': (60, 72), 'bomber': (70, 72), 'boss': (244, 260),
+def _sym(p, pts, *a, **k):
+    """가운데(x=0)에서 좌우로 이어지는 도형"""
+    p.poly(pts + [(-x, y) for x, y in pts[::-1]], *a, **k)
+
+
+def _eye(p, y, r, rmp):
+    """중간 보스의 원자로 눈"""
+    p.dot(0, y, OUT, r + 3)
+    p.dot(0, y, STEEL[4], r + 2)
+    p.dot(0, y, OUT, r + .6)
+    for k, i in ((1, 1), (.8, 2), (.6, 3), (.38, 4), (.18, 5)):
+        p.dot(0, y, rmp[i], r * k)
+    for a in range(0, 360, 60):
+        p.dot(math.sin(math.radians(a)) * (r + 1.6), y + math.cos(math.radians(a)) * (r + 1.6), STEEL[5])
+
+
+def scarlet(p, flame=1.0):
+    """1라운드 중간 보스: 앞으로 굽은 뿔 날개의 돌격함 (빨강)"""
+    if flame > 0:
+        p.flame(10, 38, 10, 18 * flame, FIRE_RED, mirror=True)
+        p.flame(26, 34, 8, 13 * flame, FIRE_RED, mirror=True)
+    # 앞으로 굽은 뿔 날개
+    p.poly([(14, -4), (34, -2), (50, -18), (54, -42), (60, -20), (58, 8), (44, 28), (16, 32)], CHAR, 'h', .7, .35, edge=0, mirror=True)
+    p.poly([(20, 2), (36, 4), (52, -12), (55, -30), (56, -8), (50, 8), (40, 20), (20, 25)], RED, 'h', .85, .45, edge=0, mirror=True)
+    p.path([(16, -4), (34, -3), (50, -19), (54, -40)], WHITE[3], mirror=True, width=1.3)
+    p.line((30, 8), (30, 21), RED[1], mirror=True)
+    p.line((42, 0), (42, 17), RED[1], mirror=True)
+    for x, y in ((25, 12), (36, 10), (47, 2)):
+        p.dot(x, y, ORANGE[4], 1.4, mirror=True)
+    # 날개 밑동 포
+    p.poly([(22, -28), (29, -28), (30, 2), (21, 2)], STEEL, 'cyl', .25, .95, edge=0, mirror=True)
+    p.poly([(21, -31), (30, -31), (30, -26), (21, -26)], CHAR, 'cyl', .3, .95, edge=0, mirror=True)
+    p.line((23, -14), (28, -14), STEEL[0], mirror=True)
+    # 엔진
+    for x0, x1, y in ((4, 17, 39), (21, 31, 35)):
+        p.poly([(x0, 22), (x1, 22), (x1 - 1, y), (x0 + 1, y)], STEEL, 'cyl', .2, .85, edge=0, mirror=True)
+        p.line((x0 + 1, y - 4), (x1 - 1, y - 4), ORANGE[3], mirror=True)
+    # 동체
+    _sym(p, [(0, -50), (5, -42), (11, -24), (16, -2), (17, 20), (12, 32), (4, 37)], CHAR, 'cyl', .15, .9, edge=0)
+    p.poly([(4, -38), (10, -22), (14, -4), (8, -2), (4, -14)], RED, 'v', .85, .5, edge=0, mirror=True)
+    p.path([(5, -41), (11, -23), (16, -2)], WHITE[3], mirror=True)
+    _sym(p, [(1.5, -47), (4, -40), (3, -34)], WHITE, 'cyl', .4, 1.0, edge=0)
+    p.poly([(10, 18), (15, 14), (15, 24), (10, 29)], RED, 'flat', .6, mirror=True)
+    _eye(p, 6, 8, FIRE_RED)
+    p.line((-5, 24), (5, 24), ORANGE[3])
+    p.line((-4, 28), (4, 28), ORANGE[2])
+
+
+def violet(p, flame=1.0):
+    """2라운드 중간 보스: 고리를 두른 원반함 (보라)"""
+    if flame > 0:
+        p.flame(8, 40, 9, 16 * flame, FIRE_CYAN, mirror=True)
+        p.flame(33, 30, 8, 13 * flame, FIRE_CYAN, mirror=True)
+    # 바깥 고리 (네 조각)
+    for a0, a1 in ((12, 78), (102, 168)):
+        outer = [(math.sin(math.radians(a)) * 53, -math.cos(math.radians(a)) * 44) for a in range(a0, a1 + 1, 6)]
+        inner = [(math.sin(math.radians(a)) * 41, -math.cos(math.radians(a)) * 33) for a in range(a1, a0 - 1, -6)]
+        p.poly(outer + inner, CHAR, 'h', .8, .4, edge=0, mirror=True)
+        o2 = [(math.sin(math.radians(a)) * 50, -math.cos(math.radians(a)) * 41.5) for a in range(a0 + 6, a1 - 5, 6)]
+        i2 = [(math.sin(math.radians(a)) * 45, -math.cos(math.radians(a)) * 37) for a in range(a1 - 6, a0 + 5, -6)]
+        p.poly(o2 + i2, VIOLET, 'h', .9, .5, mirror=True)
+        p.path(outer, WHITE[3], mirror=True)
+    # 고리 사이의 포대
+    p.poly([(44, -7), (57, -7), (59, 0), (57, 8), (44, 8)], STEEL, 'v', .9, .4, edge=0, mirror=True)
+    p.dot(52, 0, CYAN[3], 2.6, mirror=True)
+    p.dot(52, 0, CYAN[5], 1.2, mirror=True)
+    # 이어 주는 팔
+    p.poly([(14, -6), (44, -4), (44, 5), (14, 9)], CHAR, 'v', .85, .45, edge=0, mirror=True)
+    p.line((18, 1), (42, 0), VIOLET[3], mirror=True, width=1.4)
+    p.poly([(12, -30), (18, -36), (30, -30), (22, -16), (14, -14)], VIOLET, 'v', .85, .45, edge=0, mirror=True)
+    p.poly([(12, 16), (22, 18), (28, 30), (18, 36), (10, 30)], VIOLET, 'v', .7, .35, edge=0, mirror=True)
+    # 엔진
+    p.poly([(3, 26), (14, 26), (13, 41), (4, 41)], STEEL, 'cyl', .2, .85, edge=0, mirror=True)
+    p.line((4, 37), (13, 37), CYAN[3], mirror=True)
+    # 원반 동체
+    ring = [(math.sin(math.radians(a)) * 24, 1 - math.cos(math.radians(a)) * 27) for a in range(0, 181, 10)]
+    _sym(p, ring, CHAR, 'cyl', .2, .92, edge=0)
+    ring = [(math.sin(math.radians(a)) * 19, 1 - math.cos(math.radians(a)) * 22) for a in range(0, 181, 10)]
+    _sym(p, ring, VIOLET, 'cyl', .3, .85, edge=0)
+    for a in range(20, 180, 28):
+        s, c = math.sin(math.radians(a)), math.cos(math.radians(a))
+        p.line((s * 13, 1 - c * 15), (s * 19, 1 - c * 22), CHAR[1], mirror=True)
+    _sym(p, [(0, -46), (4, -40), (6, -24), (3, -20)], STEEL, 'cyl', .3, 1.0, edge=0)
+    p.dot(0, -42, CYAN[4], 1.4)
+    _eye(p, 1, 9, FIRE_CYAN)
+
+
+def golden(p, flame=1.0):
+    """3라운드 중간 보스: 포 네 문을 단 중장갑 요새함 (금색)"""
+    if flame > 0:
+        for x, y, w, l in ((8, 44, 9, 18), (24, 42, 9, 15), (42, 36, 8, 12)):
+            p.flame(x, y, w, l * flame, FIRE_RED, mirror=True)
+    # 옆 장갑 블록
+    p.poly([(18, -26), (44, -30), (58, -14), (60, 14), (50, 32), (18, 36)], CHAR, 'h', .75, .35, edge=0, mirror=True)
+    p.poly([(24, -21), (43, -24), (53, -12), (55, 12), (47, 26), (24, 30)], GOLD, 'h', .8, .35, edge=0, mirror=True)
+    p.poly([(29, -14), (42, -16), (48, -8), (49, 8), (43, 18), (29, 21)], CHAR, 'v', .8, .45, edge=0, mirror=True)
+    p.path([(20, -26), (44, -29), (57, -14), (59, 12)], WHITE[4], mirror=True)
+    for i in range(4):
+        p.poly([(31 + i * 4, 1), (33 + i * 4, 1), (31 + i * 4, 9), (29 + i * 4, 9)], ORANGE, 'flat', .72, mirror=True)
+    # 긴 포 네 문
+    for x, top in ((26, -46), (48, -38)):
+        p.poly([(x - 3.5, top), (x + 3.5, top), (x + 4.5, -10), (x - 4.5, -10)], STEEL, 'cyl', .25, .98, edge=0, mirror=True)
+        p.poly([(x - 5, top - 3), (x + 5, top - 3), (x + 5, top + 3), (x - 5, top + 3)], CHAR, 'cyl', .3, 1.0, edge=0, mirror=True)
+        p.dot(x, top - 1, FIRE_RED[3], 1.6, mirror=True)
+        p.poly([(x - 5, -20), (x + 5, -20), (x + 5, -14), (x - 5, -14)], GOLD, 'cyl', .4, .9, mirror=True)
+    # 엔진
+    for x0, x1, y in ((3, 14, 45), (18, 30, 43), (37, 47, 37)):
+        p.poly([(x0, 26), (x1, 26), (x1 - 1, y), (x0 + 1, y)], STEEL, 'cyl', .2, .85, edge=0, mirror=True)
+        p.line((x0 + 1, y - 4), (x1 - 1, y - 4), ORANGE[3], mirror=True)
+    # 동체
+    _sym(p, [(0, -44), (8, -40), (15, -22), (20, 4), (19, 28), (12, 38), (4, 42)], CHAR, 'cyl', .15, .95, edge=0)
+    p.poly([(5, -35), (12, -22), (16, 0), (10, 2), (5, -10)], GOLD, 'v', .85, .4, edge=0, mirror=True)
+    p.path([(8, -39), (15, -22), (20, 4)], WHITE[4], mirror=True)
+    # 함교
+    _sym(p, [(0, -34), (4, -31), (5, -21), (3, -17)], CHAR, 'v', .3, .05, edge=0)
+    p.poly([(-4, -28), (4, -28), (4.6, -24), (-4.6, -24)], FIRE_RED, 'h', .85, .4)
+    p.poly([(11, 14), (17, 10), (17, 24), (11, 30)], GOLD, 'flat', .55, mirror=True)
+    _eye(p, 8, 8.5, ORANGE)
+    for y in (26, 30, 34):
+        p.line((-6, y), (6, y), GOLD[2])
+
+
+SIZES = {'scarlet': (136, 128), 'violet': (136, 128), 'golden': (136, 140), 'player': (56, 76), 'fighter': (60, 72), 'bomber': (70, 72), 'boss': (244, 260),
          'drone': (36, 44), 'charger': (50, 96), 'heavy': (100, 108)}
 FUNCS = {'player': player, 'fighter': fighter, 'bomber': bomber, 'boss': boss,
-         'drone': drone, 'charger': charger, 'heavy': heavy}
+         'drone': drone, 'charger': charger, 'heavy': heavy,
+         'scarlet': scarlet, 'violet': violet, 'golden': golden}
 
 
 def sprite(name, flame=1.0):

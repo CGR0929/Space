@@ -328,6 +328,47 @@ def focus_ring():
     return cv
 
 
+def gem():
+    """점수 조각: 작은 금색 마름모"""
+    n = 11
+    cv = Canvas(n, n)
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x - 5, y - 5
+            d = abs(dx) + abs(dy)
+            if d > 5:
+                continue
+            i = 1 if d == 5 else 2 + (dx + dy < 0) + (dx + dy < -2 or (dx < 1 and dy < 0))
+            cv.set(x, y, ORB_YELLOW[min(5, i)])
+    cv.set(4, 3, ORB_YELLOW[5])
+    cv.set(3, 4, ORB_YELLOW[5])
+    return cv
+
+
+def marker():
+    """화면 아래의 보스 위치 표시: 위로 솟은 붉은 화살촉"""
+    w, h = 31, 13
+    cv = Canvas(w, h)
+    for y in range(h):
+        half = 1 + y * 1.1
+        for x in range(w):
+            d = abs(x - 15)
+            if d <= half:
+                e = d > half - 1.4 or y >= h - 1
+                cv.set(x, y, ORB_RED[4] if e else ORB_RED[2 + (y < 6)])
+    return cv
+
+
+def item_line():
+    """아이템 회수선: 플레이 영역 폭의 점선"""
+    cv = Canvas(405, 2)
+    for x in range(405):
+        if (x + 3) % 12 < 7:
+            for y in range(2):
+                cv.set(x, y, hx('ffffff'))
+    return cv
+
+
 def shots():
     """무기별 총알 (WeaponType 순서와 같은 이름)"""
     return {
