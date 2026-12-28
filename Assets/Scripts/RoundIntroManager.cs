@@ -16,6 +16,8 @@ public class RoundIntroManager : MonoBehaviour
     public float titleHold = 1f;
     [Tooltip("글자가 사라진 뒤에 게임을 시작할지 (보스: WARNING 표시와 겹치지 않게)")]
     public bool waitForTitle;
+    [Tooltip("글자와 함께 나오는 교신 (Resources/Voice의 파일 이름)")]
+    public string voiceLine;
 
     /// <summary>라운드 시작 연출 중인지 (오프닝 스토리 시간 포함)</summary>
     public static bool IsPlaying { get; private set; }
@@ -57,6 +59,7 @@ public class RoundIntroManager : MonoBehaviour
     {
         if (banner == null || roundSprite == null) yield break;
         yield return new WaitForSeconds(titleDelay);
+        Narrator.Say(voiceLine, interrupt: true);
         yield return banner.Play(roundSprite, lineColor, titleHold);
     }
 }

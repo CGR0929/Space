@@ -18,6 +18,7 @@ public class MainMenuManager : MonoBehaviour
     {
         Time.timeScale = 1f;
         CursorManager.SetVisible(true);
+        Narrator.Stop();
         BGMManager.Instance?.PlayBGM(BGMType.MainMenu);
 
         if (manualManager == null) manualManager = FindAnyObjectByType<ManualManager>();
@@ -56,6 +57,8 @@ public class MainMenuManager : MonoBehaviour
 
         // 새 게임은 항상 오프닝 스토리부터
         GameManager.isRetry = false;
+        ScoreKeeper.BeginRun();
+        PlayerShooting.BeginRun();
         ScreenFader.LoadScene(gameSceneName);
     }
 

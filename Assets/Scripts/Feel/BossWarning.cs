@@ -27,6 +27,7 @@ public class BossWarning : MonoBehaviour
             yield return null;
 
         BGMManager.Instance?.PlaySFX(ProceduralSfx.Siren, sirenVolume);
+        Narrator.Say("boss", interrupt: true);
         CameraShake.Add(0.3f);
 
         yield return Tween.Run(0.25f, t =>

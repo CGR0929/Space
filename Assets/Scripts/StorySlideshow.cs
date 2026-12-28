@@ -22,6 +22,8 @@ public abstract class StorySlideshow : MonoBehaviour
     public float fadeOut = 0.4f;
     [Tooltip("그림 한 장을 보여주는 시간 (초)")]
     public float hold = 1.5f;
+    [Tooltip("그림마다 읽어 주는 내레이션 (Resources/Voice의 파일 이름). 말이 끝날 때까지 그림을 보여준다")]
+    public string[] voiceLines;
     [Tooltip("넘기기 입력을 받기 전에 최소한 보여주는 시간 (초)")]
     public float minShowTime = 0.3f;
     public bool clickToAdvance = true;
@@ -57,10 +59,12 @@ public abstract class StorySlideshow : MonoBehaviour
         {
             image.sprite = frames[i];
             advanceRequested = false;
+            float voice = voiceLines != null && i < voiceLines.Length ? Narrator.Say(voiceLines[i], interrupt: true) : 0f;
+            float holdTime = Mathf.Max(hold, voice - fadeIn + 0.3f);
             yield return Fade(SetImageAlpha, 0f, 1f, fadeIn);
 
             float shown = 0f;
-            while (!skipRequested && shown < hold && !(advanceRequested && shown >= minShowTime))
+            while (!skipRequested && shown < holdTime && !(advanceRequested && shown >= minShowTime))
             {
                 shown += Time.unscaledDeltaTime;
                 yield return null;
@@ -70,6 +74,7 @@ public abstract class StorySlideshow : MonoBehaviour
                 yield return Fade(SetImageAlpha, image.color.a, 0f, fadeOut);
         }
 
+        if (skipRequested) Narrator.Stop();
         // 건너뛴 경우에도 그림이 툭 끊기지 않도록 짧게 페이드 아웃
         if (image.color.a > 0f)
             yield return Fade(SetImageAlpha, image.color.a, 0f, 0.25f, ignoreSkip: true);

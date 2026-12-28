@@ -1,0 +1,171 @@
+using UnityEngine;
+
+/// <summary>
+/// 점수와 연속 처치(콤보). 라운드가 바뀌어도 이어지고, 다시 시작(Retry)하면 그 라운드를 시작할 때의 점수로 돌아간다.
+/// 최고 점수는 난이도별로 저장한다.
+///   콤보: 적을 잡을 때마다 +1, 일정 시간 안에 다음 적을 못 잡거나 맞으면 0
+///   배율: 콤보 5 → ×2, 12 → ×3, 25 → ×4
+/// </summary>
+public static class ScoreKeeper
+{
+    /// <summary>콤보가 이어지는 시간 (초). 화면에 적이 없을 때는 줄지 않는다</summary>
+    public const float ComboTime = 3f;
+
+    private static readonly int[] comboSteps = { 5, 12, 25 };
+
+    public static int Score { get; private set; }
+    public static int Combo { get; private set; }
+    public static int MaxCombo { get; private set; }
+    /// <summary>이번 라운드에서 맞은 횟수 (무피격 보너스 판정용)</summary>
+    public static int StageHits { get; private set; }
+
+    /// <summary>점수가 바뀔 때 호출</summary>
+    public static event System.Action Changed;
+    /// <summary>콤보가 바뀔 때 호출 (이전, 현재)</summary>
+    public static event System.Action<int, int> ComboChanged;
+
+    private static float comboLeft;
+    private static int checkpointScore, checkpointMaxCombo;
+    private static int savedBest = -1;
+    private static DifficultyLevel savedBestLevel;
+
+    public static int Multiplier => MultiplierFor(Combo);
+    /// <summary>콤보가 끊기기까지 남은 비율 (1 → 0)</summary>
+    public static float ComboRatio => Combo > 0 ? Mathf.Clamp01(comboLeft / ComboTime) : 0f;
+
+    /// <summary>현재 난이도의 최고 점수 (지금 넘어섰으면 지금 점수)</summary>
+    public static int Best => Mathf.Max(SavedBest, Score);
+    /// <summary>저장된 최고 점수를 넘었는지 (첫 기록은 제외하지 않음)</summary>
+    public static bool IsNewRecord => Score > 0 && Score > SavedBest;
+
+    public static int MultiplierFor(int combo)
+    {
+        int m = 1;
+        foreach (int step in comboSteps)
+            if (combo >= step) m++;
+        return m;
+    }
+
+    private static string BestKey(DifficultyLevel level) => "BestScore_" + level;
+
+    public static int BestFor(DifficultyLevel level) => PlayerPrefs.GetInt(BestKey(level), 0);
+
+    private static int SavedBest
+    {
+        get
+        {
+            if (savedBest < 0 || savedBestLevel != Difficulty.Current)
+            {
+                savedBestLevel = Difficulty.Current;
+                savedBest = BestFor(savedBestLevel);
+            }
+            return savedBest;
+        }
+    }
+
+    // ───────────── 진행 ─────────────
+    /// <summary>새 게임: 모두 0부터</summary>
+    public static void BeginRun()
+    {
+        Score = MaxCombo = 0;
+        savedBest = -1;
+        SaveCheckpoint();
+        BeginStage();
+    }
+
+    /// <summary>라운드를 마쳤을 때의 점수를 기억 (다음 라운드에서 Retry하면 여기로 돌아옴)</summary>
+    public static void SaveCheckpoint()
+    {
+        checkpointScore = Score;
+        checkpointMaxCombo = MaxCombo;
+    }
+
+    /// <summary>다시 시작: 라운드를 시작할 때의 점수로</summary>
+    public static void RestoreCheckpoint()
+    {
+        Score = checkpointScore;
+        MaxCombo = checkpointMaxCombo;
+        savedBest = -1;
+        BeginStage(keepCombo: false);
+    }
+
+    /// <summary>라운드 시작 (콤보는 이어짐)</summary>
+    public static void BeginStage(bool keepCombo = true)
+    {
+        StageHits = 0;
+        if (!keepCombo) SetCombo(0);
+        Changed?.Invoke();
+    }
+
+    /// <summary>최고 점수를 넘었으면 저장 (게임 오버·클리어·메뉴로 나갈 때)</summary>
+    public static void SaveBest()
+    {
+        if (!IsNewRecord) return;
+        PlayerPrefs.SetInt(BestKey(Difficulty.Current), Score);
+        PlayerPrefs.Save();
+        // savedBest는 그대로 둠: 결과 화면이 "새 기록"을 표시할 수 있도록 다음 게임을 시작할 때 다시 읽는다
+    }
+
+    // ───────────── 점수 ─────────────
+    /// <summary>적 처치: 콤보 +1, 배율을 곱한 점수를 더하고 그 자리에 숫자를 띄움</summary>
+    public static int AddKill(int value, Vector3 position)
+    {
+        SetCombo(Combo + 1);
+        int gained = value * Multiplier;
+        Add(gained);
+        ScorePopup.Show(position, gained, Multiplier);
+        return gained;
+    }
+
+    /// <summary>배율 없이 더하는 보너스 (라운드 클리어, 넘친 아이템 등)</summary>
+    public static void AddBonus(int value, Vector3? position = null)
+    {
+        Add(value);
+        if (position.HasValue) ScorePopup.Show(position.Value, value, 1);
+    }
+
+    private static void Add(int value)
+    {
+        Score += value;
+        Changed?.Invoke();
+    }
+
+    /// <summary>플레이어가 맞음: 콤보가 끊김</summary>
+    public static void OnPlayerHit()
+    {
+        StageHits++;
+        SetCombo(0);
+    }
+
+    /// <summary>보스를 맞히는 동안에는 콤보가 끊기지 않게 시간을 다시 채움</summary>
+    public static void KeepCombo()
+    {
+        if (Combo > 0) comboLeft = ComboTime;
+    }
+
+    /// <summary>콤보 시간 흐르기 (ScoreHud가 매 프레임 호출)</summary>
+    public static void Tick(float deltaTime)
+    {
+        if (Combo == 0 || Enemy.AliveCount == 0) return;
+        comboLeft -= deltaTime;
+        if (comboLeft <= 0f) SetCombo(0);
+    }
+
+    private static void SetCombo(int value)
+    {
+        int previous = Combo;
+        Combo = value;
+        MaxCombo = Mathf.Max(MaxCombo, value);
+        comboLeft = ComboTime;
+        if (previous != value) ComboChanged?.Invoke(previous, value);
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        Score = Combo = MaxCombo = StageHits = checkpointScore = checkpointMaxCombo = 0;
+        savedBest = -1;
+        Changed = null;
+        ComboChanged = null;
+    }
+}

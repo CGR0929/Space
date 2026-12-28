@@ -44,9 +44,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 71e79300a716aee4cb39bf2b24d7fff1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  enemyPrefab: {fileID: 7167772223517160376, guid: 68958aab4dec0f241abed5b106745469, type: 3}
-  spawnInterval: 2
-  maxSpawnCount: 5
-  minY: -4.2
-  maxY: 4.2
-  spawnX: 7.2
+  waves: []
+  maxAlive: 6
+  spawnAbove: 1.2
+  edgePadding: 0.8
+  minSpacing: 1.8

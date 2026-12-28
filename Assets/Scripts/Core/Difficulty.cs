@@ -44,7 +44,7 @@ public static class Difficulty
         {
             hearts = 4, maxHearts = 6, heartChance = 0.25f,
             bulletSpeed = 0.75f, fireInterval = 1.4f, enemyHealth = 0.7f, enemyMove = 0.8f, spawnInterval = 1.15f,
-            bossHealth = 0.7f, bossBullets = 0.7f, bossPause = 1.35f, itemInterval = 0.7f,
+            bossHealth = 0.9f, bossBullets = 0.7f, bossPause = 1.35f, itemInterval = 0.7f,
         },
         new DifficultySettings(),
         // 어려움: 탄이 빠르고 촘촘하게, 적은 단단하게

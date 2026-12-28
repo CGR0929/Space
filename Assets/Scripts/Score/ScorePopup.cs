@@ -1,0 +1,67 @@
+using TMPro;
+using UnityEngine;
+
+/// <summary>적을 잡은 자리에서 떠오르며 사라지는 점수 (Resources/FX/ScorePopup, 풀에서 재사용)</summary>
+[RequireComponent(typeof(TextMeshPro))]
+public class ScorePopup : MonoBehaviour
+{
+    public float duration = 0.7f;
+    [Tooltip("떠오르는 높이 (월드 단위)")]
+    public float rise = 0.7f;
+    [Tooltip("배율(×1~×4)에 따른 색")]
+    public Color[] colors =
+    {
+        new Color(1f, 1f, 1f), new Color(1f, 0.95f, 0.5f), new Color(1f, 0.8f, 0.3f), new Color(0.6f, 0.95f, 1f),
+    };
+
+    private static GameObject prefab;
+
+    private TextMeshPro label;
+    private Vector3 origin;
+    private float time;
+    private float size;
+
+    public static void Show(Vector3 position, int value, int multiplier)
+    {
+        if (prefab == null) prefab = Resources.Load<GameObject>("FX/ScorePopup");
+        if (prefab == null) return;
+        // 화면 가장자리에서도 잘리지 않게
+        Vector2 p = Playfield.Clamp(position + Vector3.up * 0.35f, new Vector2(0.7f, 0.6f));
+        GameObject go = Pool.Spawn(prefab, new Vector3(p.x, p.y, prefab.transform.position.z), Quaternion.identity);
+        if (go != null && go.TryGetComponent(out ScorePopup popup)) popup.Play(value, multiplier);
+    }
+
+    private void Awake() => label = GetComponent<TextMeshPro>();
+
+    private void Play(int value, int multiplier)
+    {
+        origin = transform.position;
+        time = 0f;
+        size = value >= 1000 ? 1.7f : 1f + 0.12f * (multiplier - 1);
+        label.SetText("{0}", value);
+        label.color = colors[Mathf.Clamp(multiplier - 1, 0, colors.Length - 1)];
+        Apply();
+    }
+
+    private void Update()
+    {
+        time += Time.deltaTime;
+        if (time >= duration)
+        {
+            Pool.Despawn(gameObject);
+            return;
+        }
+        Apply();
+    }
+
+    private void Apply()
+    {
+        float t = time / duration;
+        transform.position = origin + Vector3.up * (rise * Ease.OutCubic(t));
+        transform.localScale = Vector3.one * (size * Ease.OutBack(Mathf.Clamp01(t * 4f)));
+        label.alpha = 1f - Ease.InCubic(Mathf.Clamp01(t * 1.6f - 0.6f));
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => prefab = null;
+}

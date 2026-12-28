@@ -32,6 +32,7 @@ public class GameOverManager : MonoBehaviour
     {
         if (IsShowing) return;
         IsShowing = true;
+        if (BGMManager.Instance != null) BGMManager.Instance.Dim = 0.4f;
         StartCoroutine(ShowRoutine());
     }
 
@@ -42,6 +43,7 @@ public class GameOverManager : MonoBehaviour
 
         Time.timeScale = 0f;
         CursorManager.SetVisible(true);
+        Narrator.Say("gameover", interrupt: true);
 
         if (gameOverPanel != null)
         {
@@ -65,6 +67,7 @@ public class GameOverManager : MonoBehaviour
     public void Retry()
     {
         GameManager.isRetry = true;
+        ScoreKeeper.RestoreCheckpoint();
         CursorManager.SetVisible(false);
         ScreenFader.LoadScene(SceneManager.GetActiveScene().name);
     }

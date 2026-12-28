@@ -12,6 +12,8 @@ public class MultiBackgroundScroll : MonoBehaviour
         public Renderer renderer;
         [Tooltip("스크롤 속도 (텍스처 비율/초)")]
         public float scrollSpeed = 0.1f;
+        [Tooltip("라운드마다 다른 배경 그림 (비워두면 머티리얼의 그림)")]
+        public Texture texture;
     }
 
     [Header("스크롤할 배경 목록")]
@@ -24,6 +26,7 @@ public class MultiBackgroundScroll : MonoBehaviour
     public static float SpeedMultiplier { get; set; } = 1f;
 
     private static readonly int MainTexST = Shader.PropertyToID("_MainTex_ST");
+    private static readonly int MainTex = Shader.PropertyToID("_MainTex");
     private MaterialPropertyBlock block;
     private Vector4[] baseST;
     private float[] offsets;
@@ -62,6 +65,7 @@ public class MultiBackgroundScroll : MonoBehaviour
 
             bg.renderer.GetPropertyBlock(block);
             block.SetVector(MainTexST, st);
+            if (bg.texture != null) block.SetTexture(MainTex, bg.texture);
             bg.renderer.SetPropertyBlock(block);
         }
 

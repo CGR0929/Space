@@ -242,8 +242,33 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5b8873e365647d94393ec072a4b5c3a5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  mainMenuClip: {fileID: 8300000, guid: abb8aaa48bd2ff84da868114f60a6c64, type: 3}
-  inGameClip: {fileID: 8300000, guid: f0b595922c048804f8e413394e9127c4, type: 3}
+  mainMenu:
+    sceneName: 
+    clip: {fileID: 8300000, guid: abb8aaa48bd2ff84da868114f60a6c64, type: 3}
+    volume: 0.85
+  stages:
+  - sceneName: Stage1
+    clip: {fileID: 8300000, guid: f0b595922c048804f8e413394e9127c4, type: 3}
+    volume: 0.85
+  - sceneName: Stage2
+    clip: {fileID: 8300000, guid: 3ea1508386eb1684893fb6cc640ee077, type: 3}
+    volume: 0.95
+  - sceneName: Stage3
+    clip: {fileID: 8300000, guid: 9d3bcc237b838394b9aa405827ced0a5, type: 3}
+    volume: 0.95
+  - sceneName: BossStage
+    clip: {fileID: 8300000, guid: 037ce46da0c634e4586ab6f44d03b149, type: 3}
+    volume: 0.95
+  bossFinal:
+    sceneName: 
+    clip: {fileID: 8300000, guid: 898acdcdc47f0194c89f0ecf4374b017, type: 3}
+    volume: 0.95
+  result:
+    sceneName: 
+    clip: {fileID: 8300000, guid: 94e60bc29cb306d47a85fb74613cbaa0, type: 3}
+    volume: 0.95
+  fadeOut: 0.9
+  fadeIn: 0.35
   bgmSource: {fileID: 9047060210747625578}
   sfxSource: {fileID: 191813197554446168}
   audioMixer: {fileID: 24100000, guid: 165a0836c6770d0468409cc65c394a0c, type: 2}

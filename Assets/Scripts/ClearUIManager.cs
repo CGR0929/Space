@@ -36,6 +36,8 @@ public class ClearUIManager : MonoBehaviour
         if (clearPanel != null) clearPanel.SetActive(true);
         Time.timeScale = 0f;
         CursorManager.SetVisible(true);
+        BGMManager.Instance?.PlayBGM(BGMType.Result);
+        Narrator.Say("victory", interrupt: true);
 
         if (canvasGroup != null) StartCoroutine(FadeIn());
     }

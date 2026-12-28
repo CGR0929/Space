@@ -7,7 +7,7 @@ using UnityEngine;
 public static class ProceduralSfx
 {
     private const int Rate = 44100;
-    private static AudioClip siren, hurt, heartUp, boost, roundClear, laser;
+    private static AudioClip siren, hurt, heartUp, boost, roundClear, laser, powerUp, comboUp, alarm, dash;
 
     /// <summary>보스 경고음: 두 음을 번갈아 내는 사이렌 (약 2.4초)</summary>
     public static AudioClip Siren
@@ -53,6 +53,51 @@ public static class ProceduralSfx
     /// <summary>하트를 얻는 소리: 위로 올라가는 짧은 음</summary>
     public static AudioClip HeartUp =>
         heartUp != null ? heartUp : heartUp = Melody("HeartUp", 0.075f, 0.35f, 659.3f, 784f, 1046.5f, 1318.5f);
+
+    /// <summary>총 강화: 묵직하게 두 번 올라가는 음</summary>
+    public static AudioClip PowerUp =>
+        powerUp != null ? powerUp : powerUp = Melody("PowerUp", 0.07f, 0.4f, 392f, 523.3f, 784f, 1046.5f, 1568f);
+
+    /// <summary>콤보 배율이 오를 때: 짧고 높은 두 음</summary>
+    public static AudioClip ComboUp =>
+        comboUp != null ? comboUp : comboUp = Melody("ComboUp", 0.06f, 0.22f, 1174.7f, 1568f);
+
+    /// <summary>돌진 경고: 빠르게 세 번 삑삑삑 (약 0.45초)</summary>
+    public static AudioClip Alarm
+    {
+        get
+        {
+            if (alarm != null) return alarm;
+            const float beep = 0.15f;
+            return alarm = Create("ChargeAlarm", beep * 3f, t =>
+            {
+                float local = Mathf.Repeat(t, beep);
+                float gate = Mathf.Clamp01(local * 300f) * Mathf.Clamp01((0.085f - local) * 200f);
+                float f = 980f + 160f * Mathf.Floor(t / beep);
+                float wave = Mathf.Sin(2f * Mathf.PI * f * t) >= 0f ? 1f : -1f;
+                return wave * 0.16f * gate;
+            });
+        }
+    }
+
+    /// <summary>돌진: 휙 지나가는 바람 소리</summary>
+    public static AudioClip Dash
+    {
+        get
+        {
+            if (dash != null) return dash;
+            const float length = 0.55f;
+            var random = new System.Random(17);
+            float low = 0f, phase = 0f;
+            return dash = Create("ChargeDash", length, t =>
+            {
+                float k = t / length;
+                low += ((float)random.NextDouble() * 2f - 1f - low) * Mathf.Lerp(0.5f, 0.06f, k);
+                phase += 2f * Mathf.PI * Mathf.Lerp(620f, 90f, Mathf.Sqrt(k)) / Rate;
+                return (low * 0.9f + Mathf.Sin(phase) * 0.22f) * Mathf.Clamp01(t * 60f) * (1f - k) * (1f - k);
+            });
+        }
+    }
 
     /// <summary>라운드 클리어: 짧은 팡파르</summary>
     public static AudioClip RoundClear =>

@@ -23,6 +23,7 @@ public static class PlayTests
     const string KeyFailed = "PlayTests.Failed";
     const string KeyPref = "PlayTests.Difficulty";
     const string KeyPrefSaved = "PlayTests.DifficultySaved";
+    static readonly string[] BestKeys = { "BestScore_Easy", "BestScore_Normal", "BestScore_Hard" };
 
     class Step
     {
@@ -49,7 +50,7 @@ public static class PlayTests
     }
 
     // ───────────── 진입점 ─────────────
-    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Laser,Easy,Hard");
+    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Laser,Easy,Hard,Enemies");
     public static void Menu() => Begin("Menu");
     public static void Stage1() => Begin("Stage1");
     public static void Boss() => Begin("Boss");
@@ -62,6 +63,8 @@ public static class PlayTests
     public static void Levels() => Begin("Easy,Hard");
     public static void Easy() => Begin("Easy");
     public static void Hard() => Begin("Hard");
+    /// <summary>새 적 3종, 총 강화, 점수·콤보</summary>
+    public static void Enemies() => Begin("Enemies");
 
     /// <summary>자동 회피 봇으로 보스 페이즈별 피격 횟수 측정 (밸런스 비교용, 통과·실패 판정 없음)</summary>
     public static void Dodge() => Begin("DodgeEasy,DodgeNormal,DodgeHard");
@@ -69,6 +72,11 @@ public static class PlayTests
     public static void DodgeEasy() => Begin("DodgeEasy");
     public static void DodgeNormal() => Begin("DodgeNormal");
     public static void DodgeHard() => Begin("DodgeHard");
+
+    /// <summary>봇이 1라운드부터 보스까지 플레이하며 라운드별 시간·피격 수·총 단계를 잰다 (밸런스 확인용)</summary>
+    public static void PlayEasy() => Begin("PlayEasy");
+    public static void PlayNormal() => Begin("PlayNormal");
+    public static void PlayHard() => Begin("PlayHard");
 
     static void Begin(string queue)
     {
@@ -85,6 +93,11 @@ public static class PlayTests
             bool failed = SessionState.GetBool(KeyFailed, false);
             int saved = SessionState.GetInt(KeyPref, -1);
             if (saved < 0) PlayerPrefs.DeleteKey("Difficulty"); else PlayerPrefs.SetInt("Difficulty", saved);
+            foreach (string key in BestKeys)
+            {
+                int best = SessionState.GetInt("PlayTests." + key, -1);
+                if (best < 0) PlayerPrefs.DeleteKey(key); else PlayerPrefs.SetInt(key, best);
+            }
             PlayerPrefs.Save();
             Debug.Log(failed ? "[TEST] ALL DONE: FAILED" : "[TEST] ALL DONE: PASSED");
             EditorApplication.update -= Tick;
@@ -96,7 +109,7 @@ public static class PlayTests
         string scenePath = next switch
         {
             "Menu" => "Assets/Scenes/MainMenu.unity",
-            "Rounds" => "Assets/Scenes/Stage2.unity",
+            "Rounds" or "Enemies" => "Assets/Scenes/Stage2.unity",
             "Boss" or "Laser" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
         };
@@ -104,9 +117,11 @@ public static class PlayTests
         if (!SessionState.GetBool(KeyPrefSaved, false))
         {
             SessionState.SetInt(KeyPref, PlayerPrefs.GetInt("Difficulty", -1));
+            foreach (string key in BestKeys) SessionState.SetInt("PlayTests." + key, PlayerPrefs.GetInt(key, -1));
             SessionState.SetBool(KeyPrefSaved, true);
         }
         PlayerPrefs.SetInt("Difficulty", next.EndsWith("Easy") ? 0 : next.EndsWith("Hard") ? 2 : 1);
+        foreach (string key in BestKeys) PlayerPrefs.DeleteKey(key);
         EditorSceneManager.OpenScene(scenePath);
         EditorApplication.update -= Tick;
         EditorApplication.update += Tick;
@@ -290,6 +305,48 @@ public static class PlayTests
         if (damage > 0) boss.TakeDamage(damage);
     }
 
+    // ───────────── 웨이브·음악·음성 ─────────────
+    static GameObject LoadPrefab(string name) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/{name}.prefab");
+
+    /// <summary>남은 웨이브 뒤에 적을 더 붙임</summary>
+    static void AddWave(string prefab, int count, float interval = 1.5f)
+    {
+        EnemySpawner2D spawner = Find<EnemySpawner2D>();
+        var waves = new List<EnemyWave>(spawner.waves) { new EnemyWave { prefab = LoadPrefab(prefab), count = count, interval = interval, delay = 0.2f } };
+        spawner.waves = waves.ToArray();
+        GameManager.instance.totalEnemies += count;
+    }
+
+    /// <summary>남은 적이 기다리지 않고 쏟아져 나오게</summary>
+    static void Rush(EnemySpawner2D spawner)
+    {
+        if (spawner == null) return;
+        spawner.maxAlive = 99;
+        foreach (EnemyWave wave in spawner.waves) wave.delay = wave.interval = 0.05f;
+    }
+
+    static string MusicName => BGMManager.Instance.bgmSource.clip != null ? BGMManager.Instance.bgmSource.clip.name : "none";
+
+    static Step CheckMusic(string expected) => S("music is " + expected, 3f,
+        () => MusicName == expected && BGMManager.Instance.bgmSource.isPlaying && BGMManager.Instance.bgmSource.volume > 0.1f);
+
+    static Step CheckVoice(string expected, float timeout = 4f) => S("voice says " + expected, timeout, () => Narrator.LastLine == expected);
+
+    static T Spawn<T>(string prefab, float nx, float ny) where T : Component
+    {
+        GameObject source = LoadPrefab(prefab);
+        return Object.Instantiate(source, Playfield.FromNormalized(nx, ny), source.transform.rotation).GetComponent<T>();
+    }
+
+    static void ClearEnemies()
+    {
+        foreach (Enemy e in Object.FindObjectsByType<Enemy>()) Object.Destroy(e.gameObject);
+        EnemyBulletController2D.DespawnAll();
+    }
+
+    static Step PickWeapon(string name, Func<bool> done) => S(name, 4f, () => done() && Object.FindObjectsByType<SpecialItem>().Length == 0,
+        () => Object.Instantiate(Find<ItemSpawner2D>().weaponItemPrefab, Find<PlayerController>().transform.position, Quaternion.identity));
+
     static SpecialItem FindLightning()
     {
         foreach (SpecialItem item in Object.FindObjectsByType<SpecialItem>())
@@ -358,10 +415,12 @@ public static class PlayTests
         {
             case "Menu": return MenuScenario();
             case "Boss": return BossScenario();
-            case "Easy": return LevelScenario(DifficultyLevel.Easy, 140, 2.7f, 4);
-            case "Hard": return LevelScenario(DifficultyLevel.Hard, 280, 4.5f, 2);
+            case "Easy": return LevelScenario(DifficultyLevel.Easy, 261, 2.7f, 4);
+            case "Hard": return LevelScenario(DifficultyLevel.Hard, 406, 4.5f, 2);
             case "Rounds": return RoundsScenario();
             case "Laser": return LaserScenario();
+            case "Enemies": return EnemiesScenario();
+            case "PlayEasy": case "PlayNormal": case "PlayHard": return PlayScenario();
             case "DodgeEasy": case "DodgeNormal": case "DodgeHard": return DodgeScenario();
             default: return Stage1Scenario();
         }
@@ -382,6 +441,20 @@ public static class PlayTests
         CheckSprites(),
         S("open settings", 2f, () => StepTime > 0.6f, () => Find<MainMenuManager>().settingsPanel.SetActive(true)),
         Capture("settings"),
+        Check("settings has 4 sliders", () => Object.FindObjectsByType<SoundSlider>().Length == 4, () => Object.FindObjectsByType<SoundSlider>().Length.ToString()),
+        Check("SHAKE and VOICE sliders work", () =>
+        {
+            float shake = CameraShake.Intensity, voice = Narrator.Volume;
+            foreach (SoundSlider s in Object.FindObjectsByType<SoundSlider>())
+                if (s.soundType == SoundSlider.SoundType.Shake || s.soundType == SoundSlider.SoundType.Voice) s.GetComponent<UnityEngine.UI.Slider>().value = 0.3f;
+            bool ok = Mathf.Approximately(CameraShake.Intensity, 0.3f) && Mathf.Approximately(Narrator.Volume, 0.3f);
+            foreach (SoundSlider s in Object.FindObjectsByType<SoundSlider>())
+            {
+                if (s.soundType == SoundSlider.SoundType.Shake) s.GetComponent<UnityEngine.UI.Slider>().value = shake;
+                if (s.soundType == SoundSlider.SoundType.Voice) s.GetComponent<UnityEngine.UI.Slider>().value = voice;
+            }
+            return ok && Mathf.Approximately(CameraShake.Intensity, shake);
+        }),
         S("open resolution list", 2f, () => StepTime > 0.3f, () => Object.FindAnyObjectByType<DropdownToggle>().ToggleDropdown()),
         Capture("resolution"),
         S("open manual", 2f, () => StepTime > 0.6f, () =>
@@ -394,6 +467,12 @@ public static class PlayTests
         Wait(0.2f),
         S("Esc closes settings", 3f, () => !Find<MainMenuManager>().settingsPanel.activeSelf, () => Press(Key.Escape)),
         Wait(0.3f),
+        S("set best scores", 1f, () =>
+        {
+            PlayerPrefs.SetInt("BestScore_Easy", 48200);
+            PlayerPrefs.SetInt("BestScore_Normal", 12350);
+            return true;
+        }),
         S("START opens difficulty select", 3f, () => Find<MainMenuManager>().difficultyPanel.activeSelf,
             () => Find<MainMenuManager>().OnStartButton()),
         Wait(0.6f),
@@ -511,9 +590,87 @@ public static class PlayTests
         return list;
     }
 
+    const float PlaySpeed = 5f;
+
+    static List<Step> PlayScenario()
+    {
+        var list = new List<Step>
+        {
+            S("skip story", 20f, () =>
+            {
+                if (StoryIntroManager.IsPlaying && !held.Contains(Key.Escape)) Press(Key.Escape);
+                return !StoryIntroManager.IsPlaying && Find<GameManager>() != null && StepTime > 1f;
+            }),
+        };
+        foreach (string stage in new[] { "Stage1", "Stage2", "Stage3", "BossStage" })
+        {
+            string scene = stage;
+            list.Add(S(scene + " starts", 20f, () => SceneManager.GetActiveScene().name == scene && Find<PlayerHealth>() != null));
+            list.Add(WaitGameplayStart());
+            list.Add(S("play " + scene, 100f, () =>
+            {
+                bool over = scene == "BossStage" ? BossGameManager.IsBossDefeated : GameManager.IsStageCleared;
+                PlayerController player = Find<PlayerController>();
+                if (player != null)
+                {
+                    PlayerShooting gun = player.GetComponent<PlayerShooting>();
+                    vars["levelSum"] = (float)vars["levelSum"] + gun.WeaponLevel * Time.deltaTime;
+                    if (!over) PlayStep(player);
+                }
+                if (!over) { if (Time.timeScale == 1f) Time.timeScale = PlaySpeed; return false; }
+                Time.timeScale = 1f;
+                float seconds = Time.time - (float)vars["t0"];
+                Log($"PLAY {Difficulty.Current} {scene}: {seconds:F0}s, hits {vars["hits"]}, avg gun {(float)vars["levelSum"] / seconds:F1}, score {ScoreKeeper.Score}, max combo {ScoreKeeper.MaxCombo}");
+                return true;
+            }, () =>
+            {
+                vars["hits"] = 0; vars["t0"] = Time.time; vars["levelSum"] = 0f; vars["special"] = 0f;
+                DodgeBot.Reset();
+               
+                Find<PlayerHealth>().Damaged += _ => vars["hits"] = (int)vars["hits"] + 1;
+                MakePlayerTough();
+                Time.timeScale = PlaySpeed;
+            }));
+        }
+        return list;
+    }
+
+    /// <summary>봇의 한 프레임: 가까운 아이템 → 가장 가까운 적의 아래 순으로 자리를 정하고, 필살기는 모이면 바로 씀</summary>
+    static void PlayStep(PlayerController player)
+    {
+        Vector2 p = player.transform.position;
+        Vector2? goal = null;
+        float best = 6f;
+        foreach (SpecialItem item in Object.FindObjectsByType<SpecialItem>())
+        {
+            float d = Vector2.Distance(p, item.transform.position);
+            if (d < best) { best = d; goal = item.transform.position; }
+        }
+        if (goal == null)
+        {
+            best = float.MaxValue;
+            foreach (Enemy e in Object.FindObjectsByType<Enemy>())
+            {
+                if (!e.IsAlive || e.transform.position.y < p.y + 2f || e.transform.position.y > Playfield.Top) continue;
+                float d = Mathf.Abs(e.transform.position.x - p.x);
+                if (d < best) { best = d; goal = new Vector2(e.transform.position.x, Mathf.Lerp(Playfield.Bottom, Playfield.Top, 0.17f)); }
+            }
+            Boss boss = Find<Boss>();
+            if (boss != null && goal == null) goal = new Vector2(boss.transform.position.x, Mathf.Lerp(Playfield.Bottom, Playfield.Top, 0.17f));
+        }
+        DodgeBot.Goal = goal;
+        DodgeBot.Tick(player);
+        if (player.GetComponent<PlayerSpecialEnergy>().hasEnergy && Time.time - (float)vars["special"] > 3f)
+        {
+            vars["special"] = Time.time;
+            Press(Key.Space);
+        }
+    }
+
     static List<Step> Stage1Scenario() => new List<Step>
     {
         S("story starts", 10f, () => StoryIntroManager.IsPlaying),
+        CheckVoice("story1"),
         Wait(1.2f),
         Capture("story"),
         Check("ship waits below the screen during the story", () => RoundIntroManager.IsPlaying &&
@@ -525,6 +682,8 @@ public static class PlayTests
         Capture("round_enter"),
         Check("no shooting during the intro", () => Object.FindObjectsByType<PlayerBulletController2D>().Length == 0),
         S("round title shows", 3f, () => Find<RoundBanner>() != null && Find<RoundBanner>().GetComponent<CanvasGroup>().alpha > 0.99f),
+        CheckVoice("round1"),
+        CheckMusic("InGame"),
         Wait(0.2f),
         Capture("round"),
         WaitGameplayStart(),
@@ -564,8 +723,7 @@ public static class PlayTests
         {
             Find<ItemSpawner2D>().enabled = true;
             // 확인이 끝나기 전에 자동 사격으로 적이 다 떨어지지 않게
-            GameManager.instance.totalEnemies += 30;
-            foreach (EnemySpawner2D spawner in Object.FindObjectsByType<EnemySpawner2D>()) spawner.maxSpawnCount += 30;
+            AddWave("Enemy", 30);
             MakePlayerTough();
             vars["hp0"] = Find<PlayerHealth>().Hearts;
             return true;
@@ -608,7 +766,7 @@ public static class PlayTests
         {
             foreach (Enemy e in Object.FindObjectsByType<Enemy>())
             {
-                if (e.IsEntering) continue;
+                if (e.IsEntering || e is SwarmEnemy || e is ChargerEnemy) continue;   // 훑고 지나가는 적은 제외
                 Vector3 p = e.transform.position;
                 if (!Playfield.Bounds.Contains(p) || p.y < Playfield.Bounds.center.y) { vars["bad"] = $"{e.name} at {p}"; return false; }
             }
@@ -665,7 +823,7 @@ public static class PlayTests
         {
             if (GameManager.IsStageCleared) return true;
             EnemySpawner2D spawner = Find<EnemySpawner2D>();
-            if (spawner != null) spawner.spawnInterval = 0.1f;
+            Rush(spawner);
             foreach (Enemy e in Object.FindObjectsByType<Enemy>())
                 if (e.IsAlive) e.TakeDamage(999);
             return false;
@@ -700,6 +858,196 @@ public static class PlayTests
             () => { vars.Remove("keepAlive"); Find<GameOverManager>().Retry(); }),
         WaitGameplayStart(),
         CheckHearts("RETRY goes back to 3 hearts", 3),
+    };
+
+    /// <summary>새 적 3종의 움직임과 부딪힘, 총 강화 단계, 점수·콤보 (Stage2에서 원래 적은 꺼 두고 하나씩)</summary>
+    static List<Step> EnemiesScenario() => new List<Step>
+    {
+        S("scene ready", 10f, () => Find<GameManager>() != null && Find<PlayerHealth>() != null),
+        WaitGameplayStart(),
+        CheckMusic("Round2"),
+        CheckVoice("round2"),
+        S("setup", 1f, () =>
+        {
+            Find<EnemySpawner2D>().enabled = false;
+            Find<ItemSpawner2D>().enabled = false;
+            Find<PlayerShooting>().enabled = false;
+            GameManager.instance.totalEnemies = 1000;
+            ClearEnemies();
+            Find<PlayerController>().transform.position = Playfield.FromNormalized(0.5f, 0.13f);
+            return true;
+        }),
+
+        // 편대형
+        S("swarm wave comes in one line", 4f, () =>
+        {
+            SwarmEnemy[] swarm = Object.FindObjectsByType<SwarmEnemy>();
+            int inside = 0;
+            foreach (SwarmEnemy e in swarm) if (!e.IsEntering) inside++;
+            return swarm.Length == 6 && inside >= 5;
+        }, () =>
+        {
+            EnemySpawner2D spawner = Find<EnemySpawner2D>();
+            spawner.enabled = true;
+            spawner.waves = new[] { new EnemyWave { prefab = LoadPrefab("EnemySwarm"), count = 6, delay = 0f } };
+            typeof(EnemySpawner2D).GetField("waveIndex", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(spawner, 0);
+            typeof(EnemySpawner2D).GetField("spawnedInWave", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(spawner, 0);
+            typeof(EnemySpawner2D).GetField("timer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(spawner, 0f);
+        }),
+        Capture("enemy_swarm"),
+        S("swarm comes back after leaving below", 10f, () =>
+        {
+            bool top = false;
+            foreach (SwarmEnemy e in Object.FindObjectsByType<SwarmEnemy>())
+            {
+                if (e.transform.position.y < Playfield.Bounds.center.y) vars["swarmLow"] = true;
+                if (e.transform.position.y > Playfield.Bounds.center.y + 3f) top = true;
+            }
+            return vars.ContainsKey("swarmLow") && top && Object.FindObjectsByType<SwarmEnemy>().Length >= 5;
+        }, () => Find<PlayerController>().transform.position = new Vector3(Playfield.Left + 0.5f, Playfield.Bottom + 0.5f, 0f)),
+        S("ramming a drone costs one heart and destroys it", 5f, () =>
+        {
+            var drone = (SwarmEnemy)vars["drone"];
+            if (drone && drone.transform.position.y < Playfield.Top - 1f) Find<PlayerController>().transform.position = drone.transform.position + Vector3.down * 0.2f;
+            return !drone && Find<PlayerHealth>().Hearts == (int)vars["hearts"] - 1;
+        }, () =>
+        {
+            ClearEnemies();
+            vars["hearts"] = Find<PlayerHealth>().Hearts;
+            vars["drone"] = Spawn<SwarmEnemy>("EnemySwarm", 0.5f, 1.1f);
+        }),
+        CheckVoice("round2", 0.5f),
+
+        // 돌진형
+        S("charger warns with an aim line", 6f, () => ((ChargerEnemy)vars["charger"]).aimLine.enabled, () =>
+        {
+            ClearEnemies();
+            Find<PlayerController>().transform.position = Playfield.FromNormalized(0.62f, 0.15f);
+            vars["charger"] = Spawn<ChargerEnemy>("EnemyCharger", 0.4f, 1.1f);
+        }),
+        Wait(0.3f),
+        Capture("enemy_charger"),
+        S("charger dashes down fast", 2f, () =>
+        {
+            float y = ((ChargerEnemy)vars["charger"]).transform.position.y;
+            if (y > Playfield.Bounds.center.y) { vars["dashStart"] = Time.time; return false; }
+            return y < Playfield.Bottom + 1f && Time.time - (float)vars["dashStart"] < 0.8f;
+        }, () => vars["dashStart"] = Time.time),
+        Capture("enemy_charger_dash"),
+        S("charger returns to the top", 4f, () => ((ChargerEnemy)vars["charger"]).transform.position.y > Playfield.Top - 2.6f),
+
+        // 중장갑형
+        S("heavy fires a fan", 8f, () => EnemyBulletController2D.ActiveCount >= 5, () =>
+        {
+            ClearEnemies();
+            Find<PlayerController>().transform.position = new Vector3(Playfield.Left + 0.5f, Playfield.Bottom + 0.5f, 0f);
+            vars["heavy"] = Spawn<HeavyEnemy>("EnemyHeavy", 0.5f, 1.12f);
+        }),
+        Wait(0.7f),
+        Capture("enemy_heavy"),
+        S("heavy drops a weapon item", 2f, () =>
+        {
+            foreach (SpecialItem item in Object.FindObjectsByType<SpecialItem>())
+                if (item.type == SpecialItem.ItemType.WeaponUp) { Object.Destroy(item.gameObject); return true; }
+            return false;
+        }, () => ((HeavyEnemy)vars["heavy"]).TakeDamage(999)),
+        S("clear", 2f, () => Object.FindObjectsByType<SpecialItem>().Length == 0 && EnemyBulletController2D.ActiveCount == 0, ClearEnemies),
+
+        // 총 강화
+        S("weapon back to level 1", 6f, () => !Find<PlayerHealth>().IsInvulnerable && Find<PlayerShooting>().WeaponLevel == 1, () =>
+        {
+            Find<PlayerController>().transform.position = Playfield.FromNormalized(0.5f, 0.15f);
+            Find<PlayerHealth>().GainHeart();
+            Find<PlayerHealth>().GainHeart();
+        }),
+        PickWeapon("weapon level 2", () => Find<PlayerShooting>().WeaponLevel == 2),
+        PickWeapon("weapon level 3", () => Find<PlayerShooting>().WeaponLevel == 3),
+        CheckVoice("weapon_max"),
+        S("level 3 fires three bullets at once", 2f, () => (int)vars["fired"] >= 6 && (int)vars["perShot"] == 3, () =>
+        {
+            vars["fired"] = 0;
+            vars["perShot"] = 0;
+            vars["shotFrame"] = -1;
+            PlayerShooting shooting = Find<PlayerShooting>();
+            shooting.enabled = true;
+            shooting.Fired += _ =>
+            {
+                vars["fired"] = (int)vars["fired"] + 1;
+                vars["perShot"] = (int)vars["shotFrame"] == Time.frameCount ? (int)vars["perShot"] + 1 : 1;
+                vars["shotFrame"] = Time.frameCount;
+            };
+        }),
+        Wait(0.5f),
+        Capture("weapon3"),
+        S("extra weapon item becomes score", 4f, () => ScoreKeeper.Score == (int)vars["score"] + 500, () =>
+        {
+            vars["score"] = ScoreKeeper.Score;
+            Object.Instantiate(Find<ItemSpawner2D>().weaponItemPrefab, Find<PlayerController>().transform.position, Quaternion.identity);
+        }),
+
+        // 점수와 콤보
+        S("combo raises the multiplier", 3f, () =>
+        {
+            foreach (Enemy e in Object.FindObjectsByType<Enemy>()) if (e.IsAlive) e.TakeDamage(999);
+            return ScoreKeeper.Combo == 13 && ScoreKeeper.Multiplier == 3;
+        }, () =>
+        {
+            Find<PlayerShooting>().enabled = false;
+            ScoreKeeper.BeginStage(keepCombo: false);
+            vars["score"] = ScoreKeeper.Score;
+            for (int i = 0; i < 13; i++) Spawn<Enemy>("Enemy", 0.12f + 0.063f * i, 0.45f + 0.12f * (i % 3));
+        }),
+        // 100점 × (1배 4대 + 2배 7대 + 3배 2대)
+        Check("score uses the multiplier", () => ScoreKeeper.Score - (int)vars["score"] == 100 * (4 + 7 * 2 + 2 * 3),
+            () => (ScoreKeeper.Score - (int)vars["score"]).ToString()),
+        S("popups and combo are visible", 2f, () => Object.FindObjectsByType<ScorePopup>().Length > 0 && Find<ScoreHud>().comboGroup.alpha > 0.9f),
+        Capture("combo"),
+        S("combo does not run out while the screen is empty", 6f, () => StepTime > 3.5f && ScoreKeeper.Combo == 13),
+        S("combo runs out while enemies are alive", 6f, () => ScoreKeeper.Combo == 0, () =>
+        {
+            Find<PlayerController>().transform.position = Playfield.FromNormalized(0.5f, 0.15f);
+            Spawn<HeavyEnemy>("EnemyHeavy", 0.5f, 1.12f).bulletPrefab = null;
+        }),
+        S("a hit lowers the weapon and breaks the combo", 2f, () => Find<PlayerShooting>().WeaponLevel == 2 && ScoreKeeper.Combo == 0, () =>
+        {
+            ClearEnemies();
+            ScoreKeeper.AddKill(100, Vector3.zero);
+            vars["hearts"] = Find<PlayerHealth>().Hearts;
+            Find<PlayerHealth>().TakeDamage(1);
+        }),
+        Check("HUD shows the score", () => Find<ScoreHud>().bestText.text.Contains("BEST"), () => Find<ScoreHud>().scoreText.text),
+
+        // 다음 라운드로 이어지고, 게임 오버 때 최고 점수가 저장되고, 다시 시작하면 되돌아감
+        S("round clear adds the bonus", 8f, () =>
+        {
+            foreach (Enemy e in Object.FindObjectsByType<Enemy>()) if (e.IsAlive) e.TakeDamage(999);
+            return GameManager.IsStageCleared && ScoreKeeper.Score > (int)vars["score"] + 200;
+        }, () =>
+        {
+            vars["score"] = ScoreKeeper.Score;
+            GameManager gm = GameManager.instance;
+            gm.totalEnemies = gm.totalEnemies - gm.RemainingEnemies + 1;
+            Spawn<Enemy>("Enemy", 0.5f, 0.6f);
+        }),
+        Wait(0.9f),
+        Capture("round_bonus"),
+        S("Stage3 keeps score and weapon", 15f, () => SceneManager.GetActiveScene().name == "Stage3" && Find<PlayerShooting>() != null &&
+            Find<PlayerShooting>().WeaponLevel == 2 && ScoreKeeper.Score > (int)vars["score"], () => vars["stageScore"] = 0),
+        WaitGameplayStart(),
+        CheckMusic("Round3"),
+        Capture("round3_bg"),
+        S("game over saves the best score", 6f, () => GameOverManager.IsShowing && ScoreKeeper.BestFor(Difficulty.Current) == ScoreKeeper.Score && ScoreKeeper.Score > 0, () =>
+        {
+            vars["stageScore"] = ScoreKeeper.Score;
+            ScoreKeeper.AddKill(100, Vector3.zero);
+            Find<PlayerHealth>().Kill();
+        }),
+        CheckVoice("gameover"),
+        CheckVoice("record", 8f),
+        Wait(0.5f),
+        Capture("gameover_score"),
+        S("RETRY goes back to the score at the start of the round", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null &&
+            ScoreKeeper.Score == (int)vars["stageScore"] && Find<PlayerShooting>().WeaponLevel == 2, () => Find<GameOverManager>().Retry()),
     };
 
     static List<Step> LaserScenario() => new List<Step>
@@ -748,7 +1096,7 @@ public static class PlayTests
         Check("laser stays on the ship and grows from the nose", () => (string)vars["problem"] == "" && (float)vars["head"] > 8f,
             () => $"reach={vars["head"]:F1} {vars["problem"]}"),
         Check("normal fire pauses during the laser", () => (int)vars["shots"] == 0, () => $"shots={vars["shots"]}"),
-        Check("boss is hurt gradually", () => (int)vars["bossHits"] >= 3 && (int)vars["bossDamage"] <= 16,
+        Check("boss is hurt gradually", () => (int)vars["bossHits"] >= 3 && (int)vars["bossDamage"] <= 32,
             () => $"hits={vars["bossHits"]}, damage={vars["bossDamage"]}"),
         Check("laser is gone and recoil is released", () => Object.FindAnyObjectByType<LaserBeam>() == null && Find<PlayerFeel>().Recoil == 0f),
         S("normal fire resumes", 2f, () => Object.FindObjectsByType<PlayerBulletController2D>().Length > 0),
@@ -776,7 +1124,7 @@ public static class PlayTests
             list.Add(S($"{from} cleared", 60f, () =>
             {
                 if (GameManager.IsStageCleared) return true;
-                Find<EnemySpawner2D>().spawnInterval = 0.05f;
+                Rush(Find<EnemySpawner2D>());
                 foreach (Enemy e in Object.FindObjectsByType<Enemy>())
                     if (e.IsAlive) e.TakeDamage(999);
                 return false;
@@ -796,6 +1144,8 @@ public static class PlayTests
     static List<Step> BossScenario() => new List<Step>
     {
         WaitGameplayStart(),
+        CheckMusic("Boss"),
+        CheckVoice("boss"),
         Wait(0.8f),
         Capture("warning"),
         S("boss enters", 30f, () => Find<Boss>() != null && Find<Boss>().HasEntered(), MakePlayerTough),
@@ -815,6 +1165,7 @@ public static class PlayTests
             vars["bulletsAfterPhase"] = EnemyBulletController2D.ActiveCount;
             return Find<Boss>().PhaseIndex == 1;
         }, () => DamageBossTo(0.6f)),
+        Check("phase change drops a weapon item", () => Object.FindObjectsByType<SpecialItem>().Length > 0),
         Check("phase change clears bullets and blocks damage", () =>
         {
             Boss boss = Find<Boss>();
@@ -834,6 +1185,8 @@ public static class PlayTests
             vars["p3x"] = boss.transform.position.x;
             return boss.PhaseIndex == 2;
         }, () => DamageBossTo(0.3f)),
+        CheckVoice("boss_final"),
+        CheckMusic("BossFinal"),
         Wait(1.2f),
         S("phase 3 spiral fires", 6f, () => CountBullets("BossOrbSmall") > 20),
         Wait(1.2f),
@@ -856,6 +1209,8 @@ public static class PlayTests
             Log($"ending started {EditorApplication.timeSinceStartup - (double)vars["deathTime"]:F2}s after boss death");
             return true;
         }),
+        CheckVoice("ending1"),
+        CheckMusic("Story_Sound"),
         Wait(1.5f),
         Capture("ending"),
         S("ending finishes", 40f, () => !EndingStoryManager.IsPlaying),
@@ -866,6 +1221,10 @@ public static class PlayTests
             GameObject panel = clear.clearPanel;
             return panel.activeInHierarchy && panel.transform.GetSiblingIndex() == panel.transform.parent.childCount - 1 && Time.timeScale == 0f;
         }),
+        CheckVoice("victory"),
+        CheckMusic("Result"),
+        S("result counts up to the score", 5f, () => Find<ClearUIManager>().clearPanel.GetComponent<ResultPanel>().scoreText.text == ScoreKeeper.Score.ToString()),
+        Wait(0.6f),
         Capture("clear"),
     };
 }

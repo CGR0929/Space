@@ -1,11 +1,11 @@
 using UnityEngine;
 
 /// <summary>
-/// 아이템: 번개(필살기 레이저 충전), 듀얼샷, 하트(목숨 +1). 일정 시간이 지나면 사라진다.
+/// 아이템: 번개(필살기 레이저 충전), 총 강화(캡슐), 하트(목숨 +1). 일정 시간이 지나면 사라진다.
 /// </summary>
 public class SpecialItem : MonoBehaviour
 {
-    public enum ItemType { Lightning, DualShot, Heart }
+    public enum ItemType { Lightning, WeaponUp, Heart }
     public ItemType type = ItemType.Lightning;
     public float lifetime = 5f;
 
@@ -52,9 +52,12 @@ public class SpecialItem : MonoBehaviour
             case ItemType.Lightning:
                 shooter.EnableSpecialAttack();
                 if (player.TryGetComponent(out PlayerSpecialEnergy energy)) energy.GainEnergy();
+                Narrator.Say("special", cooldown: 25f);
                 break;
-            case ItemType.DualShot:
-                shooter.EnableDualShot();
+            case ItemType.WeaponUp:
+                if (shooter.WeaponLevel == PlayerShooting.MaxWeaponLevel - 1) Narrator.Say("weapon_max", cooldown: 25f);
+                shooter.UpgradeWeapon();
+                BGMManager.Instance?.PlaySFX(ProceduralSfx.PowerUp, 0.55f);
                 break;
             case ItemType.Heart:
                 if (player.TryGetComponent(out PlayerHealth health)) health.GainHeart();

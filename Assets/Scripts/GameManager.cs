@@ -13,6 +13,7 @@ public class GameManager : MonoBehaviour
     public static bool isRetry = false;
 
     [Header("적 정보")]
+    [Tooltip("스포너의 웨이브에서 자동으로 계산됨")]
     public int totalEnemies = 10;
     private int killedEnemies = 0;
 
@@ -25,6 +26,9 @@ public class GameManager : MonoBehaviour
     public Color clearLineColor = new Color(0.31f, 0.85f, 0.96f);
     [Tooltip("마지막 폭발을 보여준 뒤 기체가 떠나기 시작할 때까지 (초)")]
     public float clearDelay = 0.8f;
+    [Header("라운드 클리어 보너스")]
+    public int heartBonus = 300;
+    public int noHitBonus = 1000;
 
     [Header("UI 설정")]
     [Tooltip("남은 적 수를 표시할 TextMeshPro")]
@@ -65,6 +69,9 @@ public class GameManager : MonoBehaviour
             BGMManager.Instance?.PlayBGM(BGMType.InGame);
 
         player = FindAnyObjectByType<PlayerHealth>();
+        EnemySpawner2D spawner = FindAnyObjectByType<EnemySpawner2D>();
+        if (spawner != null && spawner.TotalCount > 0) totalEnemies = spawner.TotalCount;
+        ScoreKeeper.BeginStage();
         CursorManager.SetVisible(false);
         UpdateEnemyCountUI();
     }
@@ -95,17 +102,35 @@ public class GameManager : MonoBehaviour
             foreach (SpecialItem item in FindObjectsByType<SpecialItem>())
                 if (item.type == SpecialItem.ItemType.Heart) item.Collect(player.gameObject);
             player.CarryToNextStage();
+            if (player.TryGetComponent(out PlayerShooting shooting)) shooting.CarryToNextStage();
         }
+        string bonus = AddClearBonus();
+        ScoreKeeper.SaveCheckpoint();
         BGMManager.Instance?.PlaySFX(ProceduralSfx.RoundClear, 0.6f);
+        Narrator.Say("clear", interrupt: true);
 
         if (banner != null && clearSprite != null)
-            StartCoroutine(banner.Play(clearSprite, clearLineColor, 1.1f));
+            StartCoroutine(banner.Play(clearSprite, clearLineColor, 1.3f, bonus));
         yield return new WaitForSeconds(clearDelay);
 
         if (player != null && player.TryGetComponent(out PlayerFlight flight))
             yield return flight.FlyOut();
 
         ScreenFader.LoadScene(nextSceneName, playfieldOnly: true, coverTime: 0.25f);
+    }
+
+    /// <summary>남은 하트와 무피격 보너스를 더하고, 배너 아래에 보여줄 글을 돌려준다</summary>
+    private string AddClearBonus()
+    {
+        int hearts = player != null ? player.Hearts : 0;
+        string text = $"LIFE x{hearts}  +{hearts * heartBonus}";
+        ScoreKeeper.AddBonus(hearts * heartBonus);
+        if (ScoreKeeper.StageHits == 0)
+        {
+            ScoreKeeper.AddBonus(noHitBonus);
+            text += $"\nNO DAMAGE  +{noHitBonus}";
+        }
+        return text;
     }
 
     private void UpdateEnemyCountUI()

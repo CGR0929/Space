@@ -36,6 +36,13 @@ public class Boss : MonoBehaviour, IDamageable
     [Tooltip("총알 미리 만들어 둘 개수 (종류별)")]
     public int prewarmBullets = 80;
 
+    [Header("점수")]
+    [Tooltip("처치 점수 (콤보 배율이 곱해짐)과 페이즈를 넘길 때마다 받는 점수")]
+    public int scoreValue = 5000;
+    public int phaseScore = 1000;
+    [Tooltip("페이즈를 넘길 때마다 순서대로 떨어뜨리는 아이템 (2페이즈로 갈 때, 3페이즈로 갈 때)")]
+    public GameObject[] phaseDrops;
+
     [Header("이펙트")]
     public GameObject explosionEffect;
 
@@ -247,6 +254,7 @@ public class Boss : MonoBehaviour, IDamageable
         if (!hasEntered || !IsAlive || invulnerable) return;
 
         currentHealth -= damage;
+        ScoreKeeper.KeepCombo();
         Damaged?.Invoke(damage);
         if (currentHealth <= 0)
         {
@@ -280,6 +288,14 @@ public class Boss : MonoBehaviour, IDamageable
     {
         invulnerable = true;
         PhaseChanged?.Invoke(phaseIndex);
+        if (phaseIndex == phases.Length - 1)
+        {
+            BGMManager.Instance?.PlayBGM(BGMType.BossFinal);
+            Narrator.Say("boss_final", interrupt: true);
+        }
+        ScoreKeeper.AddBonus(phaseScore, transform.position);
+        if (phaseDrops != null && phaseIndex <= phaseDrops.Length && phaseDrops[phaseIndex - 1] != null)
+            Instantiate(phaseDrops[phaseIndex - 1], Playfield.FromNormalized(0.5f, 0.38f), Quaternion.identity);
 
         EnemyBulletController2D.DespawnAll(withEffect: true);
         Vector3 center = transform.position;
@@ -310,6 +326,7 @@ public class Boss : MonoBehaviour, IDamageable
     private void Die()
     {
         currentHealth = 0;
+        ScoreKeeper.AddKill(scoreValue, transform.position);
         StopAllCoroutines();
         attackRoutine = null;
         transform.localScale = baseScale;

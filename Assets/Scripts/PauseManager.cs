@@ -108,6 +108,7 @@ public class PauseManager : MonoBehaviour
     {
         // 멈춘 화면 그대로 어두워진 뒤 메뉴로 (시간은 전환할 때 되돌림)
         GameManager.isRetry = false;
+        ScoreKeeper.SaveBest();
         CursorManager.SetVisible(true);
         ScreenFader.LoadScene("MainMenu");
     }

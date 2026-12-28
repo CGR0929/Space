@@ -80,6 +80,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (!IsAlive || IsInvulnerable) return;
 
         SetHearts(hearts - 1);
+        ScoreKeeper.OnPlayerHit();
         Damaged?.Invoke(1);
 
         if (hearts <= 0)
@@ -90,6 +91,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
         invincibleUntil = Time.time + invincibleTime;
         PlayHitEffects();
+        if (hearts == 1) Narrator.Say("danger", interrupt: true, cooldown: 12f);
     }
 
     /// <summary>하트 아이템: 하나 늘어남 (난이도별 최대치까지)</summary>

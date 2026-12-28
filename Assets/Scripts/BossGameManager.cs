@@ -15,6 +15,9 @@ public class BossGameManager : MonoBehaviour
     [Header("보스 오브젝트")]
     public GameObject boss;
 
+    [Tooltip("보스를 쓰러뜨렸을 때 남은 하트 하나당 점수")]
+    public int heartBonus = 1000;
+
     [Header("클리어 화면")]
     [Tooltip("보스 처치 시 활성화할 클리어 UI 패널")]
     public GameObject clearPanel;
@@ -48,6 +51,7 @@ public class BossGameManager : MonoBehaviour
     {
         BGMManager.Instance?.PlayBGM(BGMType.InGame);
 
+        ScoreKeeper.BeginStage();
         if (clearPanel != null) clearPanel.SetActive(false);
         if (clearUIManager == null) clearUIManager = FindAnyObjectByType<ClearUIManager>();
     }
@@ -60,6 +64,8 @@ public class BossGameManager : MonoBehaviour
 
         // 연출 중 플레이어가 맞지 않도록 남은 적 총알 정리
         EnemyBulletController2D.DespawnAll();
+        PlayerHealth player = FindAnyObjectByType<PlayerHealth>();
+        if (player != null) ScoreKeeper.AddBonus(player.Hearts * heartBonus);
         StartCoroutine(EndingSequence());
     }
 

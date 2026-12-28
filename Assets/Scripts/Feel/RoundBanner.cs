@@ -1,4 +1,5 @@
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,6 +14,8 @@ public class RoundBanner : MonoBehaviour
     public RectTransform band;
     public Image[] lines;
     public Image title;
+    [Tooltip("글자 아래의 작은 글 (클리어 보너스). 없으면 표시하지 않음")]
+    public TMP_Text subtitle;
 
     public float enterTime = 0.35f;
     public float exitTime = 0.3f;
@@ -22,8 +25,13 @@ public class RoundBanner : MonoBehaviour
 
     private CanvasGroup group;
 
-    public IEnumerator Play(Sprite sprite, Color lineColor, float holdTime)
+    public IEnumerator Play(Sprite sprite, Color lineColor, float holdTime, string text = null)
     {
+        if (subtitle != null)
+        {
+            subtitle.text = text ?? "";
+            subtitle.alpha = 0f;
+        }
         if (group == null) group = GetComponent<CanvasGroup>();
         title.sprite = sprite;
         title.SetNativeSize();
@@ -44,7 +52,11 @@ public class RoundBanner : MonoBehaviour
         });
 
         // 머무는 동안에도 아주 천천히 다가와 멈춘 느낌이 들지 않게
-        yield return Tween.Run(holdTime, t => title.rectTransform.localScale = Vector3.one * (size * Mathf.Lerp(1f, 1.04f, t)));
+        yield return Tween.Run(holdTime, t =>
+        {
+            title.rectTransform.localScale = Vector3.one * (size * Mathf.Lerp(1f, 1.04f, t));
+            if (subtitle != null) subtitle.alpha = Mathf.Clamp01(t * holdTime / 0.25f);
+        });
 
         yield return Tween.Run(exitTime, t =>
         {

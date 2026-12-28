@@ -20,11 +20,15 @@ public class CameraShake : MonoBehaviour
     /// <summary>현재 흔들림으로 카메라가 밀려난 양 (플레이 영역 계산에서 빼기 위함)</summary>
     public static Vector3 Offset { get; private set; }
 
-    /// <summary>설정에서 끌 수 있도록 (0 = 끔, 1 = 기본)</summary>
+    /// <summary>설정 화면의 SHAKE 슬라이더 (0 = 끔, 1 = 기본). 바꾸면 바로 적용됨</summary>
     public static float Intensity
     {
         get => PlayerPrefs.GetFloat("ScreenShake", 1f);
-        set => PlayerPrefs.SetFloat("ScreenShake", Mathf.Clamp01(value));
+        set
+        {
+            PlayerPrefs.SetFloat("ScreenShake", Mathf.Clamp01(value));
+            if (instance != null) instance.intensity = Mathf.Clamp01(value);
+        }
     }
 
     private float trauma;
