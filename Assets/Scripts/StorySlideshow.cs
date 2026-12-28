@@ -40,16 +40,17 @@ public abstract class StorySlideshow : MonoBehaviour
         else if (clickToAdvance && GameInput.AdvancePressed) advanceRequested = true;
     }
 
-    /// <summary>패널을 깔고 그림을 순서대로 보여준다. hidePanelAtEnd가 false면 배경 패널은 남겨 둔다.</summary>
-    protected IEnumerator PlayFrames(bool hidePanelAtEnd)
+    /// <summary>패널을 깔고 그림을 순서대로 보여준다. hidePanelAtEnd가 false면 배경 패널은 남겨 둔다.
+    /// fadePanelIn이 false면 배경 패널을 처음부터 덮어 둔다.</summary>
+    protected IEnumerator PlayFrames(bool hidePanelAtEnd, bool fadePanelIn = true)
     {
         running = true;
         skipRequested = advanceRequested = false;
 
         SetImageAlpha(0f);
-        panel.alpha = 0f;
+        panel.alpha = fadePanelIn ? 0f : 1f;
         panel.gameObject.SetActive(true);
-        yield return Fade(a => panel.alpha = a, 0f, 1f, fadeIn);
+        if (fadePanelIn) yield return Fade(a => panel.alpha = a, 0f, 1f, fadeIn);
         panel.alpha = 1f;
 
         for (int i = 0; i < frames.Length && !skipRequested; i++)

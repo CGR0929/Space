@@ -95,7 +95,7 @@ public class Boss : MonoBehaviour, IDamageable
 
     private void Update()
     {
-        if (!IsAlive) return;
+        if (!IsAlive || RoundIntroManager.IsPlaying) return;
 
         if (!hasEntered)
         {

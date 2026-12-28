@@ -228,17 +228,22 @@ def setting_panel():
     return cv
 
 
-def round_card(text, seed, rmp, style=font.FLAME, warm=.6):
-    cv = panel(None, seed, rmp=rmp, warm=warm, meteors=2)
-    s = 8
-    y = (PH - 9 * s) // 2 - 6
-    for x in range(PW):      # 글자 뒤 어두운 띠와 위아래 선
-        a = 1 - abs(x - PW / 2) / (PW / 2)
-        for yy in range(y - 24, y + 9 * s + 24):
-            cv.blend(x, yy, (0, 0, 0, 255), .55 * min(1, a * 2))
-        for yy in (y - 26, y - 25, y + 9 * s + 24, y + 9 * s + 25):
-            cv.blend(x, yy, style[0][2], min(1, a * 1.6))
-    font.draw(cv, text, PW / 2, y, size=s, style=style, glow_r=11, glow_a=.7, grid=True)
+def round_text(text, size, style=font.FLAME):
+    """플레이 화면 위에 바로 뜨는 ROUND 글자 (배경 투명)"""
+    g = 7
+    w = font.width(text, size, 1) + g * 2 + 2
+    cv = Canvas(w + w % 2, 9 * size + g * 2 + 2)
+    font.draw(cv, text, cv.w / 2, g + 1, size=size, style=style, glow_r=g, glow_a=.75, grid=True)
+    return cv
+
+
+def band_fade():
+    """양끝으로 갈수록 투명해지는 가로 띠 (ROUND 글자 뒤 띠와 선, 흰색이라 색을 입혀 씀)"""
+    cv = Canvas(128, 2)
+    for x in range(cv.w):
+        a = 1 - abs(x + .5 - cv.w / 2) / (cv.w / 2)
+        for y in range(cv.h):
+            cv.set(x, y, (255, 255, 255, int(255 * min(1, a * 1.8))))
     return cv
 
 
@@ -342,28 +347,11 @@ def manual():
 
 
 # ───── 난이도 카드 ─────
-def pip(cv, cx, cy, on, th):
-    """난이도 표시 마름모"""
-    for y in range(-5, 6):
-        for x in range(-5, 6):
-            d = abs(x) + abs(y)
-            if d > 5:
-                continue
-            if d == 5:
-                c = th['line'] if on else hx('3a3f50')
-            else:
-                g = th['text'][0]
-                c = g[max(0, min(6, y + 3))] if on else hx('10121c')
-            cv.set(cx + x, cy + y, c)
-    if on:
-        cv.set(cx - 1, cy - 2, hx('ffffff'))
-
-
 def card(level):
-    name, theme, n, ship, sc, desc = (
-        ('EASY', 'ice', 1, 'fighter', 1.0, ('easy1', 'easy2')),
-        ('NORMAL', 'orange', 2, 'bomber', 1.0, ('normal1', 'normal2')),
-        ('HARD', 'crimson', 3, 'boss', .40, ('hard1', 'hard2')))[level]
+    name, theme, hearts, ship, sc, desc = (
+        ('EASY', 'ice', 4, 'fighter', 1.0, ('easy1', 'easy2')),
+        ('NORMAL', 'orange', 3, 'bomber', 1.0, ('normal1', 'normal2')),
+        ('HARD', 'crimson', 2, 'boss', .40, ('hard1', 'hard2')))[level]
     w, h = 172, 204
     th = THEME[theme]
     cv = Canvas(w, h)
@@ -382,8 +370,9 @@ def card(level):
         a = 1 - abs(x - w / 2) / (w / 2 - 14)
         cv.blend(x, 117, th['line'], min(1, a * 1.6))
     font.draw(cv, name, w / 2, 126, size=2, style=th['text'], glow_r=5, glow_a=.7)
-    for i in range(3):
-        pip(cv, w // 2 - 18 + i * 18, 156, i < n, th)
+    life = items.heart(15)           # 시작 목숨 수
+    for i in range(hearts):
+        cv.paste(life, int(w / 2 - (hearts * 19 - 2) / 2 + i * 19), 149)
     ko(cv, desc[0], w / 2, 169, hx('f4f6ff'))
     ko(cv, desc[1], w / 2, 184, mix(th['line'], (255, 255, 255, 255), .25))
     return cv

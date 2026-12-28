@@ -2417,7 +2417,7 @@ Transform:
   m_GameObject: {fileID: 3529327502697497736}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 27.454906, y: 0, z: 1}
+  m_LocalPosition: {x: 31.97, y: 0, z: 1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -4799,6 +4799,7 @@ GameObject:
   - component: {fileID: 7702000371341182872}
   - component: {fileID: 4053383740904972593}
   - component: {fileID: 1699709332932450616}
+  - component: {fileID: 5552865215880967581}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -4816,7 +4817,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.3124315, y: 0.3124315, z: 1.986156}
+  m_LocalScale: {x: 0.265, y: 0.265, z: 1.986156}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1623680309392133132}
@@ -4876,9 +4877,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8325d7bc90ca12478581a52890b779b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  maxHealth: 1
+  invincibleTime: 2
   explosionEffectPrefab: {fileID: 8471294964113794203, guid: 5160c5f72c876be4a814a7d1501c27d3, type: 3}
-  explosionLifetime: 1.5
   gameOverManager: {fileID: 0}
   explosionClip: {fileID: 8300000, guid: 56a37fb5517ffbb4ab5cc39d3f024ef2, type: 3}
 --- !u!114 &4423182030146201257
@@ -4957,7 +4957,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.80017537
+  m_Radius: 0.490566
 --- !u!114 &1699709332932450616
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4981,6 +4981,26 @@ MonoBehaviour:
   muzzleColor: {r: 0.55, g: 0.85, b: 1, a: 0.9}
   muzzleSize: 0.6
   muzzleTime: 0.07
+--- !u!114 &5552865215880967581
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8011729283660064570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9178067387f67144bff883f2f635cdd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerFlight
+  flyInTime: 1.15
+  arriveScroll: 7
+  gatherPosition: {x: 0.5, y: 0.24}
+  gatherTime: 0.6
+  chargeDistance: 0.7
+  chargeTime: 0.5
+  launchTime: 0.75
+  launchScroll: 12
 --- !u!1 &8353418682447692025
 GameObject:
   m_ObjectHideFlags: 0

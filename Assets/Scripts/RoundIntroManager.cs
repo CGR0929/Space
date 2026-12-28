@@ -2,29 +2,28 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// 스테이지 시작 시 ROUND 문구를 보여준 뒤 게임을 시작한다.
-/// 문구는 왼쪽에서 미끄러져 들어와 잠시 머문 뒤 오른쪽으로 빠져나간다.
+/// 라운드 시작 연출: 화면을 멈추거나 가리지 않고, 기체가 아래에서 날아 들어오는 동안
+/// 플레이 화면 위에 ROUND 글자가 떠오른다. 기체가 자리를 잡으면 바로 조작할 수 있다.
 /// </summary>
 public class RoundIntroManager : MonoBehaviour
 {
-    [Header("연출")]
-    public CanvasGroup roundPanel;
-    [Tooltip("들어오고 나가는 시간 (초)")]
-    public float fadeDuration = 0.6f;
-    [Tooltip("가운데에 머무는 시간 (초)")]
-    public float showDuration = 1.2f;
-    [Tooltip("미끄러지는 거리 (캔버스 단위)")]
-    public float slideDistance = 500f;
+    public RoundBanner banner;
+    public Sprite roundSprite;
+    public Color lineColor = new Color(1f, 0.55f, 0.12f);
+    [Tooltip("기체가 들어오기 시작한 뒤 글자가 나올 때까지 (초)")]
+    public float titleDelay = 0.3f;
+    [Tooltip("글자가 머무는 시간 (초)")]
+    public float titleHold = 1f;
+    [Tooltip("글자가 사라진 뒤에 게임을 시작할지 (보스: WARNING 표시와 겹치지 않게)")]
+    public bool waitForTitle;
 
-    [Header("게임 시작 타이밍")]
-    public bool freezeGameAtStart = true;
-
+    /// <summary>라운드 시작 연출 중인지 (오프닝 스토리 시간 포함)</summary>
     public static bool IsPlaying { get; private set; }
 
-    private void Start()
+    private void Awake()
     {
+        // 다른 오브젝트의 첫 Update보다 먼저 켜 둠 (적·보스·사격이 연출 중에 시작하지 않도록)
         IsPlaying = true;
-        StartCoroutine(StartSequence());
     }
 
     private void OnDestroy()
@@ -32,63 +31,32 @@ public class RoundIntroManager : MonoBehaviour
         IsPlaying = false;
     }
 
-    private IEnumerator StartSequence()
+    private IEnumerator Start()
     {
-        if (freezeGameAtStart) Time.timeScale = 0f;
-
-        // 오프닝 스토리가 끝날 때까지 대기 (StoryIntroManager.Start가 먼저 돌 수 있도록 한 프레임 쉼)
+        // PlayerSpawner가 시작 위치를 잡고 오프닝 스토리가 켜질 때까지 한 프레임 기다림
         yield return null;
-        while (StoryIntroManager.IsPlaying)
-        {
-            if (freezeGameAtStart) Time.timeScale = 0f;
-            yield return null;
-        }
+
+        PlayerFlight flight = FindAnyObjectByType<PlayerFlight>();
+        Vector2 startPosition = flight != null ? (Vector2)flight.transform.position : Vector2.zero;
+        if (flight != null) flight.PrepareFlyIn();
+
+        while (StoryIntroManager.IsPlaying) yield return null;
 
         BGMManager.Instance?.PlayBGM(BGMType.InGame);
-
-        if (roundPanel != null)
-            yield return ShowRoundIntro();
-
-        StartGame();
-    }
-
-    private IEnumerator ShowRoundIntro()
-    {
-        RectTransform rect = roundPanel.transform as RectTransform;
-        Vector2 center = rect != null ? rect.anchoredPosition : Vector2.zero;
-        Vector3 baseScale = roundPanel.transform.localScale;
-
-        roundPanel.alpha = 0f;
-        roundPanel.gameObject.SetActive(true);
-
-        // 들어오기: 왼쪽에서 감속하며 도착
-        yield return Tween.Run(fadeDuration, t =>
-        {
-            float e = Ease.OutCubic(t);
-            roundPanel.alpha = e;
-            if (rect != null) rect.anchoredPosition = center + Vector2.left * slideDistance * (1f - e);
-            roundPanel.transform.localScale = baseScale * Mathf.Lerp(1.15f, 1f, e);
-        }, unscaled: true);
-
-        yield return new WaitForSecondsRealtime(showDuration);
-
-        // 나가기: 오른쪽으로 가속하며 사라짐
-        yield return Tween.Run(fadeDuration, t =>
-        {
-            float e = Ease.InCubic(t);
-            roundPanel.alpha = 1f - e;
-            if (rect != null) rect.anchoredPosition = center + Vector2.right * slideDistance * e;
-        }, unscaled: true);
-
-        roundPanel.gameObject.SetActive(false);
-        if (rect != null) rect.anchoredPosition = center;
-        roundPanel.transform.localScale = baseScale;
-    }
-
-    private void StartGame()
-    {
-        if (freezeGameAtStart) Time.timeScale = 1f;
-        IsPlaying = false;
         CursorManager.SetVisible(false);
+        yield return null; // 음악을 불러오느라 끊긴 프레임은 연출 전에 흘려보냄
+
+        Coroutine title = StartCoroutine(ShowTitle());
+        if (flight != null) yield return flight.FlyIn(startPosition);
+        if (waitForTitle) yield return title;
+
+        IsPlaying = false;
+    }
+
+    private IEnumerator ShowTitle()
+    {
+        if (banner == null || roundSprite == null) yield break;
+        yield return new WaitForSeconds(titleDelay);
+        yield return banner.Play(roundSprite, lineColor, titleHold);
     }
 }

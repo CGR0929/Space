@@ -44,9 +44,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 117b9237d0db5e4428250f76a4e5f555, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  itemPrefab: {fileID: 529036457289573426, guid: eb48861bd8dc6dc48a82da61ef7e1db7, type: 3}
-  spawnInterval: 5
-  minX: -8
-  maxX: 0
-  minY: -4.2
-  maxY: 4.2
+  energyItemPrefab: {fileID: 0}
+  dualShotItemPrefab: {fileID: 0}
+  heartItemPrefab: {fileID: 529036457289573426, guid: 8ec7f8954cdaad147bb8b892cd3db891, type: 3}
+  horizontalRange: {x: 0.12, y: 0.88}
+  verticalRange: {x: 0.18, y: 0.55}
+  minSpawnTime: 5
+  maxSpawnTime: 10

@@ -1,9 +1,9 @@
+using System.Collections;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using TMPro;
 
 /// <summary>
-/// 일반 스테이지 진행: 남은 적 수 표시, 모두 처치하면 다음 씬으로 이동.
+/// 일반 스테이지 진행: 남은 적 수 표시, 모두 처치하면 기체가 날아가는 연출 뒤 다음 씬으로 이동.
 /// </summary>
 public class GameManager : MonoBehaviour
 {
@@ -19,6 +19,13 @@ public class GameManager : MonoBehaviour
     [Header("다음 씬 설정")]
     public string nextSceneName = "Stage2";
 
+    [Header("라운드 클리어 연출")]
+    public RoundBanner banner;
+    public Sprite clearSprite;
+    public Color clearLineColor = new Color(0.31f, 0.85f, 0.96f);
+    [Tooltip("마지막 폭발을 보여준 뒤 기체가 떠나기 시작할 때까지 (초)")]
+    public float clearDelay = 0.8f;
+
     [Header("UI 설정")]
     [Tooltip("남은 적 수를 표시할 TextMeshPro")]
     public TextMeshProUGUI enemyCountText;
@@ -28,10 +35,14 @@ public class GameManager : MonoBehaviour
 
     public int RemainingEnemies => Mathf.Max(0, totalEnemies - killedEnemies);
 
-    private bool loadingNext;
+    /// <summary>적을 모두 처치해 다음 라운드로 넘어가는 중인지 (무적, 사격·일시정지 막기)</summary>
+    public static bool IsStageCleared { get; private set; }
+
+    private PlayerHealth player;
 
     private void Awake()
     {
+        IsStageCleared = false;
         if (instance != null && instance != this)
         {
             Destroy(gameObject);
@@ -42,7 +53,9 @@ public class GameManager : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (instance == this) instance = null;
+        if (instance != this) return;
+        instance = null;
+        IsStageCleared = false;
     }
 
     private void Start()
@@ -51,23 +64,48 @@ public class GameManager : MonoBehaviour
         if (!StoryIntroManager.IsPlaying)
             BGMManager.Instance?.PlayBGM(BGMType.InGame);
 
+        player = FindAnyObjectByType<PlayerHealth>();
         CursorManager.SetVisible(false);
         UpdateEnemyCountUI();
     }
 
     public void OnEnemyKilled()
     {
-        if (loadingNext) return;
+        if (IsStageCleared) return;
 
         killedEnemies++;
         UpdateEnemyCountUI();
         onEnemyKilled?.Invoke();
 
-        if (killedEnemies >= totalEnemies)
+        // 플레이어가 이미 쓰러졌다면 (남은 총알이 마지막 적을 맞힌 경우) 게임 오버가 우선
+        if (killedEnemies >= totalEnemies && (player == null || player.IsAlive))
         {
-            loadingNext = true;
-            SceneManager.LoadScene(nextSceneName);
+            IsStageCleared = true;
+            StartCoroutine(StageClearSequence());
         }
+    }
+
+    /// <summary>탄 정리 → ROUND CLEAR → 기체가 위로 날아감 → 다음 라운드</summary>
+    private IEnumerator StageClearSequence()
+    {
+        EnemyBulletController2D.DespawnAll(withEffect: true);
+        if (player != null)
+        {
+            // 화면에 남은 하트는 놓치지 않도록 자동으로 획득
+            foreach (SpecialItem item in FindObjectsByType<SpecialItem>())
+                if (item.type == SpecialItem.ItemType.Heart) item.Collect(player.gameObject);
+            player.CarryToNextStage();
+        }
+        BGMManager.Instance?.PlaySFX(ProceduralSfx.RoundClear, 0.6f);
+
+        if (banner != null && clearSprite != null)
+            StartCoroutine(banner.Play(clearSprite, clearLineColor, 1.1f));
+        yield return new WaitForSeconds(clearDelay);
+
+        if (player != null && player.TryGetComponent(out PlayerFlight flight))
+            yield return flight.FlyOut();
+
+        ScreenFader.LoadScene(nextSceneName, playfieldOnly: true, coverTime: 0.25f);
     }
 
     private void UpdateEnemyCountUI()

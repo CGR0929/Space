@@ -24,8 +24,22 @@ public class PlayerController : MonoBehaviour
     /// <summary>현재 이동 속도 (기울기 연출 등에 사용)</summary>
     public Vector3 Velocity => currentVelocity;
 
+    /// <summary>true면 입력을 받지 않는다 (자동 비행 연출 중)</summary>
+    public bool Locked { get; set; }
+
+    /// <summary>연출용: 플레이 영역 제한 없이 위치를 직접 정함 (bank면 좌우 이동에 맞춰 기울어짐)</summary>
+    public void MoveTo(Vector2 position, bool bank = true)
+    {
+        float vx = bank && Time.deltaTime > 0f ? (position.x - transform.position.x) / Time.deltaTime : 0f;
+        currentVelocity = new Vector3(Mathf.Clamp(vx, -moveSpeed, moveSpeed), 0f, 0f);
+        velocityRef = Vector3.zero;
+        transform.position = new Vector3(position.x, position.y, fixedZ);
+    }
+
     private void Update()
     {
+        if (Locked) return;
+
         Vector2 input = GameInput.Move;
         Vector3 targetVelocity = new Vector3(input.x, input.y, 0f) * moveSpeed;
         currentVelocity = Vector3.SmoothDamp(currentVelocity, targetVelocity, ref velocityRef, smoothTime);

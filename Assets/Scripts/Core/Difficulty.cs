@@ -3,9 +3,15 @@ using UnityEngine;
 /// <summary>게임 난이도</summary>
 public enum DifficultyLevel { Easy, Normal, Hard }
 
-/// <summary>난이도별 배율 (Normal = 원래 밸런스, 전부 1)</summary>
+/// <summary>난이도별 목숨 수와 배율 (배율은 Normal = 원래 밸런스, 전부 1)</summary>
 public class DifficultySettings
 {
+    /// <summary>시작할 때의 하트(목숨) 수</summary>
+    public int hearts = 3;
+    /// <summary>하트 아이템으로 늘릴 수 있는 최대치</summary>
+    public int maxHearts = 5;
+    /// <summary>아이템이 나올 때 하트일 확률</summary>
+    public float heartChance = 0.2f;
     /// <summary>적·보스 탄 속도</summary>
     public float bulletSpeed = 1f;
     /// <summary>적 사격 간격 (클수록 느리게 쏨)</summary>
@@ -36,6 +42,7 @@ public static class Difficulty
         // 쉬움: 탄이 느리고 적게, 적은 약하게, 아이템은 자주
         new DifficultySettings
         {
+            hearts = 4, maxHearts = 6, heartChance = 0.25f,
             bulletSpeed = 0.75f, fireInterval = 1.4f, enemyHealth = 0.7f, enemyMove = 0.8f, spawnInterval = 1.15f,
             bossHealth = 0.7f, bossBullets = 0.7f, bossPause = 1.35f, itemInterval = 0.7f,
         },
@@ -43,6 +50,7 @@ public static class Difficulty
         // 어려움: 탄이 빠르고 촘촘하게, 적은 단단하게
         new DifficultySettings
         {
+            hearts = 2, maxHearts = 4, heartChance = 0.15f,
             bulletSpeed = 1.25f, fireInterval = 0.7f, enemyHealth = 1.35f, enemyMove = 1.25f, spawnInterval = 0.8f,
             bossHealth = 1.4f, bossBullets = 1.3f, bossPause = 0.75f, itemInterval = 1.25f,
         },

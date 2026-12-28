@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 메인 메뉴: START를 누르면 난이도 선택 화면이 열리고, 난이도를 고르면 게임이 시작된다.
@@ -57,7 +56,7 @@ public class MainMenuManager : MonoBehaviour
 
         // 새 게임은 항상 오프닝 스토리부터
         GameManager.isRetry = false;
-        SceneManager.LoadScene(gameSceneName);
+        ScreenFader.LoadScene(gameSceneName);
     }
 
     public void OnQuitButton()

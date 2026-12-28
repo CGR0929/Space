@@ -58,7 +58,7 @@ public class StoryIntroManager : StorySlideshow
         if (freezeGameplay) Time.timeScale = 0f;
         CursorManager.SetVisible(false);
 
-        yield return PlayFrames(hidePanelAtEnd: true);
+        yield return PlayFrames(hidePanelAtEnd: true, fadePanelIn: false);
 
         // 게임 BGM은 RoundIntroManager가 ROUND 문구와 함께 재생
         BGMManager.Instance?.StopBGM();

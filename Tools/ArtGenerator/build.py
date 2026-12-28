@@ -16,7 +16,7 @@ import items
 import ui
 import scenes
 import font
-from space import NAVY, WINE
+from pixart import hx
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 SPR = ROOT + '/Assets/Sprites/'
@@ -132,6 +132,10 @@ def do_items():
     world('FX/OrbRed.png', it['OrbRed'], .46)
     world('FX/OrbViolet.png', it['OrbViolet'], .34)
     smooth('InGame/Energy.png', it['Energy'])
+    new_meta(SPR + 'InGame/Heart.png', SPR + 'InGame/Special.png')
+    world('InGame/Heart.png', it['Heart'], .1212)
+    smooth('InGame/HeartFull.png', items.heart(17), 'InGame/Energy.png')
+    smooth('InGame/HeartEmpty.png', items.heart(17, False, hx('46547c')), 'InGame/Energy.png')
 
 
 def do_ui():
@@ -161,8 +165,10 @@ def do_panels():
     flat('Back/Clear.png', ui.panel('CLEAR', 241, size=7, ty=84))
     flat('Back/DifficultyBack.png', ui.difficulty_panel(), 'Back/SETTINGBACK.png')
     for i in (1, 2, 3):
-        flat(f'Back/Round{i}.png', ui.round_card(f'ROUND {i}', 260 + i * 7, NAVY, warm=.5))
-    flat('Back/BOSS 1.png', ui.round_card('BOSS', 291, WINE, style=font.CRIMSON, warm=.8))
+        smooth(f'Back/Round{i}.png', ui.round_text(f'ROUND {i}', 4))
+    smooth('Back/BOSS 1.png', ui.round_text('BOSS', 6, font.CRIMSON))
+    smooth('Back/RoundClear.png', ui.round_text('ROUND CLEAR', 3, font.ICE), 'Button/START.png')
+    smooth('UI/BandFade.png', ui.band_fade(), 'Button/START.png')
     flat('Back/MainMenu.png', ui.menu_back())
 
 

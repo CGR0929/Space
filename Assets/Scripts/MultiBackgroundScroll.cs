@@ -20,14 +20,24 @@ public class MultiBackgroundScroll : MonoBehaviour
     [Tooltip("텍스처가 흐르는 방향 (텍스처 UV 기준)")]
     public Vector2 scrollDirection = Vector2.right;
 
+    /// <summary>흐르는 속도 배율 (라운드 시작·클리어 비행 연출에서 잠깐 빨라짐)</summary>
+    public static float SpeedMultiplier { get; set; } = 1f;
+
     private static readonly int MainTexST = Shader.PropertyToID("_MainTex_ST");
     private MaterialPropertyBlock block;
     private Vector4[] baseST;
+    private float[] offsets;
+    private ParticleSystem[] stars;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => SpeedMultiplier = 1f;
 
     private void Awake()
     {
         block = new MaterialPropertyBlock();
         baseST = new Vector4[backgrounds != null ? backgrounds.Length : 0];
+        offsets = new float[baseST.Length];
+        stars = GetComponentsInChildren<ParticleSystem>(true);
         for (int i = 0; i < baseST.Length; i++)
         {
             Material mat = backgrounds[i].renderer != null ? backgrounds[i].renderer.sharedMaterial : null;
@@ -45,14 +55,20 @@ public class MultiBackgroundScroll : MonoBehaviour
             ScrollingBackground bg = backgrounds[i];
             if (bg.renderer == null) continue;
 
-            float offset = Mathf.Repeat(Time.time * bg.scrollSpeed, 1f);
+            offsets[i] = Mathf.Repeat(offsets[i] + Time.deltaTime * bg.scrollSpeed * SpeedMultiplier, 1f);
             Vector4 st = baseST[i];
-            st.z += scrollDirection.x * offset;
-            st.w += scrollDirection.y * offset;
+            st.z += scrollDirection.x * offsets[i];
+            st.w += scrollDirection.y * offsets[i];
 
             bg.renderer.GetPropertyBlock(block);
             block.SetVector(MainTexST, st);
             bg.renderer.SetPropertyBlock(block);
+        }
+
+        foreach (ParticleSystem ps in stars)
+        {
+            var main = ps.main;
+            if (main.simulationSpeed != SpeedMultiplier) main.simulationSpeed = SpeedMultiplier;
         }
     }
 }

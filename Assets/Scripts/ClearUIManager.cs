@@ -1,6 +1,5 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 게임 클리어 화면을 페이드 인으로 보여주고, 메인 메뉴 이동을 처리한다.
@@ -43,10 +42,9 @@ public class ClearUIManager : MonoBehaviour
 
     public void GoToMainMenu()
     {
-        Time.timeScale = 1f;
         GameManager.isRetry = false;
         CursorManager.SetVisible(true);
-        SceneManager.LoadScene("MainMenu");
+        ScreenFader.LoadScene("MainMenu");
     }
 
     private IEnumerator FadeIn()

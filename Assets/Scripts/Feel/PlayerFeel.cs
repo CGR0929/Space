@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 플레이어 기체 연출: 좌우 이동 시 기울기(뱅킹), 제자리 둥실거림, 발사할 때 총구 섬광.
+/// 플레이어 기체 연출: 좌우 이동 시 기울기(뱅킹), 제자리 둥실거림, 발사할 때 총구 섬광, 피격 무적 중 깜빡임.
 /// 그림은 자식 오브젝트(visual)에 있어서 판정·발사 위치에는 영향을 주지 않는다.
 /// </summary>
 public class PlayerFeel : MonoBehaviour
@@ -32,6 +32,8 @@ public class PlayerFeel : MonoBehaviour
 
     private PlayerController controller;
     private PlayerShooting shooting;
+    private PlayerHealth health;
+    private SpriteRenderer body;
     private float bank;
     private Vector3 visualBaseScale;
     private readonly Dictionary<Transform, Muzzle> muzzles = new Dictionary<Transform, Muzzle>();
@@ -47,7 +49,12 @@ public class PlayerFeel : MonoBehaviour
     {
         controller = GetComponent<PlayerController>();
         shooting = GetComponent<PlayerShooting>();
-        if (visual != null) visualBaseScale = visual.localScale;
+        health = GetComponent<PlayerHealth>();
+        if (visual != null)
+        {
+            visualBaseScale = visual.localScale;
+            body = visual.GetComponent<SpriteRenderer>();
+        }
     }
 
     private void OnEnable()
@@ -75,6 +82,15 @@ public class PlayerFeel : MonoBehaviour
             float scale = Mathf.Max(0.0001f, transform.lossyScale.x);
             float bob = Mathf.Sin(Time.time * bobSpeed) * bobAmount / scale;
             visual.localPosition = new Vector3(bob, 0f, 0f); // 로컬 x = 기체 앞쪽
+        }
+
+        if (body != null && health != null)
+        {
+            // 무적: 처음엔 붉게, 그 뒤 빠르게 깜빡이다 원래대로
+            float ratio = health.InvincibleRatio;
+            Color tint = Color.Lerp(Color.white, new Color(1f, 0.35f, 0.35f), Mathf.InverseLerp(0.8f, 1f, ratio));
+            tint.a = ratio > 0f && Mathf.Sin(Time.time * 38f) < 0f ? 0.25f : 1f;
+            body.color = tint;
         }
 
         for (int i = 0; i < muzzleList.Count; i++)

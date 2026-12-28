@@ -49,7 +49,7 @@ public class PlayerShooting : MonoBehaviour
 
     private void Update()
     {
-        if (Time.timeScale == 0f || StoryIntroManager.IsPlaying || EndingStoryManager.IsPlaying)
+        if (Time.timeScale == 0f || GameFlow.InCutscene)
             return;
 
         HandleNormalFire();

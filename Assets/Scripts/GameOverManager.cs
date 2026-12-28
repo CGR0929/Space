@@ -64,17 +64,15 @@ public class GameOverManager : MonoBehaviour
     /// <summary>다시 시작 (스토리는 건너뜀)</summary>
     public void Retry()
     {
-        Time.timeScale = 1f;
         GameManager.isRetry = true;
         CursorManager.SetVisible(false);
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        ScreenFader.LoadScene(SceneManager.GetActiveScene().name);
     }
 
     public void GoToMainMenu()
     {
-        Time.timeScale = 1f;
         GameManager.isRetry = false;
         CursorManager.SetVisible(true);
-        SceneManager.LoadScene("MainMenu");
+        ScreenFader.LoadScene("MainMenu");
     }
 }

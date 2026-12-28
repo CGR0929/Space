@@ -120,7 +120,11 @@ public class EnemyBulletController2D : MonoBehaviour
         if (!other.CompareTag("Player")) return;
 
         if (other.TryGetComponent(out PlayerHealth player))
+        {
+            // 무적 중에는 탄이 그대로 지나감
+            if (player.IsInvulnerable) return;
             player.TakeDamage(damage);
+        }
 
         Pool.Despawn(gameObject);
     }

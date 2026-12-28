@@ -1,11 +1,13 @@
+using System;
 using UnityEngine;
 
 /// <summary>
-/// 코드로 만든 효과음 (따로 음원 파일이 없는 소리).
+/// 코드로 만든 효과음 (따로 음원 파일이 없는 소리). 처음 쓸 때 한 번만 만들어 둔다.
 /// </summary>
 public static class ProceduralSfx
 {
-    private static AudioClip siren;
+    private const int Rate = 44100;
+    private static AudioClip siren, hurt, heartUp, boost, roundClear;
 
     /// <summary>보스 경고음: 두 음을 번갈아 내는 사이렌 (약 2.4초)</summary>
     public static AudioClip Siren
@@ -13,32 +15,96 @@ public static class ProceduralSfx
         get
         {
             if (siren != null) return siren;
-
-            const int rate = 44100;
-            const float length = 2.4f;
-            const float step = 0.3f;
-            int count = (int)(rate * length);
-            var data = new float[count];
+            const float length = 2.4f, step = 0.3f;
             float phase = 0f;
-
-            for (int i = 0; i < count; i++)
+            return siren = Create("BossSiren", length, t =>
             {
-                float t = i / (float)rate;
                 int segment = (int)(t / step);
-                float frequency = segment % 2 == 0 ? 740f : 554f;
-                phase += 2f * Mathf.PI * frequency / rate;
-
+                phase += 2f * Mathf.PI * (segment % 2 == 0 ? 740f : 554f) / Rate;
                 // 기본음 + 배음으로 조금 거친 경고음
                 float wave = Mathf.Sin(phase) + 0.35f * Mathf.Sin(phase * 2f) + 0.15f * Mathf.Sin(phase * 3f);
                 float segT = (t - segment * step) / step;
                 float envelope = Mathf.Clamp01(segT * 25f) * Mathf.Clamp01((1f - segT) * 10f);
-                float fadeOut = Mathf.Clamp01((length - t) * 4f);
-                data[i] = wave * 0.3f * envelope * fadeOut;
-            }
-
-            siren = AudioClip.Create("BossSiren", count, 1, rate, false);
-            siren.SetData(data, 0);
-            return siren;
+                return wave * 0.3f * envelope * Mathf.Clamp01((length - t) * 4f);
+            });
         }
+    }
+
+    /// <summary>하트를 잃는 소리: 뚝 떨어지는 전자음</summary>
+    public static AudioClip Hurt
+    {
+        get
+        {
+            if (hurt != null) return hurt;
+            const float length = 0.38f;
+            float phase = 0f;
+            var random = new System.Random(3);
+            return hurt = Create("PlayerHurt", length, t =>
+            {
+                float k = t / length;
+                phase += 2f * Mathf.PI * Mathf.Lerp(520f, 95f, Mathf.Sqrt(k)) / Rate;
+                float square = Mathf.Sin(phase) >= 0f ? 1f : -1f;
+                float noise = (float)random.NextDouble() * 2f - 1f;
+                return (square * 0.22f + noise * 0.25f * (1f - k)) * (1f - k) * (1f - k);
+            });
+        }
+    }
+
+    /// <summary>하트를 얻는 소리: 위로 올라가는 짧은 음</summary>
+    public static AudioClip HeartUp =>
+        heartUp != null ? heartUp : heartUp = Melody("HeartUp", 0.075f, 0.35f, 659.3f, 784f, 1046.5f, 1318.5f);
+
+    /// <summary>라운드 클리어: 짧은 팡파르</summary>
+    public static AudioClip RoundClear =>
+        roundClear != null ? roundClear : roundClear = Melody("RoundClear", 0.12f, 0.7f, 523.3f, 659.3f, 784f, 659.3f, 784f, 1046.5f);
+
+    /// <summary>엔진 가속: 낮게 깔리다 치솟는 바람 소리 (약 1.5초, 0.5초에 출발)</summary>
+    public static AudioClip Boost
+    {
+        get
+        {
+            if (boost != null) return boost;
+            const float length = 1.5f, launch = 0.5f;
+            var random = new System.Random(5);
+            float low = 0f, phase = 0f;
+            return boost = Create("EngineBoost", length, t =>
+            {
+                float charge = Mathf.Clamp01(t / launch);
+                float after = Mathf.Clamp01((t - launch) / (length - launch));
+                // 저역 필터를 점점 열어 바람 소리가 밝아지게
+                float open = t < launch ? 0.02f + 0.05f * charge : Mathf.Lerp(0.3f, 0.08f, after);
+                low += ((float)random.NextDouble() * 2f - 1f - low) * open;
+                phase += 2f * Mathf.PI * (t < launch ? Mathf.Lerp(60f, 130f, charge) : Mathf.Lerp(190f, 70f, after)) / Rate;
+                float gain = t < launch ? charge * 0.5f : (1f - after) * (1f - after);
+                return (low * 1.3f + Mathf.Sin(phase) * 0.3f) * gain;
+            });
+        }
+    }
+
+    /// <summary>음을 차례로 내는 짧은 멜로디 (마지막 음은 길게 울림)</summary>
+    private static AudioClip Melody(string name, float step, float tail, params float[] notes)
+    {
+        float phase = 0f;
+        return Create(name, step * (notes.Length - 1) + tail, t =>
+        {
+            int i = Mathf.Min((int)(t / step), notes.Length - 1);
+            float local = t - i * step;
+            float duration = i == notes.Length - 1 ? tail : step;
+            phase += 2f * Mathf.PI * notes[i] / Rate;
+            float wave = Mathf.Sin(phase) + 0.3f * Mathf.Sin(phase * 2f) + 0.12f * Mathf.Sin(phase * 4f);
+            float envelope = Mathf.Clamp01(local * 200f) * Mathf.Pow(Mathf.Clamp01(1f - local / duration), 0.8f);
+            return wave * 0.3f * envelope;
+        });
+    }
+
+    /// <summary>시간(초) → 소리 값 함수로 클립을 만든다</summary>
+    private static AudioClip Create(string name, float length, Func<float, float> sample)
+    {
+        int count = (int)(Rate * length);
+        var data = new float[count];
+        for (int i = 0; i < count; i++) data[i] = Mathf.Clamp(sample(i / (float)Rate), -1f, 1f);
+        AudioClip clip = AudioClip.Create(name, count, 1, Rate, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 }

@@ -36,6 +36,7 @@ public class EnemySpawner2D : MonoBehaviour
     private void Update()
     {
         if (enemyPrefabs == null || enemyPrefabs.Length == 0 || spawnedCount >= maxSpawnCount) return;
+        if (GameFlow.InCutscene) return;
 
         timer -= Time.deltaTime;
         if (timer <= 0f)

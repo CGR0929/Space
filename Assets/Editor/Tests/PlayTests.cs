@@ -49,15 +49,24 @@ public static class PlayTests
     }
 
     // ───────────── 진입점 ─────────────
-    public static void All() => Begin("Menu,Stage1,Boss,Easy,Hard");
+    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Easy,Hard");
     public static void Menu() => Begin("Menu");
     public static void Stage1() => Begin("Stage1");
     public static void Boss() => Begin("Boss");
 
     /// <summary>보스전을 난이도별로 짧게 확인 (배율 적용·탄막)</summary>
+    /// <summary>2 → 3 → 보스 라운드 이동</summary>
+    public static void Rounds() => Begin("Rounds");
     public static void Levels() => Begin("Easy,Hard");
     public static void Easy() => Begin("Easy");
     public static void Hard() => Begin("Hard");
+
+    /// <summary>자동 회피 봇으로 보스 페이즈별 피격 횟수 측정 (밸런스 비교용, 통과·실패 판정 없음)</summary>
+    public static void Dodge() => Begin("DodgeEasy,DodgeNormal,DodgeHard");
+    // 난이도별로 따로 (복사본 프로젝트에서 동시에 돌릴 때)
+    public static void DodgeEasy() => Begin("DodgeEasy");
+    public static void DodgeNormal() => Begin("DodgeNormal");
+    public static void DodgeHard() => Begin("DodgeHard");
 
     static void Begin(string queue)
     {
@@ -85,7 +94,8 @@ public static class PlayTests
         string scenePath = next switch
         {
             "Menu" => "Assets/Scenes/MainMenu.unity",
-            "Boss" or "Easy" or "Hard" => "Assets/Scenes/BossStage.unity",
+            "Rounds" => "Assets/Scenes/Stage2.unity",
+            "Boss" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
         };
         // 테스트가 사용자의 난이도 설정을 바꾸지 않도록 저장해 두고, 시나리오마다 정해진 난이도로 시작
@@ -94,7 +104,7 @@ public static class PlayTests
             SessionState.SetInt(KeyPref, PlayerPrefs.GetInt("Difficulty", -1));
             SessionState.SetBool(KeyPrefSaved, true);
         }
-        PlayerPrefs.SetInt("Difficulty", next == "Easy" ? 0 : next == "Hard" ? 2 : 1);
+        PlayerPrefs.SetInt("Difficulty", next.EndsWith("Easy") ? 0 : next.EndsWith("Hard") ? 2 : 1);
         EditorSceneManager.OpenScene(scenePath);
         EditorApplication.update -= Tick;
         EditorApplication.update += Tick;
@@ -159,6 +169,7 @@ public static class PlayTests
         }
 
         ProcessKeyReleases();
+        KeepPlayerAlive();
 
         Step step = steps[index];
         double elapsed = EditorApplication.timeSinceStartup - stepStart;
@@ -305,11 +316,38 @@ public static class PlayTests
         player.transform.position = p;
     }
 
-    static void MakePlayerTough()
+    /// <summary>테스트 중 죽지 않도록, 마지막 하트가 되면 시작 하트 수로 되돌림 (피격·무적은 평소대로)</summary>
+    static void MakePlayerTough() => vars["keepAlive"] = true;
+
+    static readonly System.Reflection.FieldInfo HeartsField =
+        typeof(PlayerHealth).GetField("hearts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+    static void KeepPlayerAlive()
+    {
+        if (!vars.ContainsKey("keepAlive")) return;
+        PlayerHealth player = Find<PlayerHealth>();
+        if (player != null && player.Hearts == 1) HeartsField.SetValue(player, Difficulty.Settings.hearts);
+    }
+
+    static int VisibleHearts()
+    {
+        int n = 0;
+        HeartBar bar = Find<HeartBar>();
+        foreach (UnityEngine.UI.Image image in bar.hearts)
+            if (image.gameObject.activeInHierarchy && image.sprite == bar.fullSprite) n++;
+        return n;
+    }
+
+    static Step CheckHearts(string name, int expected) => Check(name, () =>
+        Find<PlayerHealth>().Hearts == expected && VisibleHearts() == expected,
+        () => $"hearts={Find<PlayerHealth>().Hearts}, shown={VisibleHearts()}, expected={expected}");
+
+    /// <summary>하트 아이템을 플레이어 앞에 만들고 먹음</summary>
+    static Step PickHeart(string name, int expected) => S(name, 6f, () =>
     {
         PlayerHealth player = Find<PlayerHealth>();
-        if (player != null && player.CurrentHealth < 1000) player.TakeDamage(-100000);
-    }
+        return player.Hearts == expected && Object.FindObjectsByType<SpecialItem>().Length == 0;
+    }, () => Object.Instantiate(Find<ItemSpawner2D>().heartItemPrefab, Find<PlayerController>().transform.position, Quaternion.identity));
 
     // ───────────── 시나리오 ─────────────
     static List<Step> Build(string name)
@@ -318,8 +356,10 @@ public static class PlayTests
         {
             case "Menu": return MenuScenario();
             case "Boss": return BossScenario();
-            case "Easy": return LevelScenario(DifficultyLevel.Easy, 140, 2.7f);
-            case "Hard": return LevelScenario(DifficultyLevel.Hard, 280, 4.5f);
+            case "Easy": return LevelScenario(DifficultyLevel.Easy, 140, 2.7f, 4);
+            case "Hard": return LevelScenario(DifficultyLevel.Hard, 280, 4.5f, 2);
+            case "Rounds": return RoundsScenario();
+            case "DodgeEasy": case "DodgeNormal": case "DodgeHard": return DodgeScenario();
             default: return Stage1Scenario();
         }
     }
@@ -380,10 +420,12 @@ public static class PlayTests
     }
 
     /// <summary>난이도별 보스전: 체력·탄 속도 배율과 HUD 표시 확인 후 3페이즈 화면 저장</summary>
-    static List<Step> LevelScenario(DifficultyLevel level, int bossHealth, float maxOrbSpeed) => new List<Step>
+    static List<Step> LevelScenario(DifficultyLevel level, int bossHealth, float maxOrbSpeed, int hearts) => new List<Step>
     {
+        S("scene ready", 10f, () => Find<Boss>() != null && Find<PlayerHealth>() != null && Find<HeartBar>() != null),
         Check("difficulty loaded", () => Difficulty.Current == level),
         WaitGameplayStart(),
+        CheckHearts("starting hearts", hearts),
         S("boss enters", 30f, () => Find<Boss>() != null && Find<Boss>().HasEntered(), MakePlayerTough),
         Check("boss health scaled", () => Find<Boss>().maxHealth == bossHealth, () => Find<Boss>().maxHealth.ToString()),
         Check("HUD shows mode", () =>
@@ -408,7 +450,7 @@ public static class PlayTests
         S("phase 3", 8f, () => Find<Boss>().PhaseIndex == 2, () => DamageBossTo(0.3f)),
         Wait(5f),
         Capture("boss_" + level.ToString().ToLowerInvariant()),
-        S("game over", 5f, () => GameOverManager.IsShowing, () => Find<PlayerHealth>().TakeDamage(10000000)),
+        S("game over", 5f, () => GameOverManager.IsShowing, () => Find<PlayerHealth>().Kill()),
         Wait(2f),
         Check("RETRY is preselected", () => SelectedName() == "RetryButton", SelectedName),
         Capture("gameover"),
@@ -417,22 +459,112 @@ public static class PlayTests
             () => Press(Key.Enter)),
         WaitGameplayStart(),
         Check("RETRY keeps the difficulty", () => Difficulty.Current == level && Find<Boss>().maxHealth == bossHealth, () => Difficulty.Current.ToString()),
+        CheckHearts("RETRY restores hearts", hearts),
     };
+
+    /// <summary>보스 탄만 남기고 페이즈마다 60초(게임 시간)씩 봇이 피하게 해 피격 횟수를 잰다</summary>
+    const float DodgeSeconds = 240f; // 페이즈마다 재는 게임 시간 (10배속이라 실제로는 24초)
+
+    static List<Step> DodgeScenario()
+    {
+        var list = new List<Step>
+        {
+            S("scene ready", 10f, () => Find<Boss>() != null && Find<PlayerHealth>() != null && Find<EnemySpawner2D>() != null),
+            WaitGameplayStart(),
+            S("boss enters", 30f, () => Find<Boss>() != null && Find<Boss>().HasEntered(), () =>
+            {
+                vars["hits"] = 0;
+                Find<PlayerHealth>().invincibleTime = 0f;   // 맞는 횟수를 모두 세기 위해
+                Find<PlayerHealth>().Damaged += _ => vars["hits"] = (int)vars["hits"] + 1;
+                Find<PlayerShooting>().enabled = false;
+                Find<EnemySpawner2D>().enabled = false;
+                foreach (Enemy e in Object.FindObjectsByType<Enemy>()) Object.Destroy(e.gameObject);
+                DodgeBot.Reset();
+                // 판정 크기 실험용: 환경 변수로 기체 판정 반지름(월드)을 바꿔 봄
+                string radius = Environment.GetEnvironmentVariable("DODGE_RADIUS");
+                if (!string.IsNullOrEmpty(radius))
+                {
+                    var circle = Find<PlayerController>().GetComponent<CircleCollider2D>();
+                    circle.radius = float.Parse(radius, System.Globalization.CultureInfo.InvariantCulture) / circle.transform.lossyScale.x;
+                }
+            }),
+        };
+        float[] health = { 1f, 0.6f, 0.3f };
+        for (int i = 0; i < health.Length; i++)
+        {
+            int phase = i;
+            list.Add(S($"dodge phase {phase + 1}", 60f, () =>
+            {
+                Boss boss = Find<Boss>();
+                if (boss.PhaseIndex < phase) { DamageBossTo(health[phase]); vars["t0"] = Time.time; vars["hits"] = 0; }
+                DodgeBot.Tick(Find<PlayerController>());
+                HeartsField.SetValue(Find<PlayerHealth>(), 1000);   // 무적이 없어 한 번에 여러 발 맞아도 끝나지 않게
+                if (Time.time - (float)vars["t0"] < DodgeSeconds) return false;
+                Log($"DODGE {Difficulty.Current} phase {phase + 1}: {(int)vars["hits"] * 60f / DodgeSeconds:F1} hits / 60s (fps {1f / Time.unscaledDeltaTime:F0})");
+                return true;
+            }, () => { Time.timeScale = 10f; vars["t0"] = Time.time; vars["hits"] = 0; }));
+        }
+        list.Add(S("restore time", 1f, () => { Time.timeScale = 1f; return true; }));
+        return list;
+    }
 
     static List<Step> Stage1Scenario() => new List<Step>
     {
         S("story starts", 10f, () => StoryIntroManager.IsPlaying),
         Wait(1.2f),
         Capture("story"),
+        Check("ship waits below the screen during the story", () => RoundIntroManager.IsPlaying &&
+            Find<PlayerController>().Locked && Find<PlayerController>().transform.position.y < Playfield.Bottom - 1f,
+            () => $"intro={RoundIntroManager.IsPlaying}, y={Find<PlayerController>().transform.position.y:F2}, bottom={Playfield.Bottom:F2}"),
         S("Esc skips story", 4f, () => !StoryIntroManager.IsPlaying, () => Press(Key.Escape)),
-        S("round intro shows", 5f, () => RoundIntroManager.IsPlaying),
-        Wait(0.4f),
+        S("ship flies in without freezing the game", 3f, () => Time.timeScale == 1f && RoundIntroManager.IsPlaying &&
+            Find<PlayerController>().transform.position.y > Playfield.Bottom + 0.5f),
+        Capture("round_enter"),
+        Check("no shooting during the intro", () => Object.FindObjectsByType<PlayerBulletController2D>().Length == 0),
+        S("round title shows", 3f, () => Find<RoundBanner>() != null && Find<RoundBanner>().GetComponent<CanvasGroup>().alpha > 0.99f),
+        Wait(0.2f),
         Capture("round"),
         WaitGameplayStart(),
+        Check("ship is at the start position and controllable", () =>
+        {
+            PlayerController pc = Find<PlayerController>();
+            Vector2 start = Playfield.FromNormalized(Find<PlayerSpawner>().startPosition);
+            return !pc.Locked && Vector2.Distance(pc.transform.position, start) < 0.3f;
+        }, () => Find<PlayerController>().transform.position.ToString()),
+        S("round title goes away by itself", 4f, () => Find<RoundBanner>() == null),
+        CheckHearts("NORMAL starts with 3 hearts", 3),
+        S("a hit costs exactly one heart", 1f, () => Find<PlayerHealth>().Hearts == 2, () => Find<PlayerHealth>().TakeDamage(5)),
+        Check("invulnerable right after a hit", () =>
+        {
+            PlayerHealth p = Find<PlayerHealth>();
+            p.TakeDamage(5);
+            return p.IsInvulnerable && p.Hearts == 2 && VisibleHearts() == 2;
+        }),
+        Wait(0.35f),
+        Capture("hit"),
+        S("invulnerability ends", 4f, () => !Find<PlayerHealth>().IsInvulnerable),
+        S("heart item shows", 2f, () => StepTime > 0.6f, () =>
+            Object.Instantiate(Find<ItemSpawner2D>().heartItemPrefab, Playfield.FromNormalized(0.5f, 0.42f), Quaternion.identity)),
+        Capture("heart_item"),
+        S("clear items", 2f, () => Object.FindObjectsByType<SpecialItem>().Length == 0, () =>
+        {
+            Find<ItemSpawner2D>().enabled = false;   // 이후 확인이 끝날 때까지 다른 아이템이 끼어들지 않게
+            foreach (SpecialItem item in Object.FindObjectsByType<SpecialItem>()) Object.Destroy(item.gameObject);
+        }),
+        S("touching an item with a wing is enough", 2f, () => Find<PlayerHealth>().Hearts == 3 && Object.FindObjectsByType<SpecialItem>().Length == 0,
+            () => Object.Instantiate(Find<ItemSpawner2D>().heartItemPrefab, Find<PlayerController>().transform.position + Vector3.right * 0.65f, Quaternion.identity)),
+        PickHeart("heart item goes above the starting hearts", 4),
+        PickHeart("heart item up to the maximum", 5),
+        PickHeart("no more than the maximum", 5),
+        CheckHearts("HUD shows 5 hearts", 5),
         S("setup", 1f, () =>
         {
+            Find<ItemSpawner2D>().enabled = true;
+            // 확인이 끝나기 전에 자동 사격으로 적이 다 떨어지지 않게
+            GameManager.instance.totalEnemies += 30;
+            foreach (EnemySpawner2D spawner in Object.FindObjectsByType<EnemySpawner2D>()) spawner.maxSpawnCount += 30;
             MakePlayerTough();
-            vars["hp0"] = Find<PlayerHealth>().CurrentHealth;
+            vars["hp0"] = Find<PlayerHealth>().Hearts;
             return true;
         }),
         Check("vertical 3:4 playfield", () =>
@@ -483,7 +615,7 @@ public static class PlayTests
         S("enemy bullet hits player", 40f, () =>
         {
             SteerPlayerUnderEnemy();
-            return Find<PlayerHealth>().CurrentHealth < (int)vars["hp0"];
+            return Find<PlayerHealth>().Hearts < (int)vars["hp0"];
         }),
         Check("hit effects spawned", () =>
             Object.FindObjectsByType<PooledEffect>(FindObjectsInactive.Include).Length > 0 &&
@@ -526,16 +658,72 @@ public static class PlayTests
             vars["bullets"] = count;
             return count < 40;
         }, () => $"{vars["bullets"]} player bullet objects exist"),
-        S("kill remaining -> Stage2", 60f, () =>
+        S("all enemies destroyed -> round clear", 60f, () =>
         {
-            if (SceneManager.GetActiveScene().name == "Stage2") return true;
+            if (GameManager.IsStageCleared) return true;
             EnemySpawner2D spawner = Find<EnemySpawner2D>();
             if (spawner != null) spawner.spawnInterval = 0.1f;
             foreach (Enemy e in Object.FindObjectsByType<Enemy>())
                 if (e.IsAlive) e.TakeDamage(999);
             return false;
+        }, () =>
+        {
+            GameManager gm = GameManager.instance;
+            gm.totalEnemies = gm.totalEnemies - gm.RemainingEnemies + 1;   // 하나만 더 잡으면 클리어
         }),
+        Check("round clear: safe, no shooting, no pause", () =>
+        {
+            PlayerHealth p = Find<PlayerHealth>();
+            vars["carried"] = p.Hearts;
+            p.TakeDamage(1);
+            return p.IsInvulnerable && p.Hearts == (int)vars["carried"] && GameFlow.InCutscene && EnemyBulletController2D.ActiveCount == 0;
+        }),
+        Wait(0.6f),
+        Capture("round_clear"),
+        S("ship gathers and launches upward", 6f, () => MultiBackgroundScroll.SpeedMultiplier > 3f),
+        Capture("launch"),
+        S("ship leaves over the top", 3f, () => SceneManager.GetActiveScene().name == "Stage1" &&
+            Find<PlayerController>().transform.position.y > Playfield.Top),
+        S("Stage2 loads", 5f, () => SceneManager.GetActiveScene().name == "Stage2" && Find<PlayerHealth>() != null),
+        S("ship flies in again", 5f, () => RoundIntroManager.IsPlaying &&
+            Find<PlayerController>().transform.position.y > Playfield.Bottom + 0.8f),
+        Wait(0.35f),
+        Capture("round2"),
+        WaitGameplayStart(),
+        Check("hearts carry over to the next round", () => Find<PlayerHealth>().Hearts == Mathf.Max(3, (int)vars["carried"]),
+            () => $"carried={vars["carried"]}, now={Find<PlayerHealth>().Hearts}"),
+        S("game over", 5f, () => GameOverManager.IsShowing, () => Find<PlayerHealth>().Kill()),
+        S("RETRY restarts Stage2", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null,
+            () => { vars.Remove("keepAlive"); Find<GameOverManager>().Retry(); }),
+        WaitGameplayStart(),
+        CheckHearts("RETRY goes back to 3 hearts", 3),
     };
+
+    static List<Step> RoundsScenario()
+    {
+        var list = new List<Step> { S("scene ready", 10f, () => Find<GameManager>() != null && Find<PlayerHealth>() != null) };
+        void Clear(string from, string to)
+        {
+            list.Add(WaitGameplayStart());
+            list.Add(S($"{from} cleared", 60f, () =>
+            {
+                if (GameManager.IsStageCleared) return true;
+                Find<EnemySpawner2D>().spawnInterval = 0.05f;
+                foreach (Enemy e in Object.FindObjectsByType<Enemy>())
+                    if (e.IsAlive) e.TakeDamage(999);
+                return false;
+            }, MakePlayerTough));
+            list.Add(S($"ship flies on to {to}", 10f, () => SceneManager.GetActiveScene().name == to && Find<PlayerHealth>() != null));
+            list.Add(S($"{to} title shows", 6f, () => Find<RoundBanner>() != null && Find<RoundBanner>().GetComponent<CanvasGroup>().alpha > 0.99f));
+            list.Add(Wait(0.3f));
+            list.Add(Capture("title_" + to));
+        }
+        Clear("Stage2", "Stage3");
+        Clear("Stage3", "BossStage");
+        list.Add(S("BOSS title ends before the warning", 5f, () => Find<RoundBanner>() == null && !RoundIntroManager.IsPlaying));
+        list.Add(S("boss enters after the title", 12f, () => Find<Boss>().HasEntered()));
+        return list;
+    }
 
     static List<Step> BossScenario() => new List<Step>
     {

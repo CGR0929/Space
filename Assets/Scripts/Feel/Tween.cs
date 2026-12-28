@@ -8,6 +8,9 @@ using UnityEngine;
 /// </summary>
 public static class Tween
 {
+    /// <summary>로딩 등으로 한 프레임이 길게 끊겨도 연출이 건너뛰어지지 않게 한 프레임에 진행할 최대 시간</summary>
+    private const float MaxStep = 1f / 15f;
+
     public static IEnumerator Run(float duration, Action<float> apply, bool unscaled = false)
     {
         if (duration <= 0f)
@@ -21,7 +24,7 @@ public static class Tween
         {
             apply(t / duration);
             yield return null;
-            t += unscaled ? Time.unscaledDeltaTime : Time.deltaTime;
+            t += Mathf.Min(unscaled ? Time.unscaledDeltaTime : Time.deltaTime, MaxStep);
         }
         apply(1f);
     }

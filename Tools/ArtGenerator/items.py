@@ -53,6 +53,46 @@ def lightning():
     return cv
 
 
+HEART = ramp('5a0418', 'a00c24', 'd81c34', 'ff3c50', 'ff8078', 'ffd0c0')
+HEART_OFF = ramp('0c0f1a', '12162a', '181e34', '1e2640', '242e4c', '2c3858')
+
+
+def heart(n, on=True, edge=OUT):
+    """하트: 두 원 + 아래로 모이는 뾰족한 끝 (n = 가로 도트 수, 홀수). 왼쪽 위가 밝다"""
+    w, h = n, int(round(n * .9))
+    cv = Canvas(w + 2, h + 2)
+    r = n / 4 + .35
+    c = (n - 1) / 2
+    lx, rx, cy = r - .5, n - .5 - r, r - .4
+    rmp = HEART if on else HEART_OFF
+    for y in range(h):
+        for x in range(w):
+            in_lobe = math.hypot(x - lx, y - cy) <= r or math.hypot(x - rx, y - cy) <= r
+            k = (y - cy) / (h - 1 - cy)          # 아래 뾰족한 부분
+            in_tip = 0 <= k <= 1 and abs(x - c) <= (c + .2) * (1 - k ** 1.35) + .3
+            if not (in_lobe or in_tip):
+                continue
+            d = math.hypot(x - lx * .95, y - cy * .75) / (n * .92)
+            cv.set(x + 1, y + 1, rmp[max(0, min(4, int(4.7 - d * 4.6)))])
+    if on:      # 반짝이는 점
+        s = max(1, n // 11)
+        for q in range(s + 1):
+            for p in range(s + (1 if q == 0 else 0)):
+                cv.set(int(lx * .8) + 1 + p - q // 2, int(cy * .62) + 1 + q, HEART[5])
+    cv.outline(edge)
+    return cv
+
+
+def heart_item():
+    """목숨 아이템: 큰 하트에 금색 테두리"""
+    cv = heart(27)
+    o = Canvas(cv.w + 4, cv.h + 4)
+    o.paste(cv, 2, 2)
+    o.outline(hx('ffb42a'), True)
+    o.outline(hx('5a2404'))
+    return o
+
+
 def energy():
     """HUD 필살기 게이지: 금색 테두리 안에 번개가 든 동그란 에너지 코어"""
     n = 44
@@ -214,6 +254,7 @@ def all_items():
         'OrbRed': orb(24, ORB_RED),
         'OrbViolet': orb(18, ORB_VIOLET),
         'Special': lightning(),
+        'Heart': heart_item(),
         'Energy': energy(),
         'BossBullet': capsule(),
         'Boom': boom(),

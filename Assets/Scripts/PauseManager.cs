@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 일시정지 메뉴 (Esc·Start). 일시정지 중 Esc·B는 한 단계 뒤로 (설명서 → 설정 → 일시정지 → 게임 재개).
@@ -27,7 +26,7 @@ public class PauseManager : MonoBehaviour
     }
 
     private static bool CanPause =>
-        !StoryIntroManager.IsPlaying && !EndingStoryManager.IsPlaying && !RoundIntroManager.IsPlaying &&
+        !GameFlow.InCutscene && !ScreenFader.IsBusy &&
         !BossGameManager.IsBossDefeated && !GameOverManager.IsShowing && !ClearUIManager.IsShowing;
 
     private void Update()
@@ -43,7 +42,7 @@ public class PauseManager : MonoBehaviour
             return;
         }
 
-        if (!pausePressed && !backPressed) return;
+        if (!pausePressed && !backPressed || ScreenFader.IsBusy) return;
 
         if (settingsPanel.activeSelf)
         {
@@ -107,10 +106,9 @@ public class PauseManager : MonoBehaviour
 
     public void QuitToMainMenu()
     {
-        IsPaused = false;
-        Time.timeScale = 1f;
+        // 멈춘 화면 그대로 어두워진 뒤 메뉴로 (시간은 전환할 때 되돌림)
         GameManager.isRetry = false;
         CursorManager.SetVisible(true);
-        SceneManager.LoadScene("MainMenu");
+        ScreenFader.LoadScene("MainMenu");
     }
 }
