@@ -211,6 +211,147 @@ BOLT_RED = ramp('5a0808', 'a01010', 'e02a14', 'ff6a1c', 'ffc050', 'fff8dc')
 BOLT_GOLD = ramp('8c2a04', 'd8500a', 'ff7e14', 'ffa62c', 'ffdc70', 'fffbe6')
 
 
+ORB_PINK = ramp('5a0638', 'c0106e', 'f02c94', 'ff62b8', 'ffc0e2', 'ffffff')
+ORB_CYAN = ramp('053a5a', '0a6cb0', '12a0e0', '3cd0f8', 'b0f4ff', 'ffffff')
+ORB_GREEN = ramp('064a24', '0c8a3a', '1cc050', '5ce87a', 'c4ffc8', 'ffffff')
+ORB_YELLOW = ramp('5a3404', 'b06a08', 'e8a010', 'ffcc38', 'fff0a8', 'ffffff')
+
+
+def dot(n, rmp):
+    """작고 또렷한 탄막용 둥근 탄: 어두운 테두리 + 진한 색 고리 + 하얀 속"""
+    cv = Canvas(n, n)
+    c = n / 2
+    R = n / 2 - 1
+    for y in range(n):
+        for x in range(n):
+            d = math.hypot(x + .5 - c, y + .5 - c)
+            if d <= R - 1:
+                k = d / (R - 1)
+                cv.set(x, y, rmp[5 if k < .5 else 4 if k < .66 else 3 if k < .86 else 2])
+            elif d <= R:
+                cv.set(x, y, (*rmp[0][:3], 255))
+            elif d <= R + .9:
+                cv.set(x, y, (*rmp[3][:3], 80))
+    return cv
+
+
+def rice(w, h, rmp):
+    """앞뒤가 뾰족한 쌀알 탄"""
+    cv = Canvas(w, h)
+    for y in range(h):
+        for x in range(w):
+            u = (x + .5 - w / 2) / (w / 2 - .5)
+            half = (h / 2 - .3) * max(0, 1 - abs(u) ** 2.4) ** .6
+            d = abs(y + .5 - h / 2)
+            if half <= .3 or d > half:
+                continue
+            k = max(d / half, abs(u) ** 1.6)
+            cv.set(x, y, rmp[5 if k < .42 else 4 if k < .6 else 3 if k < .78 else 1])
+    return cv
+
+
+SHOT_YELLOW = ramp('a06a04', 'e0a010', 'ffd030', 'ffe868', 'fff8b8', 'ffffff')
+SHOT_GREEN = ramp('0a6a34', '12a04a', '2cd868', '78f898', 'd0ffd8', 'ffffff')
+SHOT_CYAN = ramp('0a4a8a', '1478c8', '24b4f0', '70e4ff', 'd0faff', 'ffffff')
+SHOT_FIRE = ramp('7a1804', 'c83808', 'ff6a10', 'ffa030', 'ffe080', 'ffffff')
+
+
+def shell():
+    """캐논 포탄: 큰 불덩이와 꼬리"""
+    cv = bolt(38, 20, SHOT_FIRE, True)
+    r = random.Random(5)
+    for _ in range(26):
+        x = r.randrange(0, 18)
+        y = int(10 + r.uniform(-1, 1) * (2 + x * .4))
+        cv.set(x, y, SHOT_FIRE[r.choice((1, 2, 3))])
+    return cv
+
+
+def missile():
+    """유도탄: 분홍 띠를 두른 작은 미사일 (오른쪽이 앞)"""
+    cv = Canvas(24, 11)
+    for x in range(7, 23):
+        half = 2.6 if x < 17 else 2.6 * math.sqrt(max(0, 1 - ((x - 17) / 6) ** 2))
+        for y in range(11):
+            d = abs(y - 5)
+            if d <= half:
+                cv.set(x, y, (WHITE if x < 17 else hx_ramp_pink())[max(0, min(5, int(4.6 - (y - 3) * .8)))])
+    for x in (10, 11):
+        for y in range(3, 8):
+            cv.set(x, y, ORB_PINK[2])
+    for i in range(4):          # 꼬리 날개
+        for s in (-1, 1):
+            cv.set(7 + i, 5 + s * (6 - i) if 0 <= 5 + s * (6 - i) < 11 else 5 + s * 5, ORB_PINK[1])
+            cv.set(7 + i, 5 + s * 3, ORB_PINK[2])
+    cv.outline()
+    for x in range(0, 7):       # 불꽃
+        h = int((x / 7) * 2.4)
+        for y in range(5 - h, 6 + h):
+            cv.set(x, y, SHOT_FIRE[min(5, 2 + x // 2)])
+    return cv
+
+
+def hx_ramp_pink():
+    return ORB_PINK
+
+
+def hitbox():
+    """피격 판정 점: 빨간 테두리의 하얀 알갱이"""
+    n = 14
+    cv = Canvas(n, n)
+    for y in range(n):
+        for x in range(n):
+            d = math.hypot(x + .5 - 7, y + .5 - 7)
+            if d <= 3.6:
+                cv.set(x, y, (255, 255, 255, 255))
+            elif d <= 5.2:
+                cv.set(x, y, hx('ff2c50'))
+            elif d <= 6.4:
+                cv.set(x, y, hx('2a0410', 230))
+    return cv
+
+
+def focus_ring():
+    """저속 이동 중 기체를 도는 조준 고리"""
+    n = 76
+    cv = Canvas(n, n)
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x + .5 - n / 2, y + .5 - n / 2
+            d, a = math.hypot(dx, dy), (math.degrees(math.atan2(dy, dx)) + 360) % 90
+            if 33 <= d <= 35.2 and 14 < a < 76:
+                cv.set(x, y, hx('bff4ff'))
+            elif 28 <= d <= 29.4 and int(a / 6) % 2 == 0:
+                cv.set(x, y, hx('5cc8ff', 170))
+            elif 30 <= d <= 37.4 and (a < 3 or a > 87):
+                cv.set(x, y, hx('ffffff'))
+    return cv
+
+
+def shots():
+    """무기별 총알 (WeaponType 순서와 같은 이름)"""
+    return {
+        'Vulcan': bolt(20, 7, BOLT_GOLD, True),
+        'Gatling': bolt(17, 5, SHOT_YELLOW, True),
+        'Cannon': shell(),
+        'Spread': bolt(15, 9, SHOT_GREEN, True),
+        'Homing': missile(),
+        'Lance': rice(58, 8, SHOT_CYAN),
+    }
+
+
+def danmaku():
+    """적 탄막용 탄"""
+    return {
+        'DotPink': dot(14, ORB_PINK),
+        'DotCyan': dot(14, ORB_CYAN),
+        'DotGreen': dot(13, ORB_GREEN),
+        'DotYellow': dot(13, ORB_YELLOW),
+        'RiceRed': rice(21, 10, ORB_RED),
+        'RiceViolet': rice(21, 10, ORB_VIOLET),
+    }
+
+
 def all_items():
     return {
         'Bullet1': bolt(20, 7, BOLT_GOLD, True),

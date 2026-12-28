@@ -133,6 +133,18 @@ def do_items():
     world('InGame/Boom.png', it['Boom'], .8535)
     world('FX/OrbRed.png', it['OrbRed'], .46)
     world('FX/OrbViolet.png', it['OrbViolet'], .34)
+    # 적 탄막용 탄, 무기별 총알, 피격 판정 표시
+    for name, cv in items.danmaku().items():
+        new_meta(SPR + f'FX/{name}.png', SPR + 'FX/OrbViolet.png')
+        world(f'FX/{name}.png', cv, .26)
+    for name, cv in items.shots().items():
+        if name == 'Vulcan':
+            continue             # 기본 무기는 Bullet1.png
+        new_meta(SPR + f'InGame/Shot{name}.png', SPR + 'InGame/Bullet1.png')
+        world(f'InGame/Shot{name}.png', cv, .1)
+    for name, cv in (('Hitbox', items.hitbox()), ('FocusRing', items.focus_ring())):
+        new_meta(SPR + f'FX/{name}.png', SPR + 'FX/OrbViolet.png')
+        world(f'FX/{name}.png', cv, 1)
     smooth('InGame/Energy.png', it['Energy'])
     new_meta(SPR + 'InGame/Heart.png', SPR + 'InGame/Special.png')
     world('InGame/Heart.png', it['Heart'], .1212)
@@ -157,6 +169,10 @@ def do_ui():
     flat('Back/Manual12 1.png', ui.manual())
     for i, n in enumerate(('Easy', 'Normal', 'Hard')):
         smooth(f'Button/Difficulty{n}.png', ui.card(i), 'Button/START.png')
+    for n in ui.WEAPONS:
+        smooth(f'Button/Weapon{n.title()}.png', ui.weapon_card(n), 'Button/START.png')
+    smooth('Button/KEEP.png', ui.button('KEEP', 132), 'Button/START.png')
+    smooth('UI/WeaponTitle.png', ui.round_text('SELECT WEAPON', 3, font.ICE), 'Button/START.png')
 
 
 def do_panels():

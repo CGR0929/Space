@@ -406,7 +406,9 @@ def manual():
         key(cv, 74 - 30 + dx - 10, 46 + dy, 19, 19, lab)
     for lab, dx, dy in (('^', 0, 0), ('<', -20, 20), ('v', 0, 20), ('>', 20, 20)):
         key(cv, 74 + 31 + dx - 9, 46 + dy, 19, 19, lab)
-    font.draw(cv, 'PAD L-STICK', 74, 112, style=font.ICE, glow_r=2, glow_a=.35)
+    key(cv, 74 - 58, 89, 50, 17, 'SHIFT')
+    font.draw(cv, 'SLOW', 74 + 27, 92, glow_r=2, glow_a=.4)
+    font.draw(cv, 'PAD L-STICK / LB', 74, 114, style=font.ICE, glow_r=2, glow_a=.35)
     # 필살기 (번개 아이콘은 Power 오브젝트가 위에 놓임)
     key(cv, 220 - 48, 84, 96, 19, 'SPACE')
     font.draw(cv, 'PAD A', 220, 112, style=font.ICE, glow_r=2, glow_a=.35)
@@ -451,6 +453,77 @@ def card(level):
     ko(cv, desc[0], w / 2, 169, hx('f4f6ff'))
     ko(cv, desc[1], w / 2, 184, mix(th['line'], (255, 255, 255, 255), .25))
     return cv
+
+
+# ───── 무기 카드 ─────
+# 이름: (테마, 총알 배치 [(x, y, 각도)], 공격력·연사·범위 칸 수(5칸))
+WEAPONS = {
+    'VULCAN': ('orange', [(dx, y, 0) for y in (24, 52) for dx in (-9, 0, 9)], (3, 3, 2)),
+    'GATLING': ('orange', [(dx, 12 + i * 11, 0) for i, dx in enumerate((-7, 8, -4, 6, -8, 5))], (1, 5, 2)),
+    'CANNON': ('crimson', [(0, 32, 0)], (5, 1, 3)),
+    'SPREAD': ('ice', [(math.sin(math.radians(a)) * r, 88 - math.cos(math.radians(a)) * r, a) for r in (34, 60) for a in (-44, -22, 0, 22, 44)], (4, 2, 5)),
+    'HOMING': ('crimson', [(-34, 44, 24), (34, 44, -24), (-26, 20, 40), (26, 20, -40)], (2, 3, 5)),
+    'LANCE': ('ice', [(0, 30, 0), (0, 74, 0)], (3, 2, 3)),
+}
+
+
+def weapon_card(name):
+    """무기 선택 카드: 총을 쏘는 기체, 이름, 공격력·연사·범위 막대, 한 줄 설명"""
+    theme, bullets, stats = WEAPONS[name]
+    w, h = 172, 204
+    th = THEME[theme]
+    cv = Canvas(w, h)
+    frame(cv, w, h, 14, th, rim=7)
+    r = random.Random(sum(map(ord, name)))
+    for _ in range(46):
+        x, y = r.randrange(8, w - 8), r.randrange(8, 112)
+        cv.blend(x, y, r.choice(STAR_COOL if theme == 'ice' else STAR_WARM), r.uniform(.2, .8))
+    glow(cv, w / 2, 46, 52, th['line'], .38, 1.7, steps=8)
+    shot = items.shots()[name.title()].rot_cw().rot_cw().rot_cw()      # 위를 향하게
+    for dx, y, a in bullets:
+        s = turn(shot, a)
+        cv.paste(s, int(round(w / 2 + dx - s.w / 2)), int(round(y - s.h / 2)))
+    s = Canvas(80, 90)
+    ships.FUNCS['player'](Pen(s, 40, 40, .72))
+    s.outline()
+    s = s.crop(0, 0, 80, 52)
+    cv.paste(s, w // 2 - 40, 62)
+    for x in range(16, w - 16):
+        a = 1 - abs(x - w / 2) / (w / 2 - 14)
+        for y in range(114, 121):
+            cv.set(x, y, th['deep'])
+        cv.blend(x, 117, th['line'], min(1, a * 1.6))
+    font.draw(cv, name, w / 2, 123, size=2, style=th['text'], glow_r=5, glow_a=.7)
+    for i, (label, n) in enumerate(zip(('POWER', 'SPEED', 'RANGE'), stats)):
+        y = 146 + i * 11
+        font.draw(cv, label, 0, y, left=22, style=font.ICE, glow_r=0, glow_a=0)
+        for k in range(5):
+            on = k < n
+            for xx in range(13):
+                for yy in range(6):
+                    e = xx in (0, 12) or yy in (0, 5)
+                    c = (hx('ffe08a') if yy < 2 else hx('ff9a1e')) if on and not e else hx('b0500a') if on else hx('2a2e44') if e else hx('10121e')
+                    cv.set(72 + k * 16 + xx, y + 1 + yy, c)
+    ko(cv, name.lower(), w / 2, 184, hx('f4f6ff'))
+    return cv
+
+
+def turn(cv, angle):
+    """그림을 angle도 돌림 (시계 방향, 가장 가까운 도트)"""
+    if angle == 0:
+        return cv
+    n = int(math.hypot(cv.w, cv.h)) + 2
+    out = Canvas(n, n)
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x + .5 - n / 2, y + .5 - n / 2
+            u, v = dx * c + dy * s + cv.w / 2, -dx * s + dy * c + cv.h / 2
+            if 0 <= u < cv.w and 0 <= v < cv.h:
+                p = cv.get(int(u), int(v))
+                if p:
+                    out.set(x, y, p)
+    return out
 
 
 if __name__ == '__main__':
