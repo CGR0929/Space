@@ -53,6 +53,7 @@ public class BGMManager : MonoBehaviour
     private float fade = 1f;
     private float previousFade;
     private float level = 1f;             // 내레이션·게임 오버로 줄어든 정도
+    private float master = 1f;            // 설정의 BGM 볼륨 (웹에서만. PC에서는 AudioMixer가 처리)
 
     private void Awake()
     {
@@ -151,8 +152,15 @@ public class BGMManager : MonoBehaviour
 
     private void ApplyVolume()
     {
-        bgmSource.volume = trackVolume * fade * level;
-        previousSource.volume = previousVolume * previousFade * level;
+        bgmSource.volume = trackVolume * fade * level * master;
+        previousSource.volume = previousVolume * previousFade * level * master;
+    }
+
+    /// <summary>AudioMixer 대신 AudioSource로 설정 볼륨을 적용 (웹)</summary>
+    public void SetSourceVolume(bool music, float volume)
+    {
+        if (music) master = volume;
+        else if (sfxSource != null) sfxSource.volume = volume;
     }
 
     /// <summary>효과음을 겹쳐서 재생</summary>

@@ -17,6 +17,8 @@ public class WeaponSelect : MonoBehaviour
     public Button[] cards;
     [Tooltip("카드 그림 (WeaponType 순서로, 무기마다 등급 I~IV)")]
     public Sprite[] cardSprites;
+    [Tooltip("세로 화면용 가로로 긴 카드 (cardSprites와 같은 순서)")]
+    public Sprite[] wideCardSprites;
     [Tooltip("카드 위의 표시 (cards와 같은 순서)")]
     public Image[] ribbons;
     public Sprite upgradeRibbon;
@@ -53,8 +55,26 @@ public class WeaponSelect : MonoBehaviour
         Destroy(screen.gameObject);
     }
 
-    private void Awake() => Current = this;
-    private void OnDestroy() { if (Current == this) Current = null; }
+    private void Awake()
+    {
+        Current = this;
+        Playfield.LayoutChanged += ShowCards;
+    }
+
+    private void OnDestroy()
+    {
+        if (Current == this) Current = null;
+        Playfield.LayoutChanged -= ShowCards;
+    }
+
+    /// <summary>화면 방향에 맞는 카드 그림</summary>
+    private void ShowCards()
+    {
+        if (offered == null) return;
+        Sprite[] sprites = Playfield.IsPortrait ? wideCardSprites : cardSprites;
+        for (int i = 0; i < images.Length; i++)
+            images[i].sprite = sprites[(int)offered[i].type * Weapons.MarkCount + offered[i].mark - 1];
+    }
 
     private IEnumerator Run(PlayerShooting shooting)
     {
@@ -64,11 +84,11 @@ public class WeaponSelect : MonoBehaviour
         {
             int index = i;
             images[i] = cards[i].GetComponent<Image>();
-            images[i].sprite = cardSprites[(int)offered[i].type * Weapons.MarkCount + offered[i].mark - 1];
             ribbons[i].sprite = offered[i].upgrade ? upgradeRibbon : newRibbon;
             ribbons[i].SetNativeSize();
             cards[i].onClick.AddListener(() => Pick(index));
         }
+        ShowCards();
         if (currentText != null)
         {
             WeaponSpec spec = shooting.Spec;
@@ -134,6 +154,7 @@ public class WeaponSelect : MonoBehaviour
                 ((RectTransform)cards[i].transform).anchoredPosition = home[i] + Vector2.down * (900f * (1f - Ease.OutBack(k)));
             }
         }, unscaled: true);
+        ScreenLayout.Settle(this);
     }
 
     /// <summary>고른 카드는 커지며 빛나고 화면 전체가 사라짐</summary>

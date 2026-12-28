@@ -1,7 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// 세로 플레이 영역 (화면 가운데 3:4).
+/// 세로 플레이 영역 (3:4). 가로 화면에서는 가운데에 놓고 양옆을 패널로,
+/// 세로 화면(폰)에서는 화면 폭을 채우고 위아래를 상태 표시 막대로 쓴다.
 /// - Viewport: 화면에서 플레이 영역이 차지하는 비율 좌표 (카메라 rect·UI 배치용)
 /// - Bounds  : 플레이 영역의 월드 좌표 경계 (이동 제한, 생성 위치, 화면 밖 판정용)
 /// 월드 경계는 창 크기와 상관없이 항상 같다 (카메라 크기 × 3:4).
@@ -10,6 +11,11 @@ public static class Playfield
 {
     /// <summary>플레이 영역의 가로:세로 비율 (3:4)</summary>
     public const float Aspect = 0.75f;
+
+    /// <summary>세로 화면 UI의 기준 크기 (캔버스 단위)</summary>
+    public const float PortraitWidth = 1440f, PortraitHeight = 2560f;
+    // 세로 화면에서 위아래 막대의 최소 높이 (캔버스 단위). 남는 공간은 엄지가 놓이는 아래쪽에 더 준다
+    private const float TopBar = 230f, BottomBar = 330f, TopShare = 0.25f;
 
     private static Camera cachedCamera;
     private static Rect cachedBounds = new Rect(-4.5f, -6f, 9f, 12f);
@@ -30,17 +36,26 @@ public static class Playfield
         get
         {
             Vector2 size = ScreenSize;
-            float screenAspect = size.x / size.y;
-            if (screenAspect >= Aspect)
+            if (!IsPortrait)
             {
-                float w = Aspect / screenAspect;
+                float w = Aspect * size.y / size.x;
                 return new Rect((1f - w) * 0.5f, 0f, w, 1f);
             }
 
-            float h = screenAspect / Aspect;
-            return new Rect(0f, (1f - h) * 0.5f, 1f, h);
+            float unit = Mathf.Min(size.x / PortraitWidth, size.y / PortraitHeight);
+            float bars = (TopBar + BottomBar) * unit;
+            float height = Mathf.Min(size.x / Aspect, size.y - bars);
+            float width = height * Aspect;
+            float top = TopBar * unit + (size.y - height - bars) * TopShare;
+            return new Rect((size.x - width) * 0.5f / size.x, (size.y - height - top) / size.y, width / size.x, height / size.y);
         }
     }
+
+    /// <summary>화면이 세로로 긴지 (폰을 세로로 들었을 때)</summary>
+    public static bool IsPortrait => ScreenSize.x < ScreenSize.y * 0.95f;
+
+    /// <summary>화면 1픽셀에 해당하는 월드 거리 (손가락이 움직인 만큼 기체를 옮길 때)</summary>
+    public static float WorldPerPixel => Bounds.width / (Viewport.width * ScreenSize.x);
 
     /// <summary>플레이 영역의 월드 좌표 사각형</summary>
     public static Rect Bounds

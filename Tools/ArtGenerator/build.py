@@ -1,7 +1,7 @@
 """게임 그림 전체를 다시 그려 Assets/Sprites 에 내보낸다.
 
     python build.py            전부
-    python build.py ships ui   일부 (ships items ui panels maps story)
+    python build.py ships ui   일부 (ships items ui panels mobile maps story)
 
 · 게임 속 물체는 1 월드 유닛 = 45도트, ×4 확대본(회전해도 도트가 뭉개지지 않게 밉맵 사용)
 · 화면 UI는 1도트 = 캔버스 4픽셀(2560×1440 기준), 원래 크기 그대로 + Point 필터
@@ -168,11 +168,16 @@ def do_ui():
     smooth('InGame/Space.png', ui.logo())
     flat('InGame/SpaceSmall.png', ui.logo(5), 'InGame/Space.png')
     flat('Back/Manual12 1.png', ui.manual())
+    flat('Back/ManualTouch.png', ui.manual(touch=True), 'Back/Manual12 1.png')
     for i, n in enumerate(('Easy', 'Normal', 'Hard')):
-        smooth(f'Button/Difficulty{n}.png', ui.card(i), 'Button/START.png')
+        c = ui.card(i)
+        smooth(f'Button/Difficulty{n}.png', c, 'Button/START.png')
+        smooth(f'Button/Difficulty{n}Wide.png', ui.widen(c, ui.CARD_THEMES[i]), 'Button/START.png')
     for n in ui.WEAPONS:
         for mark in range(1, 5):
-            smooth(f'Button/Weapon{n.title()}{mark}.png', ui.weapon_card(n, mark), 'Button/START.png')
+            c = ui.weapon_card(n, mark)
+            smooth(f'Button/Weapon{n.title()}{mark}.png', c, 'Button/START.png')
+            smooth(f'Button/Weapon{n.title()}{mark}Wide.png', ui.widen(c, ui.WEAPONS[n][0]), 'Button/START.png')
     smooth('Button/RibbonUpgrade.png', ui.ribbon('UPGRADE', 'orange'), 'Button/START.png')
     smooth('Button/RibbonNew.png', ui.ribbon('NEW', 'ice'), 'Button/START.png')
     # 연습 모드: 메뉴 버튼과 라운드 고르기
@@ -199,6 +204,20 @@ def do_panels():
     flat('Back/MainMenu.png', ui.menu_back())
 
 
+def do_mobile():
+    """세로 화면(폰)과 터치 조작에만 쓰는 그림"""
+    flat('Back/TallSky.png', ui.tall_sky(), 'Back/SETTINGBACK.png')
+    flat('Back/TallMenu.png', ui.tall_menu(), 'Back/SETTINGBACK.png')
+    flat('Back/ManualTall.png', ui.tall_manual(), 'Back/SETTINGBACK.png')
+    for text, size, style in (('SETTING', 6, font.FLAME), ('PAUSED', 7, font.FLAME), ('GAME OVER', 5, font.CRIMSON), ('CLEAR', 8, font.FLAME),
+                              ('DIFFICULTY', 5, font.FLAME), ('PRACTICE', 6, font.FLAME), ('MANUAL', 6, font.FLAME)):
+        smooth(f"UI/Title{text.title().replace(' ', '')}.png", ui.round_text(text, size, style), 'Button/START.png')
+    for text in ui.SETTING_ROWS:
+        smooth(f'UI/Label{text.title()}.png', ui.round_text(text, 3), 'Button/START.png')
+    smooth('UI/PauseButton.png', ui.pause_button(), 'Button/START.png')
+    smooth('UI/SkipButton.png', ui.button('SKIP', 92, 30), 'Button/START.png')
+
+
 def do_maps():
     cv = ui.scroll_map()
     p = SPR + 'Back/Map.png'
@@ -222,9 +241,13 @@ def do_maps():
 def do_story():
     for k, f in scenes.ALL.items():
         flat(f'Story/{k}.png', f())
+    for k in [f'story{i}' for i in range(1, 5)] + [f'ending{i}' for i in range(1, 4)]:
+        line = scenes.CAPTION_LINES.get(k, 'orange')
+        flat(f'Story/caption_{k}.png', scenes.caption(k, line=line), 'Story/story_scene_1.png')
+        flat(f'Story/caption_{k}_tall.png', scenes.caption(k + 'a', k + 'b', line=line), 'Story/story_scene_1.png')
 
 
 if __name__ == '__main__':
-    todo = sys.argv[1:] or ['ships', 'items', 'ui', 'panels', 'maps', 'story']
+    todo = sys.argv[1:] or ['ships', 'items', 'ui', 'panels', 'mobile', 'maps', 'story']
     for k in todo:
         globals()['do_' + k]()

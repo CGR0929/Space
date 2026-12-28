@@ -39,6 +39,10 @@ public class StaggerIn : MonoBehaviour
             StartCoroutine(Animate(items[i], groups[i], basePositions[i]));
             yield return new WaitForSecondsRealtime(stagger);
         }
+
+        yield return new WaitForSecondsRealtime(duration);
+        yield return null;
+        ScreenLayout.Settle(this);
     }
 
     private IEnumerator Animate(RectTransform item, CanvasGroup group, Vector2 basePosition)

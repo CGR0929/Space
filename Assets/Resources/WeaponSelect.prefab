@@ -109,9 +109,9 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 4303716979310714527}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 408}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 544, y: 104}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1244947205525478975
@@ -185,9 +185,9 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 7677198922371954074}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 408}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 312, y: 104}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3142345934821518593
@@ -678,9 +678,9 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 9218048061375617349}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 408}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 312, y: 104}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2079113352632383688
@@ -951,6 +951,7 @@ GameObject:
   - component: {fileID: 8976890216392463163}
   - component: {fileID: 7319196597485517274}
   - component: {fileID: 866324369751658140}
+  - component: {fileID: 7470974017454159024}
   m_Layer: 5
   m_Name: WeaponSelect
   m_TagString: Untagged
@@ -1103,6 +1104,31 @@ MonoBehaviour:
   - {fileID: 2847787232543954276, guid: 731d3083ab765692a6b84656136d94ab, type: 3}
   - {fileID: 1905880719964902759, guid: 006a754623c053ffb597ace5f2760927, type: 3}
   - {fileID: 747290819711014171, guid: 25b732d16abb54deb8094ce534ac8da7, type: 3}
+  wideCardSprites:
+  - {fileID: 4579757012902663515, guid: 607c6bf568555ee2bbfabc707e58c517, type: 3}
+  - {fileID: 481946159066306264, guid: ef8ec887f0cf52618a547716ea8c1185, type: 3}
+  - {fileID: 3091831681183274170, guid: e1f357f7e4b559a385e0b9aebb002724, type: 3}
+  - {fileID: 4095371129807411143, guid: d271f5fbe1125125b70cff1deb33ac6f, type: 3}
+  - {fileID: 2195812911973390137, guid: 1a27289fec315878b0d360b9bf8cbbc1, type: 3}
+  - {fileID: 1231310649854514490, guid: 3917effd331a57d68ad07ab76cf0680f, type: 3}
+  - {fileID: 217644907022652418, guid: 972a20ebb1205af084a582d552fbcf73, type: 3}
+  - {fileID: 2356413001775241214, guid: 58f945590c195e4191b6116f2f006286, type: 3}
+  - {fileID: 883324957821933546, guid: 02c59985cafe569ab473212be0628fff, type: 3}
+  - {fileID: 4148341577462568281, guid: 33a335f843175c47acd7cf616912ea30, type: 3}
+  - {fileID: 2911824853361415622, guid: 0ca3e1177e5e598fa545f51cb633e7d4, type: 3}
+  - {fileID: 3747051002024006906, guid: 02fab8f54de15a65aed3accc4fc8de1e, type: 3}
+  - {fileID: 4389269311634035717, guid: de0a387acbab5766a52f7bb192157e57, type: 3}
+  - {fileID: 4595216497959343233, guid: d543c421d67c5718bd0b3428a3e6e342, type: 3}
+  - {fileID: 370514960749696170, guid: 353c1b3bdc615cf39ea4563be91a949d, type: 3}
+  - {fileID: 4488956654225642775, guid: d2dfc2b18df15c1bb9f34ba542e2dd87, type: 3}
+  - {fileID: 1687649755696125487, guid: 947f91fb924b5929aaf93c63d791edec, type: 3}
+  - {fileID: 228431829452575759, guid: b59e2c92ba255c4aa02fda2ad9c9891b, type: 3}
+  - {fileID: 181023299813021441, guid: 3eecbe64f306513ab17d61e8a9f233f5, type: 3}
+  - {fileID: 2601889657967482246, guid: 9239399fb43a5ecda9d81f8f4d3f89a8, type: 3}
+  - {fileID: 2772970878682485881, guid: aeb5d0b149bf5da690609dd8f5c9bc18, type: 3}
+  - {fileID: 4235915416627648126, guid: 2edfa846ff9d575a81992f4a00129631, type: 3}
+  - {fileID: 3920119923215472509, guid: e72138d5ef1851129fe33eed8496233c, type: 3}
+  - {fileID: 2750958334388983148, guid: 1fc32754b10b5c5796046f450d575b73, type: 3}
   ribbons:
   - {fileID: 2888200620278147970}
   - {fileID: 1094439114653937007}
@@ -1125,3 +1151,110 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuAutoSelect
   firstSelected: {fileID: 1918115055686439451}
+--- !u!114 &7470974017454159024
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8708014926728277425}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac67d50f1259f4d4a87a11ac5a7ef65c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScreenLayout
+  portraitSize: {x: 1440, y: 2560}
+  fitLandscape: 1
+  playfieldUnits: 0
+  panelUnits: 0
+  items:
+  - target: {fileID: 5428685070400438607}
+    show: 0
+    place: 1
+    parent: {fileID: 0}
+    anchorMin: {x: 0.5, y: 0.5}
+    anchorMax: {x: 0.5, y: 0.5}
+    pivot: {x: 0.5, y: 0.5}
+    position: {x: 0, y: 1130}
+    size: {x: 1304, y: 172}
+    scale: 0
+    fontSize: 0
+    align: 0
+    alignment: 0
+    portraitSprite: {fileID: 0}
+    portraitText: 
+    tiled: 0
+    touchSprite: {fileID: 0}
+    touchText: 
+  - target: {fileID: 9218048061375617349}
+    show: 0
+    place: 1
+    parent: {fileID: 0}
+    anchorMin: {x: 0.5, y: 0.5}
+    anchorMax: {x: 0.5, y: 0.5}
+    pivot: {x: 0.5, y: 0.5}
+    position: {x: 0, y: 690}
+    size: {x: 1280, y: 542}
+    scale: 0
+    fontSize: 0
+    align: 0
+    alignment: 0
+    portraitSprite: {fileID: 0}
+    portraitText: 
+    tiled: 0
+    touchSprite: {fileID: 0}
+    touchText: 
+  - target: {fileID: 4303716979310714527}
+    show: 0
+    place: 1
+    parent: {fileID: 0}
+    anchorMin: {x: 0.5, y: 0.5}
+    anchorMax: {x: 0.5, y: 0.5}
+    pivot: {x: 0.5, y: 0.5}
+    position: {x: 0, y: 40}
+    size: {x: 1280, y: 542}
+    scale: 0
+    fontSize: 0
+    align: 0
+    alignment: 0
+    portraitSprite: {fileID: 0}
+    portraitText: 
+    tiled: 0
+    touchSprite: {fileID: 0}
+    touchText: 
+  - target: {fileID: 7677198922371954074}
+    show: 0
+    place: 1
+    parent: {fileID: 0}
+    anchorMin: {x: 0.5, y: 0.5}
+    anchorMax: {x: 0.5, y: 0.5}
+    pivot: {x: 0.5, y: 0.5}
+    position: {x: 0, y: -610}
+    size: {x: 1280, y: 542}
+    scale: 0
+    fontSize: 0
+    align: 0
+    alignment: 0
+    portraitSprite: {fileID: 0}
+    portraitText: 
+    tiled: 0
+    touchSprite: {fileID: 0}
+    touchText: 
+  - target: {fileID: 4975651640051731803}
+    show: 0
+    place: 1
+    parent: {fileID: 0}
+    anchorMin: {x: 0.5, y: 0.5}
+    anchorMax: {x: 0.5, y: 0.5}
+    pivot: {x: 0.5, y: 0.5}
+    position: {x: 0, y: -1030}
+    size: {x: 1300, y: 90}
+    scale: 0
+    fontSize: 66
+    align: 0
+    alignment: 0
+    portraitSprite: {fileID: 0}
+    portraitText: 
+    tiled: 0
+    touchSprite: {fileID: 0}
+    touchText: 

@@ -1,9 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// 메인 카메라를 화면 가운데 3:4 세로 영역에만 그리도록 맞춘다.
-/// 나머지 부분은 뒤쪽 카메라가 검게 지우고, 그 위에 양옆 패널 UI가 올라간다.
-/// 창 크기가 바뀌면 자동으로 다시 맞춘다.
+/// 메인 카메라를 3:4 플레이 영역에만 그리도록 맞춘다.
+/// 나머지 부분은 뒤쪽 카메라가 검게 지우고, 그 위에 패널 UI가 올라간다.
+/// 창 크기가 바뀌면 자동으로 다시 맞춘다 (LayoutWatcher).
 /// </summary>
 [RequireComponent(typeof(Camera))]
 [DisallowMultipleComponent]
@@ -11,7 +11,6 @@ public class PlayfieldCamera : MonoBehaviour
 {
     private Camera cam;
     private Camera backdrop;
-    private Vector2 lastScreenSize;
 
     private void Awake()
     {
@@ -30,15 +29,8 @@ public class PlayfieldCamera : MonoBehaviour
         Playfield.LayoutChanged -= Apply;
     }
 
-    private void Update()
-    {
-        if (Playfield.ScreenSize != lastScreenSize)
-            Playfield.RefreshLayout(); // → Apply (UI 배치도 함께 갱신)
-    }
-
     private void Apply()
     {
-        lastScreenSize = Playfield.ScreenSize;
         if (cam != null) cam.rect = Playfield.Viewport;
     }
 

@@ -36,8 +36,8 @@ public class ResultPanel : MonoBehaviour
         if (detailText != null)
         {
             PlayerHealth player = FindAnyObjectByType<PlayerHealth>(FindObjectsInactive.Include);
-            detailText.text = $"MAX COMBO  {ScoreKeeper.MaxCombo}     GRAZE  {ScoreKeeper.Graze}     " +
-                              $"SPELL  {ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced}     LIFE  {(player != null ? player.Hearts : 0)}";
+            detailText.text = $"<nobr>MAX COMBO  {ScoreKeeper.MaxCombo}</nobr>     <nobr>GRAZE  {ScoreKeeper.Graze}</nobr>     " +
+                              $"<nobr>SPELL  {ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced}</nobr>     <nobr>LIFE  {(player != null ? player.Hearts : 0)}</nobr>";
         }
         if (rankGroup != null)
         {

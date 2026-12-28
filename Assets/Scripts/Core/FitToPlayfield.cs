@@ -9,6 +9,7 @@ using UnityEngine;
 [RequireComponent(typeof(RectTransform))]
 public class FitToPlayfield : MonoBehaviour
 {
+    /// <summary>세로 화면에서는 왼쪽 패널이 위쪽 막대, 오른쪽 패널이 아래쪽 막대가 된다</summary>
     public enum Region { Playfield, LeftPanel, RightPanel }
 
     public Region region = Region.Playfield;
@@ -58,10 +59,11 @@ public class FitToPlayfield : MonoBehaviour
     private Rect GetArea()
     {
         Rect vp = Playfield.Viewport;
+        bool portrait = Playfield.IsPortrait;
         switch (region)
         {
-            case Region.LeftPanel: return new Rect(0f, 0f, vp.xMin, 1f);
-            case Region.RightPanel: return new Rect(vp.xMax, 0f, 1f - vp.xMax, 1f);
+            case Region.LeftPanel: return portrait ? new Rect(0f, vp.yMax, 1f, 1f - vp.yMax) : new Rect(0f, 0f, vp.xMin, 1f);
+            case Region.RightPanel: return portrait ? new Rect(0f, 0f, 1f, vp.yMin) : new Rect(vp.xMax, 0f, 1f - vp.xMax, 1f);
             default: return vp;
         }
     }

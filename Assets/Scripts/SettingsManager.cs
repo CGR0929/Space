@@ -38,9 +38,14 @@ public class SettingsManager : MonoBehaviour
     /// <summary>저장된 볼륨 값 (0~1, 기본 1)</summary>
     public static float GetSavedVolume(string parameter) => PlayerPrefs.GetFloat(parameter, 1f);
 
-    /// <summary>AudioMixer 볼륨 적용 (0~1 값을 dB로 변환)</summary>
+    /// <summary>AudioMixer 볼륨 적용 (0~1 값을 dB로 변환). 웹에서는 믹서 조절을 믿을 수 없어서 AudioSource의 볼륨으로 대신함</summary>
     public void SetVolume(string parameter, float value)
     {
+        if (Application.platform == RuntimePlatform.WebGLPlayer)
+        {
+            BGMManager.Instance?.SetSourceVolume(parameter == BGM_PARAM, Mathf.Clamp01(value));
+            return;
+        }
         if (audioMixer == null) return;
         float clamped = Mathf.Clamp(value, 0.0001f, 1f);
         audioMixer.SetFloat(parameter, Mathf.Log10(clamped) * 20f);
@@ -70,7 +75,7 @@ public class SettingsManager : MonoBehaviour
 
     private static void ApplySavedResolution()
     {
-#if !UNITY_EDITOR
+#if !UNITY_EDITOR && !UNITY_WEBGL
         if (!PlayerPrefs.HasKey(RES_WIDTH)) return;
         int width = PlayerPrefs.GetInt(RES_WIDTH);
         int height = PlayerPrefs.GetInt(RES_HEIGHT);

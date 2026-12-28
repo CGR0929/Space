@@ -35,23 +35,24 @@ def beam(cv, a, b, w, cols):
                 cv.set(int(x - uy * j / 2), int(y + ux * j / 2), c)
 
 
-def caption(cv, key, y=310, line='orange'):
-    from ui import KO
-    w = max(300, len(KO[key][0]) + 60)
+def caption(*keys, line='orange', bold=True):
+    """자막 판. 가로 화면은 한 줄로 그림 위에, 세로 화면은 두 줄로 그림 아래에 놓임"""
+    from ui import KO, octagon_inside
+    w = max(300 if len(keys) == 1 else 252, max(len(KO[k][0]) for k in keys) + (60 if len(keys) == 1 else 44))
     w += w % 2
-    h = 36
-    x0 = (W - w) // 2
-    from ui import octagon_inside
+    h = 36 if len(keys) == 1 else 30 + 22 * (len(keys) - 1)
+    cv = Canvas(w, h)
     th = THEME[line]
     for yy in range(h):
         for xx in range(w):
             if not octagon_inside(xx, yy, w, h, 9):
                 continue
-            if not octagon_inside(xx, yy, w, h, 9, 1):
-                cv.set(x0 + xx, y + yy, th['line'])
-            else:
-                cv.blend(x0 + xx, y + yy, hx('04050c'), .84)
-    ko(cv, key, W / 2, y + 11, hx('ffffff'), shadow=hx('000000'), bold=True)
+            cv.set(xx, yy, th['line'] if not octagon_inside(xx, yy, w, h, 9, 1) else (4, 5, 12, 214))
+    y = 11 if len(keys) == 1 else 8
+    for k in keys:
+        ko(cv, k, w / 2, y, hx('ffffff'), shadow=hx('000000'), bold=bold)
+        y += 22
+    return cv
 
 
 def sky(rmp, seed, bias=0.0, diag=0.0, cell=220, contrast=2.0, warm=.4, n=420):
@@ -81,7 +82,6 @@ def story1():
         b = boom(k, s)
         cv.paste(b, x - b.w // 2, y - b.h // 2)
     ship(cv, 'player', 128, 258, 2.5, 50, 1.5)
-    caption(cv, 'story1')
     return cv
 
 
@@ -157,7 +157,6 @@ def story2():
             cv.set(x, y, col)
     s.outline()
     cv.paste(s, 0, 0)
-    caption(cv, 'story2', line='ice')
     return cv
 
 
@@ -209,7 +208,6 @@ def story3():
         x, y = r.randrange(W), r.randrange(300)
         cv.blend(x, y, r.choice(STAR_WARM), r.uniform(.3, .9))
     ship(cv, 'player', 320, 168, 3.1, 0, .55, .10, hx('182630'), .16)
-    caption(cv, 'story3')
     return cv
 
 
@@ -249,7 +247,6 @@ def story4():
     for i in range(60):
         x, y = cx + r.uniform(-60, 60), cy + r.uniform(40, 130)
         cv.blend(int(x), int(y), hx('a6fbff'), r.uniform(.4, 1))
-    caption(cv, 'story4')
     return cv
 
 
@@ -266,7 +263,6 @@ def ending1():
         s = r.uniform(1.5, 5)
         Pen(cv, 412 + math.cos(a) * d, 150 + math.sin(a) * d * .8, s, r.uniform(0, 360)).poly([(-1, -.5), (.6, -.8), (1, .4), (-.5, .8)], r.choice((CHAR, ORANGE, RED)), 'flat', r.uniform(.3, .9))
     ship(cv, 'player', 120, 212, 2.3, -64, 1.7)
-    caption(cv, 'ending1')
     return cv
 
 
@@ -306,7 +302,6 @@ def ending2():
         sparkle(cv, x, y, rr, s)
     glow(cv, 320, 122, 110, hx('1a5cc0'), .5, 1.6, steps=8)
     ship(cv, 'player', 320, 122, 2.9, 0, 1.3)
-    caption(cv, 'ending2', line='ice')
     return cv
 
 
@@ -324,12 +319,13 @@ def ending3():
     for x, y, rr, s in ((210, 40, 8, STAR_WARM), (590, 40, 6, STAR_COOL), (40, 230, 6, STAR_WARM), (330, 260, 5, STAR_COOL)):
         sparkle(cv, x, y, rr, s)
     ship(cv, 'player', 268, 172, 1.7, -62, 1.9)
-    caption(cv, 'ending3')
     return cv
 
 
 ALL = {'story_scene_1': story1, 'story_scene_2': story2, 'story_scene_3': story3, 'story_scene_4': story4,
        'ending_scene_1': ending1, 'ending_scene_2': ending2, 'ending_scene_3': ending3}
+
+CAPTION_LINES = {'story2': 'ice', 'ending2': 'ice'}
 
 if __name__ == '__main__':
     import sys

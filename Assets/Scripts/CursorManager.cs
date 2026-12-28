@@ -23,7 +23,10 @@ public class CursorManager : MonoBehaviour
     public static void SetVisible(bool isVisible)
     {
         Cursor.visible = isVisible;
+#if !UNITY_WEBGL || UNITY_EDITOR
+        // 웹에서는 잠그지 않음 (브라우저가 Esc를 잠금 해제에 써 버려서 일시정지가 안 됨)
         Cursor.lockState = isVisible ? CursorLockMode.None : CursorLockMode.Locked;
+#endif
     }
 
     /// <summary>예전 코드 호환용 (인스턴스 호출)</summary>

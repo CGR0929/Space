@@ -50,7 +50,7 @@ public static class PlayTests
     }
 
     // ───────────── 진입점 ─────────────
-    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Laser,Easy,Hard,Enemies,Weapons,MidBosses,Practice");
+    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Laser,Easy,Hard,Enemies,Weapons,MidBosses,Practice,PhoneMenu,PhoneStage,PhoneBoss");
     public static void Menu() => Begin("Menu");
     public static void Stage1() => Begin("Stage1");
     public static void Boss() => Begin("Boss");
@@ -69,6 +69,12 @@ public static class PlayTests
     public static void MidBosses() => Begin("MidBosses");
     /// <summary>연습 모드: 메뉴에서 라운드를 골라 시작하고, 깨면 메뉴로 돌아옴</summary>
     public static void PracticeMode() => Begin("Practice");
+
+    /// <summary>폰 세로 화면과 손가락 조작. 화면 크기는 TEST_PHONE 환경 변수 (기본 1080x2340)</summary>
+    public static void Phone() => Begin("PhoneMenu,PhoneStage,PhoneBoss");
+    public static void PhoneMenu() => Begin("PhoneMenu");
+    public static void PhoneStage() => Begin("PhoneStage");
+    public static void PhoneBoss() => Begin("PhoneBoss");
 
     /// <summary>무기 6종 × 강화 3단계가 모두 나가는지, 보스에게 초당 얼마나 피해를 주는지</summary>
     public static void Weapons() => Begin("Weapons");
@@ -118,9 +124,9 @@ public static class PlayTests
         string next = queue.Split(',')[0];
         string scenePath = next switch
         {
-            "Menu" or "Practice" => "Assets/Scenes/MainMenu.unity",
+            "Menu" or "Practice" or "PhoneMenu" => "Assets/Scenes/MainMenu.unity",
             "Rounds" or "Enemies" or "MidBosses" => "Assets/Scenes/Stage2.unity",
-            "Boss" or "Laser" or "Weapons" or "WeaponsA" or "WeaponsB" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
+            "Boss" or "PhoneBoss" or "Laser" or "Weapons" or "WeaponsA" or "WeaponsB" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
         };
         // 테스트가 사용자의 난이도 설정을 바꾸지 않도록 저장해 두고, 시나리오마다 정해진 난이도로 시작
@@ -150,6 +156,7 @@ public static class PlayTests
         steps = null;
         Application.logMessageReceived -= OnLog;
         if (keyboard != null) { InputSystem.RemoveDevice(keyboard); keyboard = null; }
+        if (touchscreen != null) { InputSystem.RemoveDevice(touchscreen); touchscreen = null; }
         EditorApplication.isPlaying = false;
         EditorApplication.delayCall += WaitForEditModeThenContinue;
     }
@@ -474,6 +481,9 @@ public static class PlayTests
         switch (name)
         {
             case "Menu": return MenuScenario();
+            case "PhoneMenu": return PhoneMenuScenario();
+            case "PhoneStage": return PhoneStageScenario();
+            case "PhoneBoss": return PhoneBossScenario();
             case "Boss": return BossScenario();
             case "Easy": return LevelScenario(DifficultyLevel.Easy, BossHp * 0.9f, 0.75f, 4);
             case "Hard": return LevelScenario(DifficultyLevel.Hard, BossHp * 1.1f, 1.1f, 2);
@@ -564,6 +574,198 @@ public static class PlayTests
         S("Enter on EASY -> Stage1", 15f, () => SceneManager.GetActiveScene().name == "Stage1", () => Press(Key.Enter)),
         Check("difficulty is EASY and saved", () => Difficulty.Current == DifficultyLevel.Easy && PlayerPrefs.GetInt("Difficulty", -1) == 0),
         Check("only one Systems object", () => Object.FindObjectsByType<BGMManager>(FindObjectsInactive.Include).Length == 1),
+    };
+
+    // ───────────── 폰 (세로 화면 + 손가락) ─────────────
+    static Touchscreen touchscreen;
+
+    /// <summary>폰처럼: 세로 화면, 웹·모바일용 메뉴, 터치스크린</summary>
+    static Step BecomePhone() => S("become a phone", 3f, () => Playfield.IsPortrait && StepTime > 0.3f, () =>
+    {
+        string[] size = (Environment.GetEnvironmentVariable("TEST_PHONE") ?? "1080x2340").Split('x');
+        Playfield.ScreenSizeOverride = new Vector2Int(int.Parse(size[0]), int.Parse(size[1]));
+        ScreenLayout.Handheld = true;
+        touchscreen ??= InputSystem.AddDevice<Touchscreen>("TestTouchscreen");
+        Playfield.RefreshLayout();
+    });
+
+    static void Touch(int id, UnityEngine.InputSystem.TouchPhase phase, Vector2 position) =>
+        InputSystem.QueueStateEvent(touchscreen, new TouchState { touchId = id, phase = phase, position = position });
+
+    static void Finger(int id, Vector2 position) => Touch(id, UnityEngine.InputSystem.TouchPhase.Began, position);
+    static void MoveFinger(int id, Vector2 position) => Touch(id, UnityEngine.InputSystem.TouchPhase.Moved, position);
+    static void Lift(int id, Vector2 position) => Touch(id, UnityEngine.InputSystem.TouchPhase.Ended, position);
+
+    static Vector2 ButtonPosition(TouchButton.Kind kind)
+    {
+        foreach (TouchButton b in TouchButton.All)
+        {
+            if (b.kind != kind) continue;
+            var corners = new Vector3[4];
+            ((RectTransform)b.transform).GetWorldCorners(corners);
+            return (corners[0] + corners[2]) * 0.5f;
+        }
+        throw new Exception($"no {kind} touch button on screen");
+    }
+
+    /// <summary>터치 버튼을 톡 누름</summary>
+    static void Tap(TouchButton.Kind kind, int id)
+    {
+        Vector2 p = ButtonPosition(kind);
+        Finger(id, p);
+        Lift(id, p);
+    }
+
+    static bool OnScreen(string name)
+    {
+        foreach (RectTransform t in Object.FindObjectsByType<RectTransform>()) if (t.name.Trim() == name) return true;
+        return false;
+    }
+
+    static List<Step> PhoneMenuScenario() => new List<Step>
+    {
+        Wait(1.2f),
+        BecomePhone(),
+        Wait(0.5f),
+        Capture("menu"),
+        Check("no QUIT on a phone", () => !OnScreen("QuitButton") && OnScreen("StartButton") && OnScreen("PracticeButton")),
+        S("open settings", 2f, () => StepTime > 0.6f, () => Find<MainMenuManager>().settingsPanel.SetActive(true)),
+        Capture("settings"),
+        Check("no RESOLUTION on a phone", () => !OnScreen("DropdownHeader") && Object.FindObjectsByType<SoundSlider>().Length == 4),
+        S("open manual", 2f, () => StepTime > 0.6f, () => Find<ManualManager>().OpenManual()),
+        Capture("manual"),
+        S("close both", 1f, () => { Find<ManualManager>().CloseManual(); Find<MainMenuManager>().settingsPanel.SetActive(false); return true; }),
+        S("open practice", 2f, () => StepTime > 0.6f, () => Find<MainMenuManager>().OnPracticeButton()),
+        Capture("practice"),
+        S("open difficulty", 2f, () => StepTime > 0.6f, () =>
+        {
+            PlayerPrefs.SetInt("BestScore_Easy", 48200);
+            PlayerPrefs.SetInt("BestScore_Normal", 123500);
+            Find<MainMenuManager>().ClosePractice();
+            Find<MainMenuManager>().OnStartButton();
+        }),
+        Capture("difficulty"),
+        S("turn the phone sideways", 2f, () => !Playfield.IsPortrait && StepTime > 0.5f, () =>
+        {
+            Playfield.ScreenSizeOverride = new Vector2Int(Playfield.ScreenSizeOverride.y, Playfield.ScreenSizeOverride.x);
+        }),
+        Capture("side_difficulty"),
+        S("settings sideways", 2f, () => StepTime > 0.6f, () => { Find<MainMenuManager>().CloseDifficulty(); Find<MainMenuManager>().settingsPanel.SetActive(true); }),
+        Capture("side_settings"),
+        S("use the touchscreen", 1f, () => TouchControls.Active, () => { Finger(1, new Vector2(5, 5)); Lift(1, new Vector2(5, 5)); }),
+        S("manual sideways", 2f, () => StepTime > 0.6f, () => Find<ManualManager>().OpenManual()),
+        Capture("side_manual"),
+        S("menu sideways", 2f, () => StepTime > 0.3f, () => { Find<ManualManager>().CloseManual(); Find<MainMenuManager>().settingsPanel.SetActive(false); }),
+        Capture("side_menu"),
+    };
+
+    static List<Step> PhoneStageScenario()
+    {
+        // 화면 가운데 아래쪽에서 밀기 (픽셀)
+        Vector2 at = Vector2.zero;
+        float Moved(Vector2 delta) => delta.magnitude * Playfield.WorldPerPixel * Find<PlayerController>().touchSensitivity;
+        var from = Vector3.zero;
+        return new List<Step>
+        {
+            BecomePhone(),
+            S("story starts", 10f, () => StoryIntroManager.IsPlaying),
+            Wait(1.3f),
+            Capture("story1"),
+            S("tap shows the next picture", 3f, () => Find<StoryIntroManager>().image.sprite.name.Contains("scene_2") && Find<StoryIntroManager>().image.color.a > 0.98f,
+                () => { Finger(1, new Vector2(300, 300)); Lift(1, new Vector2(300, 300)); }),
+            Check("touch mode is on", () => TouchControls.Active),
+            Capture("story2"),
+            S("tap again", 3f, () => Find<StoryIntroManager>().image.sprite.name.Contains("scene_3") && StepTime > 2.4f,
+                () => { Finger(2, new Vector2(300, 300)); Lift(2, new Vector2(300, 300)); }),
+            Capture("story3"),
+            S("SKIP button ends the story", 4f, () => !StoryIntroManager.IsPlaying, () => Tap(TouchButton.Kind.Skip, 3)),
+            S("round title shows", 6f, () => Find<RoundBanner>() != null && Find<RoundBanner>().GetComponent<CanvasGroup>().alpha > 0.99f),
+            Wait(0.2f),
+            Capture("round"),
+            S("hold the enemies back", 1f, () => { Find<EnemySpawner2D>().enabled = Find<ItemSpawner2D>().enabled = false; return true; }),
+            S("a finger is already down when the round starts", 1f, () => TouchControls.Dragging, () => { at = new Vector2(500, 400); Finger(4, at); }),
+            WaitGameplayStart(),
+            Wait(0.4f),
+            S("remember the position", 1f, () => { from = Find<PlayerController>().transform.position; return true; }),
+            S("ship follows the finger", 2f, () => StepTime > 0.5f, () => { at += new Vector2(160, 120); MoveFinger(4, at); }),
+            Check("moved as far as the finger", () => Mathf.Abs(Vector2.Distance(from, Find<PlayerController>().transform.position) - Moved(new Vector2(160, 120))) < 0.05f,
+                () => $"{Vector2.Distance(from, Find<PlayerController>().transform.position):F2} / {Moved(new Vector2(160, 120)):F2}"),
+            S("two fingers slow down", 1f, () => Find<PlayerController>().Focused, () => { from = Find<PlayerController>().transform.position; Finger(5, new Vector2(900, 300)); }),
+            S("drag while slow", 2f, () => StepTime > 0.5f, () => { at += new Vector2(-160, 0); MoveFinger(4, at); }),
+            Check("moved half as far", () => Mathf.Abs(Vector2.Distance(from, Find<PlayerController>().transform.position) - Moved(new Vector2(160, 0)) * 0.5f) < 0.05f,
+                () => $"{Vector2.Distance(from, Find<PlayerController>().transform.position):F2}"),
+            Capture("slow"),
+            S("lift the second finger", 1f, () => !Find<PlayerController>().Focused, () => Lift(5, new Vector2(900, 300))),
+            S("push far past the wall", 2f, () => StepTime > 0.8f, () => { at += new Vector2(-3000, 0); MoveFinger(4, at); }),
+            Check("stopped at the wall", () => Mathf.Abs(Find<PlayerController>().transform.position.x - Playfield.Left - Find<PlayerController>().edgePadding.x) < 0.02f),
+            S("comes off the wall at once", 1f, () => StepTime > 0.3f, () => { from = Find<PlayerController>().transform.position; at += new Vector2(200, 0); MoveFinger(4, at); }),
+            Check("no slack", () => Mathf.Abs(Find<PlayerController>().transform.position.x - from.x - Moved(new Vector2(200, 0))) < 0.05f),
+            S("special button fires while dragging", 2f, () => Find<PlayerShooting>().IsLaserFiring, () => { SetSpecial(true); Tap(TouchButton.Kind.Special, 6); }),
+            Check("the button finger does not steer", () => TouchControls.Dragging && !TouchControls.FocusHeld),
+            Wait(0.5f),
+            Capture("laser"),
+            S("laser ends", 4f, () => !Find<PlayerShooting>().IsLaserFiring),
+            S("special button without lightning does nothing", 1f, () => StepTime > 0.3f && !Find<PlayerShooting>().IsLaserFiring, () => Tap(TouchButton.Kind.Special, 7)),
+            S("enemies on", 1f, () => { MakePlayerTough(); Find<EnemySpawner2D>().enabled = true; SetSpecial(true); return true; }),
+            S("fight", 6f, () => { SteerPlayerUnderEnemy(); return StepTime > 4.5f; }),
+            Capture("combat"),
+            S("pause button", 2f, () => PauseManager.IsPaused && StepTime > 0.5f, () => Tap(TouchButton.Kind.Pause, 8)),
+            Capture("pause"),
+            S("tapping the hidden buttons while paused does nothing", 1f, () => StepTime > 0.3f && PauseManager.IsPaused && !Find<PlayerShooting>().IsLaserFiring, () => Tap(TouchButton.Kind.Special, 9)),
+            S("resume", 2f, () => !PauseManager.IsPaused, () => Find<PauseManager>().ResumeGame()),
+            S("hiding the web page pauses", 1f, () => PauseManager.IsPaused, () => GameObject.Find("TouchControls").SendMessage("OnPageHidden")),
+            S("resume again", 2f, () => !PauseManager.IsPaused, () => Find<PauseManager>().ResumeGame()),
+            S("a key hides the touch buttons", 1f, () => !TouchControls.Active && !OnScreen("PauseButton"), () => Press(Key.LeftShift)),
+            S("a new touch brings them back", 1f, () => TouchControls.Active && OnScreen("PauseButton"), () => { Lift(4, at); Finger(10, at); }),
+            Wait(0.2f),
+            Check("a quick re-touch counts as one finger", () => TouchControls.Dragging && !Find<PlayerController>().Focused,
+                () => $"dragging={TouchControls.Dragging}, two fingers={TouchControls.FocusHeld}, slow={Find<PlayerController>().Focused}"),
+            S("turn sideways", 2f, () => !Playfield.IsPortrait && StepTime > 0.5f, () => Playfield.ScreenSizeOverride = new Vector2Int(Playfield.ScreenSizeOverride.y, Playfield.ScreenSizeOverride.x)),
+            Capture("side_combat"),
+            S("pause sideways", 2f, () => PauseManager.IsPaused && StepTime > 0.5f, () => Tap(TouchButton.Kind.Pause, 11)),
+            S("turn back", 2f, () => Playfield.IsPortrait && StepTime > 0.4f, () =>
+            {
+                Find<PauseManager>().ResumeGame();
+                Playfield.ScreenSizeOverride = new Vector2Int(Playfield.ScreenSizeOverride.y, Playfield.ScreenSizeOverride.x);
+            }),
+            S("weapon choice", 8f, () => WeaponSelect.Current != null && WeaponSelect.Current.CanPick && StepTime > 1f, () => Object.FindAnyObjectByType<GameManager>().StartCoroutine(WeaponSelect.Choose(Find<PlayerShooting>()))),
+            Capture("weapon_select"),
+            S("special button does not pick a card", 1f, () => StepTime > 0.3f && WeaponSelect.Current != null, () => Tap(TouchButton.Kind.Special, 12)),
+            S("pick", 3f, () => WeaponSelect.Current == null, () => WeaponSelect.Current.Pick(1)),
+            S("game over", 6f, () => GameOverManager.IsShowing && StepTime > 3f, () => { vars.Remove("keepAlive"); Find<PlayerHealth>().Kill(); }),
+            Wait(1.5f),
+            Capture("gameover"),
+        };
+    }
+
+    static List<Step> PhoneBossScenario() => new List<Step>
+    {
+        BecomePhone(),
+        S("touch", 1f, () => TouchControls.Active, () => Finger(1, new Vector2(500, 300))),
+        S("warning", 12f, () => Find<BossWarning>() != null && Find<BossWarning>().GetComponent<CanvasGroup>().alpha > 0.95f),
+        Capture("warning"),
+        WaitGameplayStart(),
+        S("spell card", 12f, () => { MakePlayerTough(); return SpellCard.Current != null && StepTime > 4f; }),
+        Capture("boss"),
+        S("message", 2f, () => StepTime > 0.5f, () => SpellHud.Message("SPELL BREAK!", "NO MISS BONUS  +12345", new Color(1f, 0.85f, 0.35f))),
+        Capture("message"),
+        S("defeat the boss", 40f, () =>
+        {
+            Boss boss = Find<Boss>();
+            if (boss != null && !BossGameManager.IsBossDefeated) boss.TakeDamage(40);
+            return EndingStoryManager.IsPlaying;
+        }),
+        Wait(2.2f),
+        Capture("ending1"),
+        S("tap to the last picture", 12f, () =>
+        {
+            if (Time.frameCount % 20 == 0) { int id = Time.frameCount; Finger(id, new Vector2(300, 300)); Lift(id, new Vector2(300, 300)); }
+            return Find<EndingStoryManager>().image.sprite.name.Contains("scene_3") && Find<EndingStoryManager>().image.color.a > 0.98f;
+        }),
+        Capture("ending3"),
+        S("SKIP", 6f, () => ClearUIManager.IsShowing, () => Tap(TouchButton.Kind.Skip, 100001)),
+        Wait(3f),
+        Capture("clear"),
     };
 
     static string SelectedName()

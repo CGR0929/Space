@@ -61,8 +61,14 @@ public class PauseManager : MonoBehaviour
     private void OnApplicationFocus(bool hasFocus)
     {
 #if !UNITY_EDITOR
-        if (!hasFocus && !IsPaused && CanPause && pausePanel != null && settingsPanel != null) PauseGame();
+        if (!hasFocus) AutoPause();
 #endif
+    }
+
+    /// <summary>게임을 안 보고 있을 때의 일시정지 (지금 멈출 수 있는 때만)</summary>
+    public void AutoPause()
+    {
+        if (!IsPaused && CanPause && pausePanel != null && settingsPanel != null) PauseGame();
     }
 
     public void PauseGame()

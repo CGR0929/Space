@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// 게임 전체에서 쓰는 입력을 한곳에서 읽는다 (새 Input System, 키보드 + 게임패드).
+/// 게임 전체에서 쓰는 입력을 한곳에서 읽는다 (새 Input System, 키보드 + 게임패드 + 터치).
 /// 프로젝트 액션(InputSystem_Actions)의 Player 맵을 사용하고,
 /// 액션이 없을 때는 같은 바인딩으로 만든 기본 액션을 쓴다.
 ///
@@ -13,6 +13,7 @@ using UnityEngine.InputSystem;
 ///   뒤로      : Esc / B(East)
 ///   스토리 넘기기 : Space / Enter / 마우스 왼쪽 / A
 ///   스토리 건너뛰기 : Esc / Start
+///   터치는 TouchControls가 읽는다 (기체를 끄는 거리는 PlayerController가 직접 씀)
 /// </summary>
 public static class GameInput
 {
@@ -87,13 +88,13 @@ public static class GameInput
     }
 
     /// <summary>저속 이동 키를 누르고 있는지 (촘촘한 탄막을 빠져나갈 때)</summary>
-    public static bool FocusHeld { get { Ensure(); return focus.IsPressed(); } }
+    public static bool FocusHeld { get { Ensure(); return focus.IsPressed() || TouchControls.FocusHeld; } }
 
-    public static bool SpecialPressed { get { Ensure(); return special.WasPressedThisFrame(); } }
-    public static bool PausePressed { get { Ensure(); return pause.WasPressedThisFrame(); } }
+    public static bool SpecialPressed { get { Ensure(); return special.WasPressedThisFrame() || TouchControls.SpecialPressed; } }
+    public static bool PausePressed { get { Ensure(); return pause.WasPressedThisFrame() || TouchControls.PausePressed; } }
     public static bool BackPressed { get { Ensure(); return back.WasPressedThisFrame(); } }
-    public static bool AdvancePressed { get { Ensure(); return advance.WasPressedThisFrame(); } }
-    public static bool SkipPressed { get { Ensure(); return skip.WasPressedThisFrame(); } }
+    public static bool AdvancePressed { get { Ensure(); return advance.WasPressedThisFrame() || TouchControls.Tapped; } }
+    public static bool SkipPressed { get { Ensure(); return skip.WasPressedThisFrame() || TouchControls.SkipPressed; } }
 
     /// <summary>메뉴에서 방향 입력이 새로 들어왔는지 (선택된 버튼이 없을 때 첫 버튼을 고르는 데 사용)</summary>
     public static bool NavigatePressed

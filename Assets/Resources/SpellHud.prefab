@@ -489,6 +489,7 @@ GameObject:
   - component: {fileID: 2516943747481765579}
   - component: {fileID: 7153446470818719266}
   - component: {fileID: 7571444071156126579}
+  - component: {fileID: 8164454413388893862}
   m_Layer: 5
   m_Name: SpellHud
   m_TagString: Untagged
@@ -590,6 +591,23 @@ MonoBehaviour:
   hurryColor: {r: 1, g: 0.4, b: 0.35, a: 1}
   bonusColor: {r: 1, g: 0.85, b: 0.45, a: 1}
   failedColor: {r: 0.55, g: 0.58, b: 0.68, a: 1}
+--- !u!114 &8164454413388893862
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3925571329645893694}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac67d50f1259f4d4a87a11ac5a7ef65c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScreenLayout
+  portraitSize: {x: 1440, y: 2560}
+  fitLandscape: 0
+  playfieldUnits: 1080
+  panelUnits: 0
+  items: []
 --- !u!1 &4565734309904283703
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,0 +1,90 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+/// <summary>
+/// 모바일 웹 빌드 (아이폰·안드로이드·PC 브라우저). 메뉴 Space → Build Web, 또는 배치 모드:
+///   Unity.exe -batchmode -projectPath . -buildTarget WebGL -executeMethod BuildWeb.Run
+/// ../Builds/SpaceWeb 에 만들며, 이 폴더를 통째로 웹 호스팅에 올리면 된다. (BUILD_WEB_DIR 로 위치 변경)
+/// </summary>
+public static class BuildWeb
+{
+    static string OutputDir
+    {
+        get
+        {
+            string dir = Environment.GetEnvironmentVariable("BUILD_WEB_DIR");
+            return Path.GetFullPath(string.IsNullOrEmpty(dir) ? Path.Combine(Application.dataPath, "../../Builds/SpaceWeb") : dir);
+        }
+    }
+
+    [MenuItem("Space/Build Web (Mobile)")]
+    public static void BuildFromMenu()
+    {
+        if (Build()) EditorUtility.RevealInFinder(Path.Combine(OutputDir, "index.html"));
+    }
+
+    /// <summary>배치 모드 진입점 (성공 0, 실패 1로 종료)</summary>
+    public static void Run()
+    {
+        bool ok;
+        try
+        {
+            ok = Build();
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[BUILD] failed: " + e);
+            ok = false;
+        }
+        EditorApplication.Exit(ok ? 0 : 1);
+    }
+
+    static void ApplyWebSettings()
+    {
+        BuildWindows.ApplyPlayerSettings();
+
+        PlayerSettings.WebGL.template = "PROJECT:Space";
+        // 압축은 하되, 서버가 압축 헤더를 보내지 않는 곳(GitHub Pages 등)에서도 열리게 함
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+        PlayerSettings.WebGL.decompressionFallback = true;
+        PlayerSettings.WebGL.dataCaching = true;
+        PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+        PlayerSettings.WebGL.nameFilesAsHashes = true;   // 새 버전을 올렸을 때 예전 파일이 캐시에서 섞이지 않게
+        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
+        PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, Il2CppCodeGeneration.OptimizeSize);
+
+        // 폰 GPU가 바로 읽는 압축 형식
+        EditorUserBuildSettings.webGLBuildSubtarget = WebGLTextureSubtarget.ASTC;
+        AssetDatabase.SaveAssets();
+    }
+
+    static bool Build()
+    {
+        ApplyWebSettings();
+
+        string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+        if (scenes.Length == 0) throw new Exception("빌드할 씬이 없습니다 (Build Settings 확인)");
+
+        if (Directory.Exists(OutputDir)) Directory.Delete(OutputDir, true);
+        Directory.CreateDirectory(OutputDir);
+
+        BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = scenes,
+            locationPathName = OutputDir,
+            target = BuildTarget.WebGL,
+            targetGroup = BuildTargetGroup.WebGL,
+            options = BuildOptions.None,
+        });
+        BuildSummary s = report.summary;
+        long size = Directory.GetFiles(OutputDir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        Debug.Log($"[BUILD] web result={s.result} download={size / (1024f * 1024f):F1}MB time={s.totalTime.TotalSeconds:F0}s " +
+                  $"errors={s.totalErrors} warnings={s.totalWarnings} path={OutputDir}");
+        return s.result == BuildResult.Succeeded;
+    }
+}

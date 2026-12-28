@@ -389,8 +389,8 @@ def key(cv, x, y, w, h, label):
         font.draw(cv, label, x + w / 2, y + (h - 3 - 9) // 2, glow_r=2, glow_a=.4)
 
 
-def manual():
-    """위: 조작 (이동·필살기·일시정지), 가운데: 아이템, 아래: 알아 두면 좋은 것 (한글)"""
+def manual(touch=False):
+    """위: 조작 (이동·필살기·일시정지), 가운데: 아이템, 아래: 알아 두면 좋은 것 (한글). touch면 조작을 손가락 그림으로"""
     C, I, T = 114, 56, 50          # 칸 높이: 조작, 아이템, 설명
     H = C + I + T + 8
     cv = Canvas(440, H)
@@ -402,20 +402,30 @@ def manual():
         font.draw(cv, t, cx, 9, size=2, glow_r=4, glow_a=.55)
         for x in range(cx - 48, cx + 49):
             cv.blend(x, 31, th['line'], 1 - abs(x - cx) / 50)
-    # 이동: WASD + 방향키
-    for lab, dx, dy in (('W', 0, 0), ('A', -20, 20), ('S', 0, 20), ('D', 20, 20)):
-        key(cv, 74 - 30 + dx - 10, 36 + dy, 19, 19, lab)
-    for lab, dx, dy in (('^', 0, 0), ('<', -20, 20), ('v', 0, 20), ('>', 20, 20)):
-        key(cv, 74 + 31 + dx - 9, 36 + dy, 19, 19, lab)
-    key(cv, 74 - 58, 78, 50, 17, 'SHIFT')
-    font.draw(cv, 'SLOW', 74 + 27, 81, glow_r=2, glow_a=.4)
-    font.draw(cv, 'PAD L-STICK / LB', 74, 99, style=font.ICE, glow_r=2, glow_a=.35)
-    # 필살기 (번개 아이콘은 Power 오브젝트가 위에 놓임)
-    key(cv, 220 - 48, 74, 96, 19, 'SPACE')
-    font.draw(cv, 'PAD A', 220, 99, style=font.ICE, glow_r=2, glow_a=.35)
-    # 일시정지
-    key(cv, 366 - 22, 52, 44, 24, 'ESC')
-    font.draw(cv, 'PAD START', 366, 99, style=font.ICE, glow_r=2, glow_a=.35)
+    if touch:
+        drag_icon(cv, 74, 54)
+        ko(cv, 'touchmove', 74, 82, hx('ffe2b8'))
+        ko(cv, 'touchslow', 74, 97, hx('bfe6ff'))
+        hand(cv, 224, 66)            # 번개 아이콘은 Power 오브젝트가 위에 놓임
+        ko(cv, 'touchlaser', 220, 97, hx('ffe2b8'))
+        pause_mark(cv, 366, 52)
+        hand(cv, 370, 62)
+        ko(cv, 'touchpause', 366, 97, hx('ffe2b8'))
+    else:
+        # 이동: WASD + 방향키
+        for lab, dx, dy in (('W', 0, 0), ('A', -20, 20), ('S', 0, 20), ('D', 20, 20)):
+            key(cv, 74 - 30 + dx - 10, 36 + dy, 19, 19, lab)
+        for lab, dx, dy in (('^', 0, 0), ('<', -20, 20), ('v', 0, 20), ('>', 20, 20)):
+            key(cv, 74 + 31 + dx - 9, 36 + dy, 19, 19, lab)
+        key(cv, 74 - 58, 78, 50, 17, 'SHIFT')
+        font.draw(cv, 'SLOW', 74 + 27, 81, glow_r=2, glow_a=.4)
+        font.draw(cv, 'PAD L-STICK / LB', 74, 99, style=font.ICE, glow_r=2, glow_a=.35)
+        # 필살기 (번개 아이콘은 Power 오브젝트가 위에 놓임)
+        key(cv, 220 - 48, 74, 96, 19, 'SPACE')
+        font.draw(cv, 'PAD A', 220, 99, style=font.ICE, glow_r=2, glow_a=.35)
+        # 일시정지
+        key(cv, 366 - 22, 52, 44, 24, 'ESC')
+        font.draw(cv, 'PAD START', 366, 99, style=font.ICE, glow_r=2, glow_a=.35)
     # 아이템 줄
     y0 = C + 4
     frame(cv, 430, I, 9, box, x0=5, y0=y0, rim=5)
@@ -431,7 +441,158 @@ def manual():
     return cv
 
 
+HAND = ("....##......", "...#oo#.....", "...#oo#.....", "...#oo#.....", "...#oo###...", "...#oo#oo##.", ".###oo#oo#o#",
+        "#oo#ooooooo#", "#oooooooooo#", ".#ooooooooo#", "..#oooooooo#", "..#ooooooo#.", "...########.")
+
+
+def hand(cv, x, y, s=2):
+    """(x, y)를 손가락 끝으로 짚는 손"""
+    for j, row in enumerate(HAND):
+        for i, ch in enumerate(row):
+            if ch == '.':
+                continue
+            c = hx('3a1406') if ch == '#' else mix(hx('fff6e6'), hx('ffb878'), j / len(HAND))
+            for yy in range(s):
+                for xx in range(s):
+                    cv.set(x + (i - 5) * s + xx, y + j * s + yy, c)
+
+
+def drag_icon(cv, x, y, r=20):
+    """손가락으로 밀기: 네 방향 화살표 가운데의 손"""
+    glow(cv, x, y, r + 8, hx('ffa51e'), .35, 1.6, steps=5)
+    for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+        for i in range(6):
+            for j in range(-i, i + 1):
+                k = r - i
+                cv.set(x + dx * k + (j if dx == 0 else 0), y + dy * k + (j if dy == 0 else 0), font.FLAME[0][1 + i // 2])
+    hand(cv, x, y - 6)
+
+
+def pause_mark(cv, x, y, w=5, h=20, gap=4, col='ffb02a'):
+    for x0 in (x - gap - w, x + gap):
+        for yy in range(h):
+            for xx in range(w):
+                cv.set(x0 + xx, y - h // 2 + yy, mix(hx('ffe9a8'), hx(col), yy / h))
+
+
+def pause_button():
+    """화면 구석의 일시정지 버튼 (터치용)"""
+    cv = Canvas(42, 42)
+    frame(cv, 42, 42, 10, THEME['orange'])
+    pause_mark(cv, 21, 21)
+    return cv
+
+
+# ───── 세로 화면 (폰) ─────
+TW, TH = 480, 840      # 가장 긴 폰과 태블릿까지 덮는 크기. 어떤 폰에서도 보이는 부분은 가운데 360×640
+
+
+def tall_sky(seed=301, rmp=WINE, warm=.8, meteors=5):
+    """세로 화면 패널의 배경. 제목은 따로 얹는다"""
+    cv = Canvas(TW, TH)
+    nebula(cv, rmp, seed, 240, -.04, diag=.3, contrast=1.7)
+    stars(cv, seed + 3, 560, 44, 0, warm=warm)
+    r = random.Random(seed + 5)
+    for _ in range(meteors):
+        meteor(cv, r.randrange(110, 380), r.randrange(160, 760), r.randrange(28, 52))
+    for x, y, k in ((372, 132, 13), (92, 420, 7), (396, 566, 8), (150, 704, 6)):
+        sparkle(cv, x, y, k, STAR_WARM)
+    return cv
+
+
+def tall_menu():
+    """세로 화면 메인 메뉴: 제목과 버튼 사이에 은하"""
+    cv = Canvas(TW, TH)
+    nebula(cv, NAVY, 11, 220, .02, contrast=2.3)
+    n = Noise(31, TW, TH, 130, 5)
+    cols = (hx('1a1650'), hx('2a2170'), hx('3c2f8c'), hx('2f58b0'))
+    for y in range(TH):
+        for x in range(TW):
+            d = x / TW * .75 + y / TH * 1.1 - .95
+            v = math.exp(-((d + .3) / .17) ** 2) * n.at(x, y) + .7 * math.exp(-((d - .42) / .15) ** 2) * n.at(x + 180, y + 80)
+            k = step(min(.99, v * 1.15), 5, x, y, .9)
+            if k:
+                cv.blend(x, y, cols[k - 1], .30 + .1 * k)
+    stars(cv, 4, 900, 70, 0, warm=.5)
+    galaxy(cv, 240, 384, 158, strength=1.12)
+    planet(cv, 118, 150, 34, ramp('4a1a06', '8c3a0a', 'c8640e', 'f08c1c', 'ffb43c', 'ffdc84'), 3, bands=1, glow_c=hx('6a2a08'))
+    planet(cv, 96, 632, 22, ramp('3a0c06', '7a1c0a', 'b8380c', 'ea5c12', 'ff9430', 'ffd07a'), 8, glow_c=hx('5a1a08'))
+    planet(cv, 366, 690, 38, ramp('04142c', '0a2c58', '104c8c', '1a78bc', '3cace0', 'a4e4fa'), 5, bands=1, glow_c=hx('0a3a70'),
+           ring=(((48, 53), (56, 64), (66, 68)), .42, (hx('2a6ea0'), hx('5cb4dc'), hx('3a86b4'))))
+    for x, y, r, p in ((330, 128, 10, STAR_WARM), (398, 226, 8, STAR_COOL), (84, 296, 8, STAR_COOL), (408, 470, 9, STAR_WARM),
+                       (150, 742, 7, STAR_COOL), (200, 60, 9, STAR_WARM), (300, 800, 8, STAR_COOL)):
+        sparkle(cv, x, y, r, p)
+    return cv
+
+
+def tall_manual():
+    """세로 화면 설명서: 손가락 조작 4칸, 아이템 한 줄, 알아 두면 좋은 것"""
+    W, B, I, T = 340, 118, 62, 134
+    cv = Canvas(W, B * 2 + I + T + 18)
+    th = THEME['orange']
+    box = dict(th, rim=hx('1c0a06'), mid=hx('100504'), deep=hx('080202'))
+    for k, (title, key) in enumerate((('MOVE', 'touchmove'), ('SLOW', 'touchslow'), ('LASER', 'touchlaser'), ('PAUSE', 'touchpause'))):
+        x0, y0 = k % 2 * 173, k // 2 * (B + 6)
+        cx = x0 + 83
+        frame(cv, 167, B, 9, box, x0=x0, y0=y0, rim=5)
+        font.draw(cv, title, cx, y0 + 9, size=2, glow_r=4, glow_a=.55)
+        for x in range(cx - 60, cx + 61):
+            cv.blend(x, y0 + 31, th['line'], 1 - abs(x - cx) / 62)
+        if k == 0:
+            drag_icon(cv, cx, y0 + 64)
+        elif k == 1:
+            hand(cv, cx - 18, y0 + 54)
+            hand(cv, cx + 18, y0 + 54)
+            for x in (cx - 18, cx + 18):
+                glow(cv, x, y0 + 54, 11, hx('5cc8ff'), .8, 1.4, steps=4)
+        elif k == 2:
+            icon = turn(items.lightning(), 0, 1.5)
+            cv.paste(icon, cx - 4 - icon.w // 2, y0 + 58 - icon.h // 2)
+            hand(cv, cx + 10, y0 + 62)
+        else:
+            pause_mark(cv, cx, y0 + 56, 6, 26, 5)
+            hand(cv, cx + 8, y0 + 64)
+        ko(cv, key, cx, y0 + 99, hx('ffe2b8') if k != 1 else hx('bfe6ff'))
+    y0 = B * 2 + 12
+    frame(cv, W, I, 9, box, y0=y0, rim=5)
+    big = turn(items.gem(), 0, 1.7)
+    for cx, icon, t in ((46, items.capsule(), 'GUN UP'), (129, items.lightning(), 'LASER'), (212, items.heart_item(), 'LIFE +1'), (295, big, 'SCORE')):
+        cv.paste(icon, cx - icon.w // 2, y0 + 24 - icon.h // 2)
+        font.draw(cv, t, cx, y0 + 45, glow_r=3, glow_a=.45)
+    y0 += I + 6
+    frame(cv, W, T, 9, box, y0=y0, rim=5)
+    for k in range(3):
+        c = hx('ffe2b8') if k != 1 else hx('bfe6ff')
+        ko(cv, f'tip{k + 1}a', W / 2, y0 + 11 + k * 40, c)
+        ko(cv, f'tip{k + 1}b', W / 2, y0 + 27 + k * 40, c)
+    return cv
+
+
+def widen(cv, theme):
+    """세로로 긴 카드(172×204)를 세로 화면용 가로 카드(340×144)로: 그림은 왼쪽, 글은 오른쪽"""
+    th = THEME[theme]
+    w, h = 340, 144
+    bare = Canvas(cv.w, cv.h)
+    frame(bare, cv.w, cv.h, 14, th, rim=7)
+    out = Canvas(w, h)
+    frame(out, w, h, 14, th, rim=7)
+
+    def lift(x0, y0, x1, y1, tx, ty):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                if cv.get(x, y) != bare.get(x, y):
+                    out.set(tx + x - x0, ty + y - y0, cv.get(x, y))
+
+    lift(9, 9, 163, 113, 12, 20)
+    lift(6, 121, 166, 199, 174, 33)
+    for y in range(14, h - 14):
+        a = 1 - abs(y - h / 2) / (h / 2 - 12)
+        out.blend(171, y, th['line'], min(1, a * 1.6))
+    return out
+
+
 # ───── 난이도 카드 ─────
+CARD_THEMES = ('ice', 'orange', 'crimson')
 def card(level):
     name, theme, hearts, ship, sc, desc = (
         ('EASY', 'ice', 4, 'fighter', 1.0, ('easy1', 'easy2')),
