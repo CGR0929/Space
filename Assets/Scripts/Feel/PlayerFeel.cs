@@ -30,6 +30,9 @@ public class PlayerFeel : MonoBehaviour
     public float muzzleSize = 0.6f;
     public float muzzleTime = 0.07f;
 
+    /// <summary>기체 그림이 뒤로 밀린 거리 (월드 단위, 레이저 반동)</summary>
+    public float Recoil { get; set; }
+
     private PlayerController controller;
     private PlayerShooting shooting;
     private PlayerHealth health;
@@ -80,7 +83,7 @@ public class PlayerFeel : MonoBehaviour
             visual.localScale = new Vector3(visualBaseScale.x, visualBaseScale.y * squeeze, visualBaseScale.z);
 
             float scale = Mathf.Max(0.0001f, transform.lossyScale.x);
-            float bob = Mathf.Sin(Time.time * bobSpeed) * bobAmount / scale;
+            float bob = (Mathf.Sin(Time.time * bobSpeed) * bobAmount - Recoil) / scale;
             visual.localPosition = new Vector3(bob, 0f, 0f); // 로컬 x = 기체 앞쪽
         }
 

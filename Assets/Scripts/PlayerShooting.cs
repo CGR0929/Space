@@ -35,6 +35,7 @@ public class PlayerShooting : MonoBehaviour
     private float nextFireTime;
     private float dualShotTimer;
     private PlayerSpecialEnergy energy;
+    private LaserBeam laser;
 
     private void Awake()
     {
@@ -52,7 +53,8 @@ public class PlayerShooting : MonoBehaviour
         if (Time.timeScale == 0f || GameFlow.InCutscene)
             return;
 
-        HandleNormalFire();
+        // 레이저를 쏘는 동안에는 기본 사격을 멈춤
+        if (laser == null || !laser.IsFiring) HandleNormalFire();
         HandleSpecialFire();
 
         if (dualShotTimer > 0f) dualShotTimer -= Time.deltaTime;
@@ -84,15 +86,15 @@ public class PlayerShooting : MonoBehaviour
 
     private void HandleSpecialFire()
     {
-        if (!IsSpecialReady || !GameInput.SpecialPressed) return;
+        if (!IsSpecialReady || !GameInput.SpecialPressed || laser != null) return;
 
         IsSpecialReady = false;
         if (energy != null) energy.ConsumeEnergy();
 
         if (laserPrefab != null && laserFirePoint != null)
         {
-            GameObject laser = Instantiate(laserPrefab, laserFirePoint.position, laserFirePoint.rotation);
-            if (laser.TryGetComponent(out LaserBeam beam)) beam.follow = laserFirePoint;
+            GameObject go = Instantiate(laserPrefab, laserFirePoint.position, laserFirePoint.rotation);
+            if (go.TryGetComponent(out laser)) laser.Begin(laserFirePoint);
         }
         LaserFired?.Invoke();
     }

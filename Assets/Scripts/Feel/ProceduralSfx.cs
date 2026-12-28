@@ -7,7 +7,7 @@ using UnityEngine;
 public static class ProceduralSfx
 {
     private const int Rate = 44100;
-    private static AudioClip siren, hurt, heartUp, boost, roundClear;
+    private static AudioClip siren, hurt, heartUp, boost, roundClear, laser;
 
     /// <summary>보스 경고음: 두 음을 번갈아 내는 사이렌 (약 2.4초)</summary>
     public static AudioClip Siren
@@ -77,6 +77,39 @@ public static class ProceduralSfx
                 phase += 2f * Mathf.PI * (t < launch ? Mathf.Lerp(60f, 130f, charge) : Mathf.Lerp(190f, 70f, after)) / Rate;
                 float gain = t < launch ? charge * 0.5f : (1f - after) * (1f - after);
                 return (low * 1.3f + Mathf.Sin(phase) * 0.3f) * gain;
+            });
+        }
+    }
+
+    /// <summary>필살기 레이저: 빨려 올라가는 충전음(0.2초) → 묵직한 발사음 → 위로 빠지며 사라짐 (LaserBeam의 시간에 맞춤)</summary>
+    public static AudioClip Laser
+    {
+        get
+        {
+            if (laser != null) return laser;
+            const float fire = 0.2f, release = 1.05f, length = 1.5f;
+            var random = new System.Random(11);
+            float low = 0f, tone = 0f, sub = 0f;
+            return laser = Create("LaserBeam", length, t =>
+            {
+                float noise = (float)random.NextDouble() * 2f - 1f;
+                if (t < fire)
+                {
+                    float c = t / fire;
+                    tone += 2f * Mathf.PI * Mathf.Lerp(260f, 1500f, c * c) / Rate;
+                    low += (noise - low) * 0.25f;
+                    return (Mathf.Sin(tone) * 0.16f + low * 0.12f) * c;
+                }
+
+                float k = t - fire;
+                float hit = Mathf.Exp(-k * 9f);                                        // 쏘는 순간의 타격
+                float end = Mathf.Clamp01((t - release) / (length - release));         // 빠져나가는 구간
+                float gain = Mathf.Clamp01(k * 120f) * (1f - end) * (1f - end);
+                sub += 2f * Mathf.PI * (52f + 120f * hit) / Rate;
+                tone += 2f * Mathf.PI * (196f + 420f * hit + 500f * end + 7f * Mathf.Sin(k * 50f)) / Rate;
+                low += (noise - low) * (0.10f + 0.35f * hit + 0.12f * end);
+                float buzz = Mathf.Sin(tone) + 0.45f * Mathf.Sin(tone * 2.01f) + 0.25f * Mathf.Sin(tone * 3.02f);
+                return (low * (0.75f + 0.6f * hit) + Mathf.Sin(sub) * (0.28f + 0.35f * hit) + buzz * 0.11f) * gain;
             });
         }
     }
