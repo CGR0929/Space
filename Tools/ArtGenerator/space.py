@@ -96,6 +96,25 @@ def planet(cv, cx, cy, r, rmp, seed, bands=0.0, light=(-.55, -.6), glow_c=None, 
     ring_part(True)
 
 
+def rock(cv, cx, cy, r, rmp, seed, alpha=1.0):
+    """소행성: 울퉁불퉁한 돌덩이. 왼쪽 위에서 빛을 받는다"""
+    rnd = random.Random(seed)
+    bumps = [(rnd.uniform(.05, .16), k, rnd.uniform(0, 6.28)) for k in (2, 3, 5, 7)]
+    n = Noise(seed, 64, 64, 9, 3)
+    k = len(rmp)
+    for y in range(int(cy - r * 1.4), int(cy + r * 1.4) + 1):
+        for x in range(int(cx - r * 1.4), int(cx + r * 1.4) + 1):
+            dx, dy = (x + .5 - cx) / r, (y + .5 - cy) / r
+            th = math.atan2(dy, dx)
+            edge = 1 + sum(a * math.sin(f * th + p) for a, f, p in bumps)
+            d = math.hypot(dx, dy) / edge
+            if d > 1:
+                continue
+            z = math.sqrt(max(0, 1 - d * d))
+            l = max(0, -.55 * dx - .6 * dy + .6 * z) + (n.at(int(dx * 22 + 32), int(dy * 22 + 32)) - .5) * .9
+            cv.blend(x, y, rmp[max(0, min(k - 1, int(l * k)))], alpha)
+
+
 def galaxy(cv, cx, cy, R, tilt=-.14, squash=.36, seed=5, strength=1.0):
     """나선 은하 (원본 메뉴 배경의 상징)"""
     n = Noise(seed, 512, 512, 26, 3)

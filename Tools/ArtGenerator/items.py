@@ -126,8 +126,9 @@ def energy():
 
 
 def capsule():
-    """듀얼샷 아이템: 빨강·파랑 반반 캡슐 + 금속 고리 (원본의 두 색 유지)"""
-    w, h = 36, 18
+    """총 강화 아이템: 빨강·파랑 반반 캡슐 (원본의 두 색 유지) + 가운데 금속판의 P 글자"""
+    import font
+    w, h = 40, 20
     cv = Canvas(w, h)
     cy = h / 2
     for y in range(1, h - 1):
@@ -141,19 +142,21 @@ def capsule():
             t = max(0.0, 1 - abs(u + .3) ** 1.4)
             rm = RED if x < w / 2 else BLUE
             cv.set(x, y, rm[max(0, min(5, int(.8 + t * 4.4)))])
-    for x in range(15, 21):      # 가운데 고리
+    for x in range(12, 28):      # 가운데 판
         for y in range(1, h - 1):
             u = (y + .5 - cy) / (cy - 1)
             t = max(0.0, 1 - abs(u + .3) ** 1.4)
-            cv.set(x, y, OUT if x in (15, 20) else STEEL[max(1, min(5, int(1 + t * 4.6)))])
-    # 쌍발 표시: 양쪽에 화살촉
-    for sx, x0, col in ((-1, 10, CREAM[5]), (1, 25, CREAM[5])):
+            cv.set(x, y, OUT if x in (12, 27) else STEEL[max(0, min(3, int(t * 3.6)))])
+    font.draw(cv, 'P', w / 2, 5, glow_r=2, glow_a=.7)
+    # 위쪽 화살촉: 강화
+    for sx, x0 in ((-1, 7), (1, 32)):
         for q in range(3):
-            cv.set(x0 - sx * q, 6 + 2 - q, col)
-            cv.set(x0 - sx * q, 9 + q, col)
-    for x in range(6, 13):
+            for yy in (6, 10):
+                cv.set(x0 - q, yy + q, CREAM[5])
+                cv.set(x0 + q, yy + q, CREAM[5])
+    for x in range(6, 11):
         cv.set(x, 3, RED[5])
-    for x in range(23, 30):
+    for x in range(29, 34):
         cv.set(x, 3, BLUE[5])
     cv.outline()
     return cv

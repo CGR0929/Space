@@ -221,11 +221,16 @@ def panel(title, seed, style=font.FLAME, size=5, ty=72, rmp=WINE, warm=.8, meteo
 
 
 def setting_panel():
-    """설정: 원본에는 슬라이더 이름이 없어 BGM·SFX 글자를 추가"""
-    cv = panel('SETTING', 201, ty=58)
-    font.draw(cv, 'BGM', 0, 138, size=2, left=145, glow_r=4)
-    font.draw(cv, 'SFX', 0, 197, size=2, left=145, glow_r=4)
+    """설정: 원본에는 슬라이더 이름이 없어 글자를 추가 (BGM, 효과음, 음성, 화면 흔들림)"""
+    cv = panel('SETTING', 201, ty=30)
+    for i, t in enumerate(SETTING_ROWS):
+        font.draw(cv, t, 0, SETTING_TOP + SETTING_STEP * i, size=2, left=145, glow_r=4)
     return cv
+
+
+# 설정 줄의 위치 (도트). 슬라이더는 글자 아래 29도트에 놓임 (씬에서 같은 값을 씀)
+SETTING_ROWS = ('BGM', 'SFX', 'VOICE', 'SHAKE')
+SETTING_TOP, SETTING_STEP = 94, 49
 
 
 def round_text(text, size, style=font.FLAME):
@@ -276,31 +281,93 @@ def difficulty_panel():
     return panel('DIFFICULTY', 233, size=4, ty=26, meteors=2, star=(566, 44))
 
 
-def scroll_map(w=1328, h=440, seed=77, features=True):
-    """게임 중 스크롤 배경 (가로축이 화면 세로로 흐름, 네 방향 모두 이어짐)"""
+# 라운드별 스크롤 배경의 색: 바탕, 성운 띠, 별빛(따뜻한 색 비율)
+SKIES = {
+    1: dict(base=('02030b', '03040e', '050714', '070a1c', '0a0f28', '0f1636'), cloud=('140f34', '1b1548', '241a58', '2c2266'), warm=.5),
+    2: dict(base=('010808', '020c0d', '041214', '06191c', '092327', '0d2f33'), cloud=('06282c', '0a3a3c', '0e4a48', '145c54'), warm=.25),
+    3: dict(base=('090305', '0d0408', '14060b', '1d0910', '290d16', '38121c'), cloud=('34101e', '481626', '5c1e2a', '70302a'), warm=.8),
+    4: dict(base=('050102', '080204', '0e0306', '160408', '20060a', '2e080c'), cloud=('2a060a', '3c080c', '520c0e', '6a1610'), warm=.95),
+}
+
+
+def scroll_map(w=1328, h=440, seed=77, features=True, sky=1):
+    """게임 중 스크롤 배경 (가로축이 화면 세로로 흐름, 네 방향 모두 이어짐). sky = 라운드 번호(4는 보스)"""
+    th = SKIES[sky]
     cv = Canvas(w, h)
-    nebula(cv, ramp('02030b', '03040e', '050714', '070a1c', '0a0f28', '0f1636'), seed, 210, -.02, contrast=1.9)
+    nebula(cv, ramp(*th['base']), seed, 210, -.02, contrast=1.9)
     if features:
         n = Noise(seed + 50, w, h, 160, 4)
+        cloud = [hx(c) for c in th['cloud']]
+        amount = 4.2 if sky == 4 else 3.2
         for y in range(h):
             for x in range(w):
-                v = max(0, n.at(x, y) - .56) * 3.2
+                v = max(0, n.at(x, y) - .56) * amount
                 k = step(min(.99, v), 5, x, y, .9)
                 if k:
-                    cv.blend(x, y, (hx('140f34'), hx('1b1548'), hx('241a58'), hx('2c2266'))[k - 1], .55)
-    stars(cv, seed + 1, 1500, 90, 0, warm=.5, wrap=True, bright=.75)
-    stars(cv, seed + 2, 0, 0, 16 if features else 12, big=(4, 8), warm=.55, wrap=True)
+                    cv.blend(x, y, cloud[k - 1], .55)
+    stars(cv, seed + 1, 1500 if sky < 4 else 1000, 90, 0, warm=th['warm'], wrap=True, bright=.75)
+    stars(cv, seed + 2, 0, 0, 16 if features else 12, big=(4, 8), warm=th['warm'], wrap=True)
     if features:
-        g = Canvas(170, 170)
-        galaxy(g, 85, 85, 78, tilt=1.15, squash=.42, seed=9, strength=.62)
-        cv.paste(g, 250, 40, .55)
-        q = Canvas(90, 90)
-        planet(q, 45, 45, 26, ramp('030a18', '06142c', '0a2244', '10345e', '1a4c7c'), 12, bands=1)
-        cv.paste(q, 860, 300, .8)
-        q = Canvas(60, 60)
-        planet(q, 30, 30, 13, ramp('140604', '2a0e06', '44180a', '64280e', '823c16'), 15)
-        cv.paste(q, 1130, 90, .85)
+        FEATURES[sky](cv)
     return cv
+
+
+def _sky1(cv):
+    """1라운드: 보랏빛 성운 + 은하 + 푸른 행성"""
+    g = Canvas(170, 170)
+    galaxy(g, 85, 85, 78, tilt=1.15, squash=.42, seed=9, strength=.62)
+    cv.paste(g, 250, 40, .55)
+    q = Canvas(90, 90)
+    planet(q, 45, 45, 26, ramp('030a18', '06142c', '0a2244', '10345e', '1a4c7c'), 12, bands=1)
+    cv.paste(q, 860, 300, .8)
+    q = Canvas(60, 60)
+    planet(q, 30, 30, 13, ramp('140604', '2a0e06', '44180a', '64280e', '823c16'), 15)
+    cv.paste(q, 1130, 90, .85)
+
+
+def _sky2(cv):
+    """2라운드: 청록 성운 + 고리 두른 큰 행성 + 얼음 달"""
+    q = Canvas(300, 300)
+    planet(q, 150, 150, 66, ramp('02100f', '041e1c', '08322e', '0e4a42', '166458', '248070'), 21, bands=1,
+           ring=(((84, 92), (96, 108), (112, 116)), 1.2, (hx('0e3c38'), hx('1a5a50'), hx('124640'))))
+    cv.paste(q, 330, 100, .85)
+    q = Canvas(80, 80)
+    planet(q, 40, 40, 20, ramp('0a1418', '14262c', '223c44', '34565e', '4c747a'), 24)
+    cv.paste(q, 900, 60, .8)
+    q = Canvas(50, 50)
+    planet(q, 25, 25, 10, ramp('1a1206', '32240a', '4e3a10', '6c521a'), 27)
+    cv.paste(q, 1120, 330, .85)
+
+
+def _sky3(cv):
+    """3라운드: 붉은 성운 + 용암 행성 + 소행성 지대"""
+    q = Canvas(260, 260)
+    planet(q, 130, 130, 60, ramp('120305', '260608', '46100a', '70200c', '9c3a10', 'c05a18'), 33, glow_c=hx('5a1408'))
+    cv.paste(q, 820, 150, .8)
+    r = random.Random(5)
+    rocks = ramp('0c0608', '1a0e10', '2c181a', '422626', '5c3834')
+    for i in range(46):         # 비스듬한 띠를 따라 흩어진 돌
+        t = r.random()
+        x = 80 + t * 560 + r.uniform(-30, 30)
+        y = 90 + t * 240 + r.gauss(0, 46)
+        s = r.choice((3, 3, 4, 5, 6, 8)) if i > 4 else r.uniform(13, 21)
+        rock(cv, x, max(24, min(cv.h - 24, y)), s, rocks, 100 + i, .9)
+
+
+def _sky4(cv):
+    """보스: 검붉은 폭풍 + 죽어 가는 붉은 별 + 부서진 잔해"""
+    glow(cv, 430, 210, 230, hx('5a0c06'), .55, 1.8, steps=9)
+    q = Canvas(220, 220)
+    planet(q, 110, 110, 74, ramp('1c0202', '3a0604', '5e0c06', '86180a', 'a82c0e'), 41, light=(-.2, -.2), glow_c=hx('5a0a04'))
+    cv.paste(q, 320, 100, .62)
+    r = random.Random(8)
+    rocks = ramp('080304', '140809', '240e0e', '381614', '50221a')
+    for i in range(38):
+        s = r.choice((3, 4, 4, 5, 7)) if i > 5 else r.uniform(12, 20)
+        rock(cv, r.uniform(720, 1290), r.uniform(26, cv.h - 26), s, rocks, 200 + i, .9)
+
+
+FEATURES = {1: _sky1, 2: _sky2, 3: _sky3, 4: _sky4}
 
 
 # ───── 설명서 ─────
@@ -323,11 +390,14 @@ def key(cv, x, y, w, h, label):
 
 
 def manual():
-    cv = Canvas(440, 150)
+    """위: 조작 (이동·필살기·일시정지), 아래: 아이템 (총 강화·필살기·목숨)"""
+    H = 214
+    cv = Canvas(440, H)
     th = THEME['orange']
+    box = dict(th, rim=hx('1c0a06'), mid=hx('100504'), deep=hx('080202'))
     cols = ((74, 'MOVE'), (220, 'POWER'), (366, 'PAUSE'))
     for cx, t in cols:
-        frame(cv, 138, 150, 9, dict(th, rim=hx('1c0a06'), mid=hx('100504'), deep=hx('080202')), x0=cx - 69, rim=5)
+        frame(cv, 138, 134, 9, box, x0=cx - 69, rim=5)
         font.draw(cv, t, cx, 11, size=2, glow_r=4, glow_a=.55)
         for x in range(cx - 48, cx + 49):
             cv.blend(x, 35, th['line'], 1 - abs(x - cx) / 50)
@@ -336,13 +406,18 @@ def manual():
         key(cv, 74 - 30 + dx - 10, 46 + dy, 19, 19, lab)
     for lab, dx, dy in (('^', 0, 0), ('<', -20, 20), ('v', 0, 20), ('>', 20, 20)):
         key(cv, 74 + 31 + dx - 9, 46 + dy, 19, 19, lab)
-    font.draw(cv, 'PAD L-STICK', 74, 116, style=font.ICE, glow_r=2, glow_a=.35)
-    # 필살기 (아이콘은 Power 오브젝트가 위에 놓임)
-    key(cv, 220 - 48, 86, 96, 19, 'SPACE')
-    font.draw(cv, 'PAD A', 220, 116, style=font.ICE, glow_r=2, glow_a=.35)
+    font.draw(cv, 'PAD L-STICK', 74, 112, style=font.ICE, glow_r=2, glow_a=.35)
+    # 필살기 (번개 아이콘은 Power 오브젝트가 위에 놓임)
+    key(cv, 220 - 48, 84, 96, 19, 'SPACE')
+    font.draw(cv, 'PAD A', 220, 112, style=font.ICE, glow_r=2, glow_a=.35)
     # 일시정지
     key(cv, 366 - 22, 58, 44, 24, 'ESC')
-    font.draw(cv, 'PAD START', 366, 116, style=font.ICE, glow_r=2, glow_a=.35)
+    font.draw(cv, 'PAD START', 366, 112, style=font.ICE, glow_r=2, glow_a=.35)
+    # 아이템 줄
+    frame(cv, 430, 66, 9, box, x0=5, y0=H - 66, rim=5)
+    for cx, icon, t in ((80, items.capsule(), 'GUN UP'), (220, items.lightning(), 'LASER'), (360, items.heart_item(), 'LIFE +1')):
+        cv.paste(icon, cx - icon.w // 2, H - 66 + 24 - icon.h // 2)
+        font.draw(cv, t, cx, H - 19, glow_r=3, glow_a=.45)
     return cv
 
 

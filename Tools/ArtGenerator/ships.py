@@ -195,8 +195,111 @@ def boss(p, flame=1.0):
     p.line((0, 36), (0, 80), RED[3], width=1.2)
 
 
-SIZES = {'player': (56, 76), 'fighter': (60, 72), 'bomber': (70, 72), 'boss': (244, 260)}
-FUNCS = {'player': player, 'fighter': fighter, 'bomber': bomber, 'boss': boss}
+GREEN = ramp('04241c', '0a4a30', '128048', '2cc464', '86f08c', 'e6ffd8')
+VIOLET = ramp('1c0834', '3a1268', '6420a8', '9a3ce0', 'cc86ff', 'f4e0ff')
+OLIVE = ramp('1a1a12', '30301e', '4c4a2a', '6e6a3a', '96904e', 'c8c07c')
+
+
+def drone(p, flame=1.0):
+    """편대형: 초록 소형 드론. 외눈 렌즈 + 앞으로 굽은 집게 날개"""
+    if flame > 0:
+        p.flame(0, 9, 6, 9 * flame, FIRE_CYAN)
+    p.poly([(3, -3), (9, -6), (14, -2), (15, 5), (12, 11), (11, 4), (7, 2), (3, 6)], GREEN, 'h', .8, .4, edge=0, mirror=True)
+    p.path([(9, -5), (13, -2), (14, 4)], GREEN[4], mirror=True)
+    p.poly([(12, -9), (14, -7), (14, -1), (11, -2)], STEEL, 'v', .9, .5, edge=0, mirror=True)
+    p.poly([(-3, 5), (3, 5), (2, 10), (-2, 10)], STEEL, 'cyl', .2, .8, edge=0)
+    body = [(0, -12), (3.4, -9), (5.6, -3), (5.4, 3), (3, 7)]
+    p.poly(body + [(-x, y) for x, y in body[::-1]], GREEN, 'cyl', .3, .95, edge=0)
+    p.dot(0, -4, OUT, 3.6)
+    p.dot(0, -4, FIRE_RED[2], 2.7)
+    p.dot(0, -4, FIRE_RED[4], 1.6)
+    p.dot(-.8, -5, FIRE_RED[5])
+    p.line((-2, 3), (2, 3), GREEN[1])
+
+
+def charger(p, flame=1.0):
+    """돌진형: 보라색 창 모양 기체. 뾰족한 충각 + 커다란 엔진"""
+    if flame > 0:
+        p.flame(0, 22, 13, 22 * flame, FIRE_CYAN)
+        p.flame(9, 18, 5, 11 * flame, FIRE_CYAN, mirror=True)
+    # 뒤로 젖힌 칼날 날개
+    p.poly([(5, -4), (10, 2), (20, 20), (21, 28), (15, 24), (9, 18), (5, 16)], VIOLET, 'h', .8, .35, edge=0, mirror=True)
+    p.path([(8, 0), (19, 20), (20, 26)], VIOLET[4], mirror=True)
+    p.poly([(7, 6), (12, 13), (13, 19), (7, 15)], CHAR, 'v', .6, .3, mirror=True)
+    p.poly([(6, -16), (9, -12), (11, 0), (6, 2)], CHAR, 'v', .75, .35, edge=0, mirror=True)
+    p.line((7.6, -11), (9, -2), WHITE[3], mirror=True)
+    # 엔진
+    p.poly([(7, 10), (11.4, 10), (11, 20), (7.4, 20)], STEEL, 'cyl', .25, .85, edge=0, mirror=True)
+    p.poly([(-6, 12), (6, 12), (7, 23), (-7, 23)], STEEL, 'cyl', .2, .9, edge=0)
+    p.line((-6, 19), (6, 19), CYAN[3])
+    # 동체
+    body = [(0, -26), (2.6, -20), (5, -10), (6.4, 2), (6, 12), (4, 17)]
+    p.poly(body + [(-x, y) for x, y in body[::-1]], VIOLET, 'cyl', .22, .92, edge=0)
+    # 충각
+    ram = [(0, -37), (1.4, -31), (3.4, -23), (2.4, -19)]
+    p.poly(ram + [(-x, y) for x, y in ram[::-1]], WHITE, 'cyl', .4, 1.0, edge=0)
+    p.line((0, -35), (0, -24), WHITE[5])
+    # 조종석
+    gl = [(0, -15), (2.6, -10), (2.8, -4), (0, -1)]
+    p.poly(gl + [(-x, y) for x, y in gl[::-1]], ORANGE, 'v', .95, .4, edge=0)
+    p.line((-1, -11), (-1.2, -7), ORANGE[5])
+    for y in (3, 6, 9):
+        p.line((-2, y), (2, y), VIOLET[1])
+    p.dot(4.4, 6, CYAN[4], mirror=True)
+
+
+def heavy(p, flame=1.0):
+    """중장갑형: 넓고 두꺼운 포함. 올리브색 장갑판 + 정면 포 3문"""
+    if flame > 0:
+        p.flame(14, 35, 10, 16 * flame, FIRE_RED, mirror=True)
+        p.flame(27, 31, 8, 12 * flame, FIRE_RED, mirror=True)
+    # 바깥 장갑
+    p.poly([(16, -24), (30, -26), (42, -14), (46, 6), (42, 26), (32, 32), (16, 30)], OLIVE, 'h', .85, .4, edge=0, mirror=True)
+    p.poly([(22, -20), (30, -21), (38, -11), (41, 5), (38, 21), (31, 26), (22, 25)], OLIVE, 'v', .95, .55, edge=1, mirror=True)
+    p.line((24, -4), (40, -4), OLIVE[1], mirror=True)
+    p.line((24, 12), (40, 12), OLIVE[1], mirror=True)
+    p.path([(30, -25), (41, -13), (45, 5)], OLIVE[5], mirror=True)
+    # 위험 표시 줄무늬
+    for i in range(4):
+        p.poly([(24 + i * 4, 0), (26 + i * 4, 0), (24 + i * 4, 8), (22 + i * 4, 8)], ORANGE, 'flat', .7, mirror=True)
+    # 바깥 포
+    p.poly([(28, -40), (34, -40), (35, -18), (27, -18)], STEEL, 'cyl', .25, .95, edge=0, mirror=True)
+    p.poly([(27, -42), (35, -42), (35, -37), (27, -37)], CHAR, 'cyl', .3, .95, edge=0, mirror=True)
+    p.line((29, -30), (33, -30), STEEL[0], mirror=True)
+    # 엔진
+    p.poly([(8, 22), (20, 22), (19, 36), (9, 36)], STEEL, 'cyl', .2, .85, edge=0, mirror=True)
+    p.poly([(23, 24), (31, 24), (30, 33), (24, 33)], STEEL, 'cyl', .2, .8, edge=0, mirror=True)
+    p.line((9, 32), (19, 32), ORANGE[3], mirror=True)
+    # 동체
+    hull = [(6, -34), (12, -28), (17, -12), (18, 10), (14, 26), (6, 31)]
+    p.poly(hull + [(-x, y) for x, y in hull[::-1]], CHAR, 'cyl', .25, .95, edge=0)
+    p.poly([(9, -22), (14, -10), (15, 8), (10, 12)], OLIVE, 'v', .85, .5, edge=0, mirror=True)
+    for x, y in ((12, -9), (13, 5)):
+        p.dot(x, y, OLIVE[5], mirror=True)
+    # 가운데 주포
+    p.poly([(-5, -46), (5, -46), (6, -24), (-6, -24)], STEEL, 'cyl', .2, .98, edge=0)
+    p.poly([(-7, -49), (7, -49), (7, -42), (-7, -42)], CHAR, 'cyl', .3, 1.0, edge=0)
+    p.dot(0, -46, FIRE_RED[2], 2.6)
+    p.dot(0, -46, FIRE_RED[4], 1.4)
+    # 함교 (빨간 눈금 창)
+    p.poly([(-7, -18), (7, -18), (8, -7), (-8, -7)], CHAR, 'v', .3, .1, edge=0)
+    p.poly([(-6, -15), (6, -15), (6.6, -11), (-6.6, -11)], FIRE_RED, 'h', .8, .4)
+    p.line((-4, -14), (-1, -14), FIRE_RED[5])
+    # 원자로
+    p.dot(0, 7, OUT, 7)
+    p.dot(0, 7, STEEL[4], 6)
+    p.dot(0, 7, OUT, 4.8)
+    p.dot(0, 7, ORANGE[2], 4)
+    p.dot(0, 7, ORANGE[4], 2.6)
+    p.dot(-.8, 6, ORANGE[5], 1)
+    p.line((-7, 20), (7, 20), CHAR[1])
+    p.line((-6, 23), (6, 23), ORANGE[2])
+
+
+SIZES = {'player': (56, 76), 'fighter': (60, 72), 'bomber': (70, 72), 'boss': (244, 260),
+         'drone': (36, 44), 'charger': (50, 96), 'heavy': (100, 108)}
+FUNCS = {'player': player, 'fighter': fighter, 'bomber': bomber, 'boss': boss,
+         'drone': drone, 'charger': charger, 'heavy': heavy}
 
 
 def sprite(name, flame=1.0):
@@ -216,4 +319,4 @@ if __name__ == '__main__':
         print(n, s.bbox(), s.w, s.h)
         bg = Canvas(s.w, s.h, hx('10121f'))
         bg.paste(s, 0, 0)
-        bg.save(f'{out}/pv_{n}.png', 12 if n != 'boss' else 4)
+        bg.save(f'{out}/pv_{n}.png', 12 if n not in ('boss', 'heavy') else 4 if n == 'boss' else 8)

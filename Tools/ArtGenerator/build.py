@@ -118,6 +118,9 @@ def do_ships():
     world('InGame/Enemy1.png', center_crop(ships.sprite('fighter', 1).rot_ccw()), .14171904)
     world('InGame/Enemy2.png', center_crop(ships.sprite('bomber', 1).rot_ccw()), .2149)
     world('InGame/Boss.png', center_crop(ships.sprite('boss', 1).rot_ccw()), .55)
+    for name, ship in (('EnemySwarm', 'drone'), ('EnemyCharger', 'charger'), ('EnemyHeavy', 'heavy')):
+        new_meta(SPR + f'InGame/{name}.png', SPR + 'InGame/Enemy1.png')
+        world(f'InGame/{name}.png', center_crop(ships.sprite(ship, 1).rot_ccw()), .2)
 
 
 def do_items():
@@ -158,10 +161,10 @@ def do_ui():
 
 def do_panels():
     flat('Back/SETTINGBACK.png', ui.setting_panel())
-    flat('Back/MenualBack.png', ui.panel('MANUAL', 211))
+    flat('Back/MenualBack.png', ui.panel('MANUAL', 211, ty=22))
     flat('Back/Paused.png', ui.panel('PAUSED', 221))
-    flat('Back/GameOVER.png', ui.panel('GAME OVER', 251, style=font.CRIMSON))
-    flat('Back/Clear.png', ui.panel('CLEAR', 241, size=7, ty=84))
+    flat('Back/GameOVER.png', ui.panel('GAME OVER', 251, style=font.CRIMSON, ty=46))
+    flat('Back/Clear.png', ui.panel('CLEAR', 241, size=7, ty=48))
     flat('Back/DifficultyBack.png', ui.difficulty_panel(), 'Back/SETTINGBACK.png')
     for i in (1, 2, 3):
         smooth(f'Back/Round{i}.png', ui.round_text(f'ROUND {i}', 4))
@@ -177,6 +180,14 @@ def do_maps():
     cv.save(p, 2)
     write_meta(p, cv.w * 2, cv.h * 2, 100, True, wrap=True)
     print('Back/Map.png', cv.w, cv.h)
+    # 2·3라운드와 보스전 배경 (1라운드는 Map.png)
+    for sky, n in ((2, 'MapRound2'), (3, 'MapRound3'), (4, 'MapBoss')):
+        c = ui.scroll_map(seed=77 + sky * 31, sky=sky)
+        q = SPR + f'Back/{n}.png'
+        c.save(q, 2)
+        new_meta(q, p)
+        write_meta(q, c.w * 2, c.h * 2, 100, True, wrap=True)
+        print(f'Back/{n}.png', c.w, c.h)
     for n, s in (('Map1', 177), ('Map2', 277)):
         c = ui.scroll_map(664, 220, s, features=False)
         c.save(SPR + f'Back/{n}.png', 2)
