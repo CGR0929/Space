@@ -27,12 +27,16 @@ public static class BulletPatterns
     /// <summary>난이도에 맞춘 탄 수</summary>
     public static int Scale(int count) => count <= 1 ? count : Difficulty.Scale(count, Difficulty.Settings.bulletCount);
 
-    /// <summary>난이도에 맞춘 조준탄 수. 가운데 탄이 플레이어를 향하도록 홀수를 유지하며 2발씩 조절</summary>
+    /// <summary>
+    /// 난이도에 맞춘 조준탄 수. 가운데 탄이 플레이어를 향하도록 홀수를 유지하며 2발씩 조절.
+    /// 조금만 줄이는 난이도(NORMAL)에서는 7발부터 줄인다
+    /// </summary>
     public static int ScaleOdd(int count)
     {
         float multiplier = Difficulty.Settings.bulletCount;
         if (count <= 1 || Mathf.Approximately(multiplier, 1f)) return count;
-        return Mathf.Max(1, count + (multiplier > 1f ? 2 : -2));
+        if (multiplier > 1f) return count + 2;
+        return multiplier < 0.8f || count >= 7 ? Mathf.Max(1, count - 2) : count;
     }
 
     /// <summary>기체 코앞이라 쏘면 안 되는 자리인지</summary>

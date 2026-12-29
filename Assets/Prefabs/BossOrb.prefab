@@ -135,7 +135,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   speed: 4
-  lifetime: 8
+  lifetime: 14
   damage: 1
 --- !u!58 &4584252016227508031
 CircleCollider2D:

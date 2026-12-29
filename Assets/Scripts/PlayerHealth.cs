@@ -90,8 +90,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         {
             if (shooting != null && !shooting.IsSpecialReady)
             {
-                shooting.EnableSpecialAttack();
                 if (TryGetComponent(out PlayerSpecialEnergy energy)) energy.GainEnergy();
+                else shooting.EnableSpecialAttack();
                 gift = "LASER READY";
             }
             else

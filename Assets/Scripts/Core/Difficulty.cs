@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>게임 난이도</summary>
 public enum DifficultyLevel { Easy, Normal, Hard }
 
-/// <summary>난이도별 목숨 수와 배율 (배율은 Normal = 원래 밸런스, 전부 1)</summary>
+/// <summary>난이도별 목숨 수와 배율 (배율 1 = 프리팹에 적힌 수치 그대로)</summary>
 public class DifficultySettings
 {
     /// <summary>하트(목숨) 수. 시작할 때의 수이자 최대치</summary>
@@ -25,6 +25,8 @@ public class DifficultySettings
     public float bossPause = 1f;
     /// <summary>아이템 등장 간격</summary>
     public float itemInterval = 1f;
+    /// <summary>필살기 하나를 채우는 데 필요한 코인 수</summary>
+    public int coinsForSpecial = 30;
 }
 
 /// <summary>
@@ -37,20 +39,27 @@ public static class Difficulty
 
     private static readonly DifficultySettings[] table =
     {
+        // 탄이 느릴수록 화면에 오래 남아 빽빽해지므로, 탄 속도를 낮춘 만큼 쏘는 간격도 늘려 둔다
         // 쉬움: 탄이 느리고 적게, 적은 약하게, 아이템은 자주
         new DifficultySettings
         {
             hearts = 4, heartChance = 0.4f,
-            bulletSpeed = 0.75f, fireInterval = 1.4f, enemyHealth = 0.7f, enemyMove = 0.8f, spawnInterval = 1.15f,
-            bossHealth = 0.9f, bulletCount = 0.7f, bossPause = 1.35f, itemInterval = 0.7f,
+            bulletSpeed = 0.62f, fireInterval = 1.55f, enemyHealth = 0.7f, enemyMove = 0.8f, spawnInterval = 1.15f,
+            bossHealth = 0.9f, bulletCount = 0.7f, bossPause = 1.55f, itemInterval = 0.7f, coinsForSpecial = 25,
         },
-        new DifficultySettings(),
-        // 어려움: 탄이 빠르고 촘촘하게, 적은 단단하게
+        // 보통: 쉬움과 어려움의 가운데
+        new DifficultySettings
+        {
+            hearts = 3, heartChance = 0.35f,
+            bulletSpeed = 0.74f, fireInterval = 1.3f, enemyHealth = 0.85f, enemyMove = 0.92f, spawnInterval = 1.07f,
+            bossHealth = 0.95f, bulletCount = 0.8f, bossPause = 1.35f, itemInterval = 0.85f, coinsForSpecial = 30,
+        },
+        // 어려움: 탄이 가장 빠르고 촘촘하게, 적은 단단하게
         new DifficultySettings
         {
             hearts = 2, heartChance = 0.35f,
-            bulletSpeed = 1.1f, fireInterval = 0.92f, enemyHealth = 1.1f, enemyMove = 1.15f, spawnInterval = 0.95f,
-            bossHealth = 1.1f, bulletCount = 1.1f, bossPause = 0.9f, itemInterval = 0.95f,
+            bulletSpeed = 0.9f, fireInterval = 1.15f, enemyHealth = 1.1f, enemyMove = 1.15f, spawnInterval = 0.95f,
+            bossHealth = 1.1f, bulletCount = 1f, bossPause = 1.2f, itemInterval = 0.95f, coinsForSpecial = 35,
         },
     };
 

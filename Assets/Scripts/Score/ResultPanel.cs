@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// 클리어·게임 오버 화면의 결과: 점수가 0부터 굴러 올라가고, 최고 기록이면 NEW RECORD가 깜빡인다.
-/// 화면이 켜질 때 최고 점수도 저장한다.
+/// 화면이 켜질 때 최고 점수를 저장하고 온라인 순위표에도 올린다. 순위를 받으면 최고 점수 옆에 보여 준다.
 /// </summary>
 public class ResultPanel : MonoBehaviour
 {
@@ -32,7 +32,13 @@ public class ResultPanel : MonoBehaviour
 
         counted = false;
         scoreText.SetText("0");
-        bestText.SetText("BEST  {0}", best);
+        bestText.text = $"BEST  {best}";
+        // 클리어 화면에만 등급이 있음
+        RankingService.SubmitRun(cleared: rankGroup != null, (result, board) =>
+        {
+            if (this == null || result != RankingService.Result.Ok || !board.HasMe) return;
+            bestText.text = $"BEST  {best}      <color=#FFD35A>RANKING  {board.me.place} / {board.total}</color>";
+        });
         if (detailText != null)
         {
             PlayerHealth player = FindAnyObjectByType<PlayerHealth>(FindObjectsInactive.Include);
@@ -48,6 +54,9 @@ public class ResultPanel : MonoBehaviour
         recordText.alpha = 0f;
         StartCoroutine(Count());
     }
+
+    /// <summary>RANKING 버튼: 온라인 순위표 열기</summary>
+    public void OpenRanking() => RankingScreen.Open();
 
     private IEnumerator Count()
     {

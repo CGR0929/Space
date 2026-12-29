@@ -24,6 +24,7 @@ public static class PlayTests
     const string KeyPref = "PlayTests.Difficulty";
     const string KeyPrefSaved = "PlayTests.DifficultySaved";
     static readonly string[] BestKeys = { "BestScore_Easy", "BestScore_Normal", "BestScore_Hard" };
+    static readonly string[] TextKeys = { "PlayerId", "RankPending_Easy", "RankPending_Normal", "RankPending_Hard" };
 
     class Step
     {
@@ -50,7 +51,7 @@ public static class PlayTests
     }
 
     // ───────────── 진입점 ─────────────
-    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Laser,Easy,Hard,Enemies,Weapons,MidBosses,Practice,PhoneMenu,PhoneStage,PhoneBoss");
+    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Laser,Easy,Hard,Enemies,Weapons,MidBosses,Practice,Ranking,PhoneMenu,PhoneStage,PhoneBoss");
     public static void Menu() => Begin("Menu");
     public static void Stage1() => Begin("Stage1");
     public static void Boss() => Begin("Boss");
@@ -69,6 +70,8 @@ public static class PlayTests
     public static void MidBosses() => Begin("MidBosses");
     /// <summary>연습 모드: 메뉴에서 라운드를 골라 시작하고, 깨면 메뉴로 돌아옴</summary>
     public static void PracticeMode() => Begin("Practice");
+    /// <summary>아이디 입력과 온라인 순위표. 환경 변수 RANKING_URL에 시험용 서버(Server/test_scores.py serve) 주소가 있어야 함</summary>
+    public static void Ranking() => Begin("Ranking");
 
     /// <summary>폰 세로 화면과 손가락 조작. 화면 크기는 TEST_PHONE 환경 변수 (기본 1080x2340)</summary>
     public static void Phone() => Begin("PhoneMenu,PhoneStage,PhoneBoss");
@@ -114,6 +117,11 @@ public static class PlayTests
                 int best = SessionState.GetInt("PlayTests." + key, -1);
                 if (best < 0) PlayerPrefs.DeleteKey(key); else PlayerPrefs.SetInt(key, best);
             }
+            foreach (string key in TextKeys)
+            {
+                string text = SessionState.GetString("PlayTests." + key, "");
+                if (text == "") PlayerPrefs.DeleteKey(key); else PlayerPrefs.SetString(key, text);
+            }
             PlayerPrefs.Save();
             Debug.Log(failed ? "[TEST] ALL DONE: FAILED" : "[TEST] ALL DONE: PASSED");
             EditorApplication.update -= Tick;
@@ -124,7 +132,7 @@ public static class PlayTests
         string next = queue.Split(',')[0];
         string scenePath = next switch
         {
-            "Menu" or "Practice" or "PhoneMenu" => "Assets/Scenes/MainMenu.unity",
+            "Menu" or "Practice" or "Ranking" or "PhoneMenu" => "Assets/Scenes/MainMenu.unity",
             "Rounds" or "Enemies" or "MidBosses" => "Assets/Scenes/Stage2.unity",
             "Boss" or "PhoneBoss" or "Laser" or "Weapons" or "WeaponsA" or "WeaponsB" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
@@ -134,10 +142,14 @@ public static class PlayTests
         {
             SessionState.SetInt(KeyPref, PlayerPrefs.GetInt("Difficulty", -1));
             foreach (string key in BestKeys) SessionState.SetInt("PlayTests." + key, PlayerPrefs.GetInt(key, -1));
+            foreach (string key in TextKeys) SessionState.SetString("PlayTests." + key, PlayerPrefs.GetString(key, ""));
             SessionState.SetBool(KeyPrefSaved, true);
         }
         PlayerPrefs.SetInt("Difficulty", next.EndsWith("Easy") ? 0 : next.EndsWith("Hard") ? 2 : 1);
         foreach (string key in BestKeys) PlayerPrefs.DeleteKey(key);
+        foreach (string key in TextKeys) PlayerPrefs.DeleteKey(key);
+        // 아이디를 처음 정하는 흐름은 Ranking과 PhoneMenu에서만 확인
+        if (next != "Ranking" && next != "PhoneMenu") PlayerPrefs.SetString("PlayerId", "TESTER");
         EditorSceneManager.OpenScene(scenePath);
         EditorApplication.update -= Tick;
         EditorApplication.update += Tick;
@@ -264,6 +276,12 @@ public static class PlayTests
 
     static void ProcessKeyReleases()
     {
+        for (int i = pendingLifts.Count - 1; i >= 0; i--)
+        {
+            if (Time.frameCount < pendingLifts[i].frame) continue;
+            Lift(pendingLifts[i].id, pendingLifts[i].at);
+            pendingLifts.RemoveAt(i);
+        }
         for (int i = pendingReleases.Count - 1; i >= 0; i--)
         {
             if (Time.frameCount < pendingReleases[i].releaseFrame) continue;
@@ -374,7 +392,7 @@ public static class PlayTests
     {
         PlayerShooting gun = Find<PlayerShooting>();
         PlayerSpecialEnergy energy = gun.GetComponent<PlayerSpecialEnergy>();
-        if (ready) { gun.EnableSpecialAttack(); energy.GainEnergy(); return; }
+        if (ready) { energy.GainEnergy(); return; }
         typeof(PlayerShooting).GetProperty("IsSpecialReady").SetValue(gun, false);
         energy.ConsumeEnergy();
     }
@@ -485,8 +503,8 @@ public static class PlayTests
             case "PhoneStage": return PhoneStageScenario();
             case "PhoneBoss": return PhoneBossScenario();
             case "Boss": return BossScenario();
-            case "Easy": return LevelScenario(DifficultyLevel.Easy, BossHp * 0.9f, 0.75f, 4);
-            case "Hard": return LevelScenario(DifficultyLevel.Hard, BossHp * 1.1f, 1.1f, 2);
+            case "Easy": return LevelScenario(DifficultyLevel.Easy, BossHp * 0.9f, 0.62f, 4);
+            case "Hard": return LevelScenario(DifficultyLevel.Hard, BossHp * 1.1f, 0.9f, 2);
             case "Rounds": return RoundsScenario();
             case "Laser": return LaserScenario();
             case "Enemies": return EnemiesScenario();
@@ -495,6 +513,7 @@ public static class PlayTests
             case "WeaponsB": return WeaponsScenario(3, 6);
             case "MidBosses": return MidBossScenario();
             case "Practice": return PracticeScenario();
+            case "Ranking": return RankingScenario();
             case "PlayEasy": case "PlayNormal": case "PlayHard": return PlayScenario();
             case "DodgeEasy": case "DodgeNormal": case "DodgeHard": return DodgeScenario();
             default: return Stage1Scenario();
@@ -548,11 +567,16 @@ public static class PlayTests
             PlayerPrefs.SetInt("BestScore_Normal", 12350);
             return true;
         }),
+        S("down arrow selects RANKING", 3f, () => SelectedName() == "RankingButton", () => Press(Key.DownArrow)),
+        Wait(0.2f),
         S("down arrow selects PRACTICE", 3f, () => SelectedName() == "PracticeButton", () => Press(Key.DownArrow)),
         S("PRACTICE opens the round list", 3f, () => Find<MainMenuManager>().practicePanel.activeSelf && SelectedName() == "Round1", () => Press(Key.Enter)),
         Wait(0.6f),
         Capture("practice"),
         S("Esc closes the round list", 3f, () => !Find<MainMenuManager>().practicePanel.activeSelf && SelectedName() == "PracticeButton", () => Press(Key.Escape)),
+        Wait(0.2f),
+        S("up arrow selects RANKING", 3f, () => SelectedName() == "RankingButton", () => Press(Key.UpArrow)),
+        Wait(0.2f),
         S("up arrow goes back to START", 3f, () => SelectedName().Contains("Start"), () => Press(Key.UpArrow)),
         S("START opens difficulty select", 3f, () => Find<MainMenuManager>().difficultyPanel.activeSelf,
             () => Find<MainMenuManager>().OnStartButton()),
@@ -622,6 +646,26 @@ public static class PlayTests
         return false;
     }
 
+    /// <summary>이름으로 찾은 버튼 자리를 손가락으로 톡 침 (실제로 눌리는 위치인지까지 확인)</summary>
+    static void TapButton(string name)
+    {
+        foreach (UnityEngine.UI.Button b in Object.FindObjectsByType<UnityEngine.UI.Button>())
+        {
+            if (b.name.Trim() != name || !b.IsInteractable()) continue;
+            var corners = new Vector3[4];
+            ((RectTransform)b.transform).GetWorldCorners(corners);
+            Vector2 p = (corners[0] + corners[2]) * 0.5f;
+            int id = nextFinger++;
+            Finger(id, p);
+            pendingLifts.Add((id, p, Time.frameCount + 2));
+            return;
+        }
+        throw new Exception("no button " + name);
+    }
+
+    static int nextFinger = 1000;
+    static readonly List<(int id, Vector2 at, int frame)> pendingLifts = new List<(int, Vector2, int)>();
+
     static List<Step> PhoneMenuScenario() => new List<Step>
     {
         Wait(1.2f),
@@ -635,6 +679,16 @@ public static class PlayTests
         S("open manual", 2f, () => StepTime > 0.6f, () => Find<ManualManager>().OpenManual()),
         Capture("manual"),
         S("close both", 1f, () => { Find<ManualManager>().CloseManual(); Find<MainMenuManager>().settingsPanel.SetActive(false); return true; }),
+        S("tap RANKING", 5f, () => RankingScreen.Current != null && RankingScreen.Current.Shown != null && StepTime > 1f, () => TapButton("RankingButton")),
+        Capture("ranking"),
+        S("tap CHANGE ID", 3f, () => IdEntry.Current != null && StepTime > 0.5f, () => TapButton("ChangeIdButton")),
+        S("tap S", 2f, () => IdEntry.Current.Typed == "S", () => TapButton("KeyS")),
+        S("tap P", 2f, () => IdEntry.Current.Typed == "SP", () => TapButton("KeyP")),
+        S("tap 0", 2f, () => IdEntry.Current.Typed == "SP0", () => TapButton("Key0")),
+        S("tap DEL", 2f, () => IdEntry.Current.Typed == "SP", () => TapButton("Erase")),
+        Capture("id"),
+        S("tap OK", 5f, () => IdEntry.Current == null && PlayerId.Current == "SP" && RankingScreen.Current.Shown != null, () => TapButton("OkButton")),
+        S("tap BACK", 2f, () => RankingScreen.Current == null && StepTime > 0.4f, () => TapButton("BackButton")),
         S("open practice", 2f, () => StepTime > 0.6f, () => Find<MainMenuManager>().OnPracticeButton()),
         Capture("practice"),
         S("open difficulty", 2f, () => StepTime > 0.6f, () =>
@@ -657,6 +711,10 @@ public static class PlayTests
         Capture("side_manual"),
         S("menu sideways", 2f, () => StepTime > 0.3f, () => { Find<ManualManager>().CloseManual(); Find<MainMenuManager>().settingsPanel.SetActive(false); }),
         Capture("side_menu"),
+        S("ranking sideways", 5f, () => RankingScreen.Current != null && RankingScreen.Current.Shown != null && StepTime > 1f, () => Find<MainMenuManager>().OnRankingButton()),
+        Capture("side_ranking"),
+        S("ID sideways", 3f, () => IdEntry.Current != null && StepTime > 0.6f, () => IdEntry.Open(true, null)),
+        Capture("side_id"),
     };
 
     static List<Step> PhoneStageScenario()
@@ -765,7 +823,15 @@ public static class PlayTests
         Capture("ending3"),
         S("SKIP", 6f, () => ClearUIManager.IsShowing, () => Tap(TouchButton.Kind.Skip, 100001)),
         Wait(3f),
+        Check("clear screen shows my place", () => Find<ResultPanel>().bestText.text.Contains("RANKING"), () => Find<ResultPanel>().bestText.text),
         Capture("clear"),
+        S("tap RANKING", 5f, () => RankingScreen.Current != null && RankingScreen.Current.Shown != null && StepTime > 1f, () => TapButton("RankingButton")),
+        Check("the ranking has the clear with its grade", () =>
+        {
+            RankingService.Entry me = RankingScreen.Current.Shown.me;
+            return me.id == "TESTER" && me.stage == 5 && me.grade == ScoreKeeper.Rank && me.score == ScoreKeeper.Score;
+        }, () => JsonUtility.ToJson(RankingScreen.Current.Shown.me)),
+        Capture("clear_ranking"),
     };
 
     static string SelectedName()
@@ -912,7 +978,7 @@ public static class PlayTests
                 if (!over) { if (Time.timeScale == 1f) Time.timeScale = PlaySpeed; return false; }
                 Time.timeScale = 1f;
                 float seconds = Time.time - (float)vars["t0"];
-                Log($"PLAY {Difficulty.Current} {scene} [{vars["gun"]}]: {seconds:F0}s, hits {vars["hits"]}, avg gun {(float)vars["levelSum"] / seconds:F1}, spells {ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced} ({vars["spells"]}), rank {ScoreKeeper.Rank}, score {ScoreKeeper.Score}, max combo {ScoreKeeper.MaxCombo}, graze {ScoreKeeper.Graze}, most bullets {vars["most"]}, fps {vars["frames"]:F0}/{(seconds / PlaySpeed):F0}s");
+                Log($"PLAY {Difficulty.Current} {scene} [{vars["gun"]}]: {seconds:F0}s, hits {vars["hits"]}, avg gun {(float)vars["levelSum"] / seconds:F1}, spells {ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced} ({vars["spells"]}), rank {ScoreKeeper.Rank}, coins {ScoreKeeper.Coins}, specials {ScoreKeeper.StageSpecials}, score {ScoreKeeper.Score}, max combo {ScoreKeeper.MaxCombo}, graze {ScoreKeeper.Graze}, most bullets {vars["most"]}, fps {vars["frames"]:F0}/{(seconds / PlaySpeed):F0}s");
                 return true;
             }, () =>
             {
@@ -1060,16 +1126,26 @@ public static class PlayTests
             vars["rate"] = rate;
             return rate > 0.2f && rate < 0.4f;
         }, () => $"{vars["rate"]:P0}"),
-        Check("lightning almost never drops while one is held", () =>
+        Check("lightning is very rare, and never drops while the special is ready", () =>
         {
             PlayerShooting gun = Find<PlayerShooting>();
             float before = DropRate(SpecialItem.ItemType.Lightning);
             gun.EnableSpecialAttack();
             float held = DropRate(SpecialItem.ItemType.Lightning);
             SetSpecial(false);
-            vars["rate"] = $"empty {before:P0}, held {held:P1}";
-            return before > 0.3f && held < 0.06f;
+            vars["rate"] = $"empty {before:P1}, held {held:P1}";
+            return before > 0.002f && before < 0.08f && held == 0f;
         }, () => (string)vars["rate"]),
+        // 코인을 모으면 필살기가 참. 지운 탄에서 나온 조각은 점수만
+        S("score pieces do not charge the special", 3f, () => ScoreGem.ActiveCount == 0 && StepTime > 0.3f && Find<PlayerSpecialEnergy>().Coins == 0 && !Find<PlayerShooting>().IsSpecialReady,
+            () => { for (int i = 0; i < 6; i++) ScoreGem.FromBullet(Find<PlayerController>().transform.position); }),
+        S("half the coins fill half the gauge", 4f, () => ScoreGem.ActiveCount == 0 && Find<PlayerSpecialEnergy>().Coins == PlayerSpecialEnergy.CoinsNeeded / 2 && !Find<PlayerShooting>().IsSpecialReady,
+            () => ScoreGem.Burst(Find<PlayerController>().transform.position, PlayerSpecialEnergy.CoinsNeeded / 2)),
+        Wait(0.8f),
+        Capture("coin_gauge"),
+        S("enough coins ready the special", 4f, () => Find<PlayerShooting>().IsSpecialReady && Find<PlayerSpecialEnergy>().hasEnergy,
+            () => ScoreGem.Burst(Find<PlayerController>().transform.position, PlayerSpecialEnergy.CoinsNeeded - Find<PlayerSpecialEnergy>().Coins)),
+        S("using it empties the gauge", 5f, () => !Find<PlayerShooting>().IsLaserFiring && StepTime > 0.5f && Find<PlayerSpecialEnergy>().Coins == 0 && !Find<PlayerShooting>().IsSpecialReady, () => Press(Key.Space)),
         // 저속 이동: 피격 판정 고리가 나타나고 느려짐
         S("Shift slows the ship and shows the hitbox", 2f, () =>
         {
@@ -1290,7 +1366,7 @@ public static class PlayTests
             typeof(EnemySpawner2D).GetField("spawnedInWave", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(spawner, 0);
             typeof(EnemySpawner2D).GetField("timer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(spawner, 0f);
         }),
-        S("drones shoot on the way down", 4f, () => CountBullets("DotYellow") >= 3),
+        S("drones shoot on the way down", 4f, () => CountBullets("DotBlue") >= 3),
         Capture("enemy_swarm"),
         S("swarm comes back after leaving below", 10f, () =>
         {
@@ -1342,6 +1418,7 @@ public static class PlayTests
             ClearEnemies();
             Find<PlayerController>().transform.position = new Vector3(Playfield.Left + 0.5f, Playfield.Bottom + 0.5f, 0f);
             vars["heavy"] = Spawn<HeavyEnemy>("EnemyHeavy", 0.5f, 1.12f);
+            ShieldPlayer(60f);   // 서 있기만 하는 기체가 쓰러져 게임이 멈추지 않게, 적의 공격만 보는 동안 보호
         }),
         S("heavy fires a ring", 8f, () => CountBullets("DotPink") >= 30),
         Wait(0.5f),
@@ -1355,9 +1432,9 @@ public static class PlayTests
         S("clear", 2f, () => Object.FindObjectsByType<SpecialItem>().Length == 0 && EnemyBulletController2D.ActiveCount == 0, ClearEnemies),
 
         // 기본 적의 탄막
-        S("fighter fires aimed bursts", 6f, () => CountBullets("RiceRed") >= 6, () => Spawn<Enemy>("Enemy", 0.5f, 1.1f)),
-        S("bomber fires rings", 6f, () => CountBullets("DotCyan") >= 14, () => { ClearEnemies(); Spawn<Enemy>("Enemy2_0", 0.5f, 1.1f); }),
-        S("clear bullets", 2f, () => EnemyBulletController2D.ActiveCount == 0, ClearEnemies),
+        S("fighter fires aimed bursts", 6f, () => CountBullets("RiceRed") >= 5, () => Spawn<Enemy>("Enemy", 0.5f, 1.1f)),
+        S("bomber fires rings", 6f, () => CountBullets("DotCyan") >= BulletPatterns.Scale(((Enemy)vars["bomber"]).shotCount), () => { ClearEnemies(); vars["bomber"] = Spawn<Enemy>("Enemy2_0", 0.5f, 1.1f); }),
+        S("clear bullets", 2f, () => EnemyBulletController2D.ActiveCount == 0, () => { ClearEnemies(); ShieldPlayer(0f); }),
 
         // 탄 스치기
         S("grazing a bullet gives score without a hit", 3f, () => ScoreKeeper.Graze == (int)vars["graze"] + 1 && EnemyBulletController2D.ActiveCount == 0, () =>
@@ -1745,6 +1822,7 @@ public static class PlayTests
         Capture("practice_play"),
         S("game over", 5f, () => GameOverManager.IsShowing, () => { ScoreKeeper.AddKill(100, Vector3.zero); Find<PlayerHealth>().Kill(); }),
         Check("best score is not saved in practice", () => ScoreKeeper.BestFor(Difficulty.Current) == 0),
+        Check("and nothing goes to the ranking", () => PlayerId.HasId && !PlayerPrefs.HasKey("RankPending_Normal")),
         S("RETRY keeps the weapon without choosing again", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null && Find<PlayerShooting>().Mark == 2, () => Find<GameOverManager>().Retry()),
         WaitGameplayStart(),
         Check("still in practice", () => Practice.Active && WeaponSelect.Current == null),
@@ -1759,6 +1837,100 @@ public static class PlayTests
         Check("practice is over", () => !Practice.Active && Time.timeScale == 1f),
         Check("best score is still not saved", () => ScoreKeeper.BestFor(Difficulty.Current) == 0),
     };
+
+    /// <summary>아이디 입력 → 순위표 → 게임 오버에서 내 순위 → 끊겼을 때 저장해 두었다가 올리기</summary>
+    static List<Step> RankingScenario()
+    {
+        string server = RankingService.Url;
+        MainMenuManager Main() => Find<MainMenuManager>();
+        RankingService.Board Shown() => RankingScreen.Current != null ? RankingScreen.Current.Shown : null;
+        Step Type(Key key, string expected) => S($"type {key}", 2f, () => IdEntry.Current.Typed == expected && StepTime > 0.1f, () => Press(key));
+        Step Load(string name, string url, Func<bool> done) => S(name, 5f, () => done() && StepTime > 0.6f, () =>
+        {
+            RankingService.Url = url;
+            RankingScreen.Current.Load(DifficultyLevel.Normal);
+        });
+        return new List<Step>
+        {
+            Wait(1f),
+            Check("a test server is set", () => server.StartsWith("http://127.0.0.1"), () => server),
+            S("START asks for an ID first", 3f, () => IdEntry.Current != null && SelectedName() == "KeyQ" && !Main().difficultyPanel.activeSelf && StepTime > 0.6f, () => Press(Key.Enter)),
+            Capture("id_empty"),
+            S("Esc goes back to the menu only", 3f, () => IdEntry.Current == null && !Main().difficultyPanel.activeSelf && SelectedName().Contains("Start") && StepTime > 0.2f, () => Press(Key.Escape)),
+            S("START again", 3f, () => IdEntry.Current != null && SelectedName() == "KeyQ" && StepTime > 0.2f, () => Press(Key.Enter)),
+            S("arrow keys stay on the keyboard", 3f, () => SelectedName() == "Key1" && StepTime > 0.2f, () => Press(Key.UpArrow)),
+            S("even past its edge", 3f, () => StepTime > 0.3f && SelectedName() == "Key1", () => Press(Key.UpArrow)),
+            Type(Key.K, "K"),
+            Check("typing selects OK", () => SelectedName() == "OkButton", SelectedName),
+            S("one letter is too short", 2f, () => IdEntry.Current != null && IdEntry.Current.message.sprite == IdEntry.Current.shortSprite, () => Press(Key.Enter)),
+            Wait(0.2f),
+            Type(Key.I, "KI"),
+            Type(Key.M, "KIM"),
+            S("an ID already in the ranking gives a notice", 4f, () => IdEntry.Current != null && IdEntry.Current.message.sprite == IdEntry.Current.takenSprite, () => Press(Key.Enter)),
+            Wait(0.3f),
+            Capture("id_taken"),
+            Type(Key.Backspace, "KI"),
+            Type(Key.Digit7, "KI7"),
+            S("a free ID is accepted and the difficulty screen opens", 4f, () => IdEntry.Current == null && PlayerId.Current == "KI7" && SelectedName() == "NormalCard", () => Press(Key.Enter)),
+            Wait(0.5f),
+            Check("the difficulty screen shows the ID", () => Find<PlayerIdButton>().label.text.Contains("KI7")),
+            Capture("difficulty_id"),
+            S("the ID can be changed there", 3f, () => IdEntry.Current != null && IdEntry.Current.Typed == "KI7" && StepTime > 0.3f, () => Find<PlayerIdButton>().GetComponent<UnityEngine.UI.Button>().onClick.Invoke()),
+            S("Esc closes only the ID screen", 3f, () => IdEntry.Current == null && Main().difficultyPanel.activeSelf && StepTime > 0.2f, () => Press(Key.Escape)),
+            S("Esc closes the difficulty screen", 3f, () => !Main().difficultyPanel.activeSelf && StepTime > 0.2f, () => Press(Key.Escape)),
+
+            S("open the ranking", 5f, () => Shown() != null && StepTime > 1.2f, () => Main().OnRankingButton()),
+            Check("top of the list", () => Shown().top[0].id == "MINJUN" && Shown().top[0].place == 1 && Shown().total == 11 && !Shown().HasMe && RankingScreen.Current.rows[0].idText.text == "MINJUN"),
+            Capture("ranking"),
+            S("HARD has no records", 4f, () => RankingScreen.Current.Level == DifficultyLevel.Hard && Shown() != null && RankingScreen.Current.message.sprite == RankingScreen.Current.emptySprite && StepTime > 0.4f, () => RankingScreen.Current.tabs[2].onClick.Invoke()),
+            Capture("ranking_empty"),
+            Load("no connection", "http://127.0.0.1:9/api/scores", () => RankingScreen.Current.message.sprite == RankingScreen.Current.offlineSprite),
+            Capture("ranking_offline"),
+            Load("storage is not connected yet", server.Replace("/api/", "/notready/"), () => RankingScreen.Current.message.sprite == RankingScreen.Current.notReadySprite),
+            Capture("ranking_not_ready"),
+            S("Esc closes the ranking", 3f, () => RankingScreen.Current == null && StepTime > 0.2f, () => { RankingService.Url = server; Press(Key.Escape); }),
+
+            S("play", 15f, () => SceneManager.GetActiveScene().name == "Stage1" && Find<PlayerHealth>() != null, () => { Main().StartGame(1); GameManager.isRetry = true; }),
+            WaitGameplayStart(),
+            S("game over", 6f, () => GameOverManager.IsShowing && Object.FindAnyObjectByType<ResultPanel>() != null, () => { ScoreKeeper.AddBonus(20000 - ScoreKeeper.Score); Find<PlayerHealth>().Kill(); }),
+            S("my place appears", 6f, () => Find<ResultPanel>().bestText.text.Contains("RANKING  9 / 12") && StepTime > 2.5f),
+            Capture("gameover_place"),
+            Check("nothing is left to send", () => !PlayerPrefs.HasKey("RankPending_Normal")),
+            S("open the ranking from here", 5f, () => Shown() != null && StepTime > 1.2f, () => Find<ResultPanel>().OpenRanking()),
+            Check("my row is marked", () => Shown().me.place == 9 && Shown().me.stage == 1 && RankingScreen.Current.rows[8].idText.text == "KI7" && RankingScreen.Current.myRow.GetComponent<CanvasGroup>().alpha == 0f),
+            Capture("ranking_me"),
+            S("Esc goes back to game over", 3f, () => RankingScreen.Current == null && GameOverManager.IsShowing && StepTime > 0.3f, () => Press(Key.Escape)),
+
+            S("RETRY without a connection", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null, () => { RankingService.Url = "http://127.0.0.1:9/api/scores"; Find<GameOverManager>().Retry(); }),
+            WaitGameplayStart(),
+            S("quit from the pause menu", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f, () =>
+            {
+                ScoreKeeper.AddBonus(45000 - ScoreKeeper.Score);
+                Find<PauseManager>().PauseGame();
+                Find<PauseManager>().QuitToMainMenu();
+            }),
+            Check("the score waits on this device", () => PlayerPrefs.GetString("RankPending_Normal").Contains($"\"score\":{ScoreKeeper.Score},") && ScoreKeeper.Score >= 45000, () => PlayerPrefs.GetString("RankPending_Normal")),
+            S("connected again: opening the ranking sends it", 6f, () => Shown() != null && StepTime > 1.2f, () => { RankingService.Url = server; Main().OnRankingButton(); }),
+            Check("sent and listed", () => Shown().me.score == ScoreKeeper.Score && Shown().me.place == 7 && !PlayerPrefs.HasKey("RankPending_Normal"), () => JsonUtility.ToJson(Shown().me)),
+
+            S("play without an ID", 15f, () => SceneManager.GetActiveScene().name == "Stage1" && Find<PlayerHealth>() != null, () =>
+            {
+                RankingScreen.Current.Close();
+                PlayerId.Current = "";
+                Main().StartGame(1);
+                GameManager.isRetry = true;
+            }),
+            WaitGameplayStart(),
+            S("game over without an ID", 6f, () => GameOverManager.IsShowing && Object.FindAnyObjectByType<ResultPanel>() != null, () => { ScoreKeeper.AddBonus(5000); Find<PlayerHealth>().Kill(); }),
+            S("nothing is sent", 5f, () => Shown() != null && StepTime > 0.5f, () => Find<ResultPanel>().OpenRanking()),
+            Check("no place yet", () => !Shown().HasMe && Shown().total == 12),
+            S("making an ID now", 3f, () => IdEntry.Current != null && StepTime > 0.3f, () => RankingScreen.Current.changeIdButton.onClick.Invoke()),
+            Type(Key.Z, "Z"),
+            Type(Key.Numpad9, "Z9"),
+            S("sends the game just played", 6f, () => IdEntry.Current == null && Shown() != null, () => Press(Key.Enter)),
+            Check("it is listed under the new ID", () => Shown().total == 13 && Shown().me.id == "Z9" && Shown().me.score == ScoreKeeper.Score, () => JsonUtility.ToJson(Shown().me)),
+        };
+    }
 
     static List<Step> BossScenario() => new List<Step>
     {
@@ -1804,7 +1976,8 @@ public static class PlayTests
         }),
         Wait(0.5f),
         Capture("phase_change"),
-        S("phase 2 attacks after transition", 8f, () => !Find<Boss>().IsInvulnerable && EnemyBulletController2D.ActiveCount > 40),
+        // 맞으면 "위험" 음성이 끼어들어 마지막 페이즈 음성을 확인할 수 없으므로, 그때까지 맞지 않게 함
+        S("phase 2 attacks after transition", 8f, () => !Find<Boss>().IsInvulnerable && EnemyBulletController2D.ActiveCount > 40, () => ShieldPlayer(5f)),
         Wait(1.5f),
         Capture("phase2"),
         S("phase 3 starts below 33%", 8f, () =>

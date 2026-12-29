@@ -429,8 +429,8 @@ def manual(touch=False):
     # 아이템 줄
     y0 = C + 4
     frame(cv, 430, I, 9, box, x0=5, y0=y0, rim=5)
-    big = turn(items.gem(), 0, 1.7)
-    for cx, icon, t in ((64, items.capsule(), 'GUN UP'), (168, items.lightning(), 'LASER'), (272, items.heart_item(), 'LIFE +1'), (376, big, 'SCORE')):
+    big = turn(items.coin(), 0, 1.3)
+    for cx, icon, t in ((64, items.capsule(), 'GUN UP'), (168, items.lightning(), 'LASER'), (272, items.heart_item(), 'LIFE +1'), (376, big, 'COIN')):
         cv.paste(icon, cx - icon.w // 2, y0 + 22 - icon.h // 2)
         font.draw(cv, t, cx, y0 + 41, glow_r=3, glow_a=.45)
     # 설명 줄
@@ -555,8 +555,8 @@ def tall_manual():
         ko(cv, key, cx, y0 + 99, hx('ffe2b8') if k != 1 else hx('bfe6ff'))
     y0 = B * 2 + 12
     frame(cv, W, I, 9, box, y0=y0, rim=5)
-    big = turn(items.gem(), 0, 1.7)
-    for cx, icon, t in ((46, items.capsule(), 'GUN UP'), (129, items.lightning(), 'LASER'), (212, items.heart_item(), 'LIFE +1'), (295, big, 'SCORE')):
+    big = turn(items.coin(), 0, 1.3)
+    for cx, icon, t in ((46, items.capsule(), 'GUN UP'), (129, items.lightning(), 'LASER'), (212, items.heart_item(), 'LIFE +1'), (295, big, 'COIN')):
         cv.paste(icon, cx - icon.w // 2, y0 + 24 - icon.h // 2)
         font.draw(cv, t, cx, y0 + 45, glow_r=3, glow_a=.45)
     y0 += I + 6
@@ -565,6 +565,29 @@ def tall_manual():
         c = hx('ffe2b8') if k != 1 else hx('bfe6ff')
         ko(cv, f'tip{k + 1}a', W / 2, y0 + 11 + k * 40, c)
         ko(cv, f'tip{k + 1}b', W / 2, y0 + 27 + k * 40, c)
+    return cv
+
+
+# ───── 순위표·아이디 입력 ─────
+def message(*keys):
+    """안내 글: 하얀 한글 한두 줄 (게임에서 색을 입힘)"""
+    w = max(len(KO[k][0]) for k in keys) + 4
+    cv = Canvas(w + w % 2, 18 * len(keys))
+    for i, k in enumerate(keys):
+        ko(cv, k, cv.w / 2, 3 + 18 * i, hx('ffffff'), shadow=hx('05060e'))
+    return cv
+
+
+def tile(n, cut, rim, theme='orange'):
+    """늘려 쓰는 판 (글자판 단추, 순위표 바탕). 가장자리는 그대로 두고 가운데만 늘어남"""
+    cv = Canvas(n, n)
+    th = THEME[theme]
+    for y in range(n):
+        for x in range(n):
+            if not octagon_inside(x, y, n, n, cut):
+                continue
+            e = next((i for i in range(rim + 2) if not octagon_inside(x, y, n, n, cut, i + 1)), rim + 2)
+            cv.set(x, y, th['line'] if e == 0 else th['line2'] if e == 1 else mix(th['rim'], th['deep'], min(1, (e - 2) / rim)))
     return cv
 
 

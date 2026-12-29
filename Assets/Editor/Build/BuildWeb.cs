@@ -9,7 +9,8 @@ using UnityEngine;
 /// <summary>
 /// 모바일 웹 빌드 (아이폰·안드로이드·PC 브라우저). 메뉴 Space → Build Web, 또는 배치 모드:
 ///   Unity.exe -batchmode -projectPath . -buildTarget WebGL -executeMethod BuildWeb.Run
-/// ../Builds/SpaceWeb 에 만들며, 이 폴더를 통째로 웹 호스팅에 올리면 된다. (BUILD_WEB_DIR 로 위치 변경)
+/// ../Builds/SpaceWeb 에 만들며, 이 폴더를 통째로 Vercel에 올리면 된다. (BUILD_WEB_DIR 로 위치 변경)
+/// 온라인 순위표 서버(Server/api)도 같이 넣어서, 게임과 순위표가 한 번에 올라간다.
 /// </summary>
 public static class BuildWeb
 {
@@ -63,6 +64,13 @@ public static class BuildWeb
         AssetDatabase.SaveAssets();
     }
 
+    static void CopyServer()
+    {
+        string from = Path.GetFullPath(Path.Combine(Application.dataPath, "../Server/api")), to = Path.Combine(OutputDir, "api");
+        Directory.CreateDirectory(to);
+        foreach (string file in Directory.GetFiles(from, "*.py")) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), true);
+    }
+
     static bool Build()
     {
         ApplyWebSettings();
@@ -81,6 +89,7 @@ public static class BuildWeb
             targetGroup = BuildTargetGroup.WebGL,
             options = BuildOptions.None,
         });
+        CopyServer();
         BuildSummary s = report.summary;
         long size = Directory.GetFiles(OutputDir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
         Debug.Log($"[BUILD] web result={s.result} download={size / (1024f * 1024f):F1}MB time={s.totalTime.TotalSeconds:F0}s " +

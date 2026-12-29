@@ -64,7 +64,7 @@ public class Enemy : MonoBehaviour, IDamageable
     [Header("처치")]
     [Tooltip("처치 점수 (콤보 배율이 곱해짐)")]
     public int scoreValue = 100;
-    [Tooltip("쓰러질 때 흩어지는 점수 조각 수")]
+    [Tooltip("쓰러질 때 흩어지는 코인 수")]
     public int gems = 2;
     [Tooltip("쓰러질 때 떨어뜨리는 아이템 (비워두면 없음)")]
     public GameObject dropItem;

@@ -113,3 +113,7 @@ MonoBehaviour:
   lowValue: 30
   highValue: 100
   bulletValue: 20
+  picture: {fileID: 5814160943056220421}
+  coinSprite: {fileID: 21300000, guid: 249211384add5348b03661c73b9adc6b, type: 3}
+  shardSprite: {fileID: 21300000, guid: c06dc77318d353eb9ed4afccc9db4afb, type: 3}
+  spin: 1.5

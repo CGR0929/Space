@@ -207,14 +207,14 @@ def boom(k=1.0, seed=4):
 ORB_RED = ramp('5a0818', 'c0102c', 'e8203c', 'ff4a58', 'ffb0a8', 'ffffff')
 ORB_VIOLET = ramp('260a5a', '5a1cb8', '7c34e0', 'a45cff', 'dcb8ff', 'ffffff')
 BOLT_BLUE = ramp('0a1a6a', '1040b8', '1a78ea', '34b4ff', '9ceaff', 'f4ffff')
-BOLT_RED = ramp('5a0808', 'a01010', 'e02a14', 'ff6a1c', 'ffc050', 'fff8dc')
-BOLT_GOLD = ramp('8c2a04', 'd8500a', 'ff7e14', 'ffa62c', 'ffdc70', 'fffbe6')
+# 금색·노랑·주황은 코인과 내 총알만 쓴다. 적 탄은 빨강·분홍·보라·파랑·하늘·초록
+BOLT_RED = ramp('5a0418', 'a80c2c', 'ea1c44', 'ff4a68', 'ffb4c0', 'ffffff')
 
 
 ORB_PINK = ramp('5a0638', 'c0106e', 'f02c94', 'ff62b8', 'ffc0e2', 'ffffff')
 ORB_CYAN = ramp('053a5a', '0a6cb0', '12a0e0', '3cd0f8', 'b0f4ff', 'ffffff')
 ORB_GREEN = ramp('064a24', '0c8a3a', '1cc050', '5ce87a', 'c4ffc8', 'ffffff')
-ORB_YELLOW = ramp('5a3404', 'b06a08', 'e8a010', 'ffcc38', 'fff0a8', 'ffffff')
+ORB_BLUE = ramp('0a1458', '1c34b8', '3058f4', '6c94ff', 'ccdaff', 'ffffff')
 
 
 def dot(n, rmp):
@@ -250,7 +250,9 @@ def rice(w, h, rmp):
     return cv
 
 
-SHOT_YELLOW = ramp('a06a04', 'e0a010', 'ffd030', 'ffe868', 'fff8b8', 'ffffff')
+# 내 총알: 금색은 코인만 쓰고, 총알은 은백색과 연두색으로 (한눈에 구분되게)
+SHOT_WHITE = ramp('3a4468', '6878a4', '9cb0d8', 'ccdcf6', 'f0f6ff', 'ffffff')
+SHOT_LIME = ramp('3a6a04', '6cb010', 'a8ec30', 'ccff70', 'ecffc0', 'ffffff')
 SHOT_GREEN = ramp('0a6a34', '12a04a', '2cd868', '78f898', 'd0ffd8', 'ffffff')
 SHOT_CYAN = ramp('0a4a8a', '1478c8', '24b4f0', '70e4ff', 'd0faff', 'ffffff')
 SHOT_FIRE = ramp('7a1804', 'c83808', 'ff6a10', 'ffa030', 'ffe080', 'ffffff')
@@ -328,20 +330,51 @@ def focus_ring():
     return cv
 
 
-def gem():
-    """점수 조각: 작은 금색 마름모"""
+COIN = ramp('6a3200', 'b46406', 'ee9c10', 'ffc828', 'ffe670', 'fffbe0')
+COIN_FACE = ("....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..#####..", ".###.###.", ".#.....#.")
+
+
+def coin(n=17):
+    """코인: 두꺼운 테두리와 별이 새겨진 금화. 둥글고 속이 하얀 적 탄과 헷갈리지 않게 어두운 윤곽에 납작한 색"""
+    cv = Canvas(n + 2, n + 2)
+    c = (n + 2) / 2
+    R = n / 2
+    for y in range(cv.h):
+        for x in range(cv.w):
+            dx, dy = x + .5 - c, y + .5 - c
+            d = math.hypot(dx, dy)
+            if d > R + .9:
+                continue
+            lit = (-dx - dy) / (max(d, .1) * 1.4142)      # 왼쪽 위가 밝음
+            if d > R - .1:
+                col = hx('2a1200')
+            elif d > R - 2.1:
+                col = COIN[5 if lit > .55 else 4 if lit > -.1 else 3 if lit > -.6 else 2]
+            elif d > R - 3.1:
+                col = COIN[1]
+            else:
+                col = COIN[2] if dx + dy > 1 else COIN[3]
+            cv.set(x, y, col)
+    x0 = (cv.w - 9) // 2
+    for pas in (0, 1):
+        for j, row in enumerate(COIN_FACE):
+            for i, ch in enumerate(row):
+                if ch == '#':
+                    cv.set(x0 + i + (1 - pas), x0 + j + (1 - pas), COIN[1] if pas == 0 else COIN[5] if j < 5 else COIN[4])
+    return cv
+
+
+def shard():
+    """지워진 탄이 바뀐 점수 조각: 옅은 네 갈래 반짝임 (필살기는 채우지 않음)"""
     n = 11
     cv = Canvas(n, n)
-    for y in range(n):
-        for x in range(n):
-            dx, dy = x - 5, y - 5
-            d = abs(dx) + abs(dy)
-            if d > 5:
-                continue
-            i = 1 if d == 5 else 2 + (dx + dy < 0) + (dx + dy < -2 or (dx < 1 and dy < 0))
-            cv.set(x, y, ORB_YELLOW[min(5, i)])
-    cv.set(4, 3, ORB_YELLOW[5])
-    cv.set(3, 4, ORB_YELLOW[5])
+    for k in range(-5, 6):
+        a = 1 - abs(k) / 6
+        c = mix(hx('8fb4e8'), hx('ffffff'), a)
+        cv.set(5 + k, 5, (*c[:3], int(255 * a ** .7)))
+        cv.set(5, 5 + k, (*c[:3], int(255 * a ** .7)))
+    for dx, dy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        cv.set(5 + dx, 5 + dy, (*hx('cfe0ff')[:3], 200))
     return cv
 
 
@@ -372,8 +405,8 @@ def item_line():
 def shots():
     """무기별 총알 (WeaponType 순서와 같은 이름)"""
     return {
-        'Vulcan': bolt(20, 7, BOLT_GOLD, True),
-        'Gatling': bolt(17, 5, SHOT_YELLOW, True),
+        'Vulcan': bolt(20, 7, SHOT_WHITE, True),
+        'Gatling': bolt(17, 5, SHOT_LIME, True),
         'Cannon': shell(),
         'Spread': bolt(15, 9, SHOT_GREEN, True),
         'Homing': missile(),
@@ -387,7 +420,7 @@ def danmaku():
         'DotPink': dot(14, ORB_PINK),
         'DotCyan': dot(14, ORB_CYAN),
         'DotGreen': dot(13, ORB_GREEN),
-        'DotYellow': dot(13, ORB_YELLOW),
+        'DotBlue': dot(13, ORB_BLUE),
         'RiceRed': rice(21, 10, ORB_RED),
         'RiceViolet': rice(21, 10, ORB_VIOLET),
     }
@@ -395,7 +428,7 @@ def danmaku():
 
 def all_items():
     return {
-        'Bullet1': bolt(20, 7, BOLT_GOLD, True),
+        'Bullet1': bolt(20, 7, SHOT_WHITE, True),
         'EnemyBullet': bolt(36, 12, BOLT_BLUE, False),
         'SecondBullt': bolt(32, 11, BOLT_RED, False),
         'OrbRed': orb(24, ORB_RED),

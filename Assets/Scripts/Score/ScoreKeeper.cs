@@ -38,8 +38,10 @@ public static class ScoreKeeper
     /// <summary>이번 게임에서 탄을 아슬아슬하게 스친 횟수</summary>
     public static int Graze { get; private set; }
     public const int GrazeScore = 10;
-    /// <summary>이번 게임에서 먹은 점수 조각 수</summary>
+    /// <summary>이번 게임에서 먹은 코인과 점수 조각 수</summary>
     public static int Gems { get; private set; }
+    /// <summary>그중 코인 수</summary>
+    public static int Coins { get; private set; }
 
     /// <summary>점수가 바뀔 때 호출</summary>
     public static event System.Action Changed;
@@ -104,7 +106,7 @@ public static class ScoreKeeper
     /// <summary>새 게임: 모두 0부터</summary>
     public static void BeginRun()
     {
-        Score = MaxCombo = Graze = Gems = Hits = Retries = SpellsCaptured = SpellsFaced = 0;
+        Score = MaxCombo = Graze = Gems = Coins = Hits = Retries = SpellsCaptured = SpellsFaced = 0;
         savedBest = -1;
         BeginStage();
     }
@@ -171,10 +173,11 @@ public static class ScoreKeeper
         if (position.HasValue) ScorePopup.Show(position.Value, value, 1);
     }
 
-    /// <summary>점수 조각을 먹음 (팝업 없이 점수만)</summary>
-    public static void AddGem(int value)
+    /// <summary>코인이나 점수 조각을 먹음 (팝업 없이 점수만)</summary>
+    public static void AddGem(int value, bool coin = false)
     {
         Gems++;
+        if (coin) Coins++;
         Add(value);
     }
 
@@ -245,7 +248,7 @@ public static class ScoreKeeper
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
-        Score = Combo = MaxCombo = StageHits = Graze = Gems = checkpointScore = checkpointMaxCombo = checkpointGraze = 0;
+        Score = Combo = MaxCombo = StageHits = Graze = Gems = Coins = checkpointScore = checkpointMaxCombo = checkpointGraze = 0;
         nextGrazeSound = 0f;
         savedBest = -1;
         StageSpecials = Hits = Retries = SpellsCaptured = SpellsFaced = stageStartGraze = 0;

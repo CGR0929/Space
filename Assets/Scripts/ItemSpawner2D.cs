@@ -4,7 +4,7 @@ using UnityEngine.Serialization;
 /// <summary>
 /// 일정 시간마다 총 강화/번개(필살기)/하트 아이템 중 하나를 화면 위쪽에서 떨어뜨린다.
 ///   하트   : 하트를 잃었을 때만 (화면에 이미 하트가 있으면 나오지 않음)
-///   번개   : 이미 번개를 가지고 있으면 거의 나오지 않음 (필살기는 하나만 가질 수 있으므로)
+///   번개   : 아주 드물게 (필살기는 코인을 모아 채우는 것이 기본). 필살기를 이미 가지고 있으면 나오지 않음
 ///   총 강화: 1단계일 때 더 자주, 이미 최대 단계면 드물게 (점수용)
 /// </summary>
 public class ItemSpawner2D : MonoBehaviour
@@ -26,9 +26,9 @@ public class ItemSpawner2D : MonoBehaviour
     [Range(0f, 1f)] public float lowWeaponChance = 0.6f;
     [Tooltip("총 강화가 이미 최대 단계일 때")]
     [Range(0f, 1f)] public float maxedWeaponChance = 0.12f;
-    [Range(0f, 1f)] public float energyChance = 0.6f;
-    [Tooltip("번개를 이미 가지고 있을 때")]
-    [Range(0f, 1f)] public float heldEnergyChance = 0.03f;
+    [Range(0f, 1f)] public float energyChance = 0.04f;
+    [Tooltip("필살기를 이미 가지고 있을 때")]
+    [Range(0f, 1f)] public float heldEnergyChance = 0f;
 
     [Header("생성 간격 (초)")]
     public float minSpawnTime = 4f;

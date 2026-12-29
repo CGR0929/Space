@@ -52,7 +52,7 @@ MonoBehaviour:
   weaponChance: 0.4
   lowWeaponChance: 0.6
   maxedWeaponChance: 0.12
-  energyChance: 0.6
-  heldEnergyChance: 0.03
+  energyChance: 0.04
+  heldEnergyChance: 0
   minSpawnTime: 4
   maxSpawnTime: 6.5

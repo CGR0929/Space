@@ -93,7 +93,7 @@ public static class Weapons
         {
             type = WeaponType.Vulcan, label = "VULCAN", pattern = FirePattern.Parallel,
             interval = new[] { 0.16f, 0.16f, 0.16f }, damage = new[] { 0.5f, 0.45f, 0.42f }, shots = new[] { 2, 3, 4 },
-            spread = new[] { 0f, 1.5f, 2f }, volume = 0.38f, color = new Color(1f, 0.72f, 0.25f),
+            spread = new[] { 0f, 1.5f, 2f }, volume = 0.38f, color = new Color(0.82f, 0.9f, 1f),
             marks = new[]
             {
                 new WeaponMark(),
@@ -107,7 +107,7 @@ public static class Weapons
         {
             type = WeaponType.Gatling, label = "GATLING", pattern = FirePattern.Alternate,
             interval = new[] { 0.045f, 0.04f, 0.04f }, damage = new[] { 0.32f, 0.37f, 0.24f }, shots = new[] { 1, 1, 2 },
-            spread = new[] { 2.2f, 2.4f, 2.8f }, volume = 0.2f, soundEvery = 2, color = new Color(1f, 0.95f, 0.45f),
+            spread = new[] { 2.2f, 2.4f, 2.8f }, volume = 0.2f, soundEvery = 2, color = new Color(0.8f, 1f, 0.4f),
             marks = new[]
             {
                 new WeaponMark(),

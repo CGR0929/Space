@@ -2,6 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 메인 메뉴: START를 누르면 난이도 선택 화면이 열리고, 난이도를 고르면 게임이 시작된다.
+/// 아이디가 아직 없으면 START에서 먼저 물어보고(건너뛸 수 있음), RANKING은 온라인 순위표를 연다.
 /// PRACTICE는 라운드를 먼저 고르고 난이도를 고른다. 설정·설명서·난이도·연습 창은 Esc·B로도 닫힌다.
 /// </summary>
 public class MainMenuManager : MonoBehaviour
@@ -31,7 +32,7 @@ public class MainMenuManager : MonoBehaviour
 
     private void Update()
     {
-        if (!GameInput.BackPressed) return;
+        if (!GameInput.BackPressed || OverlayScreen.AnyOpen) return;
 
         if (manualManager != null && manualManager.IsOpen)
             manualManager.CloseManual();
@@ -43,12 +44,16 @@ public class MainMenuManager : MonoBehaviour
             ClosePractice();
     }
 
-    /// <summary>START 버튼: 난이도 선택 화면 열기</summary>
+    /// <summary>START 버튼: (아이디가 없으면 먼저 정하고) 난이도 선택 화면 열기</summary>
     public void OnStartButton()
     {
         practiceRound = 0;
-        OpenDifficulty();
+        if (PlayerId.HasId || PlayerId.Skipped) OpenDifficulty();
+        else IdEntry.Open(canSkip: true, OpenDifficulty);
     }
+
+    /// <summary>RANKING 버튼: 온라인 순위표 열기</summary>
+    public void OnRankingButton() => RankingScreen.Open();
 
     /// <summary>PRACTICE 버튼: 라운드 선택 화면 열기</summary>
     public void OnPracticeButton()

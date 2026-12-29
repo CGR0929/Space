@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// 아이템 회수선: 기체가 이 선보다 위로 올라가면 화면의 아이템과 점수 조각이 모두 기체로 모인다.
+/// 아이템 회수선: 기체가 이 선보다 위로 올라가면 화면의 아이템과 코인이 모두 기체로 모인다.
 /// 떨어지는 아이템이 있을 때만 희미하게 보인다. (Resources/FX/ItemLine, ItemSpawner2D가 라운드마다 하나 만듦)
 /// </summary>
 public class ItemLine : MonoBehaviour

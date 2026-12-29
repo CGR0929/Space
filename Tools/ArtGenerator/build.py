@@ -143,7 +143,7 @@ def do_items():
             continue             # 기본 무기는 Bullet1.png
         new_meta(SPR + f'InGame/Shot{name}.png', SPR + 'InGame/Bullet1.png')
         world(f'InGame/Shot{name}.png', cv, .1)
-    for name, cv in (('Hitbox', items.hitbox()), ('FocusRing', items.focus_ring()), ('Gem', items.gem()), ('BossMarker', items.marker()), ('ItemLine', items.item_line())):
+    for name, cv in (('Hitbox', items.hitbox()), ('FocusRing', items.focus_ring()), ('Gem', items.coin()), ('Shard', items.shard()), ('BossMarker', items.marker()), ('ItemLine', items.item_line())):
         new_meta(SPR + f'FX/{name}.png', SPR + 'FX/OrbViolet.png')
         world(f'FX/{name}.png', cv, 1)
     smooth('InGame/Energy.png', it['Energy'])
@@ -185,6 +185,19 @@ def do_ui():
     for n in (1, 2, 3):
         smooth(f'Button/PracticeRound{n}.png', ui.button(f'ROUND {n}', 160), 'Button/START.png')
     smooth('Button/PracticeBoss.png', ui.button('BOSS', 160, theme='crimson'), 'Button/START.png')
+    # 순위표와 아이디 입력
+    smooth('Button/RANKING.png', ui.button('RANKING', 148), 'Button/START.png')
+    smooth('Button/OK.png', ui.button('OK', 132), 'Button/START.png')
+    smooth('Button/SKIP.png', ui.button('SKIP', 132), 'Button/START.png')
+    smooth('Button/ChangeId.png', ui.button('CHANGE ID', 160), 'Button/START.png')
+    for text, theme in (('EASY', 'ice'), ('NORMAL', 'orange'), ('HARD', 'crimson')):
+        smooth(f'Button/Tab{text.title()}.png', ui.button(text, 132, theme=theme), 'Button/START.png')
+    smooth('UI/Key.png', ui.tile(24, 5, 3), 'Button/START.png')
+    smooth('UI/Box.png', ui.tile(40, 9, 5), 'Button/START.png')
+    for name, keys in (('IdGuide', ('idguide1', 'idguide2')), ('IdShort', ('idshort1',)), ('IdChecking', ('idcheck1',)), ('IdTaken', ('idtaken1', 'idtaken2')),
+                       ('RankLoading', ('rankload1',)), ('RankEmpty', ('rankempty1', 'rankempty2')), ('RankNotReady', ('ranksoon1', 'ranksoon2')),
+                       ('RankOffline', ('rankoff1', 'rankoff2'))):
+        smooth(f'UI/Message{name}.png', ui.message(*keys), 'Button/START.png')
     smooth('UI/WeaponTitle.png', ui.round_text('SELECT WEAPON', 3, font.ICE), 'Button/START.png')
 
 
@@ -193,6 +206,8 @@ def do_panels():
     flat('Back/MenualBack.png', ui.panel('MANUAL', 211, ty=22))
     flat('Back/Practice.png', ui.panel('PRACTICE', 217, ty=40), 'Back/Paused.png')
     flat('Back/Paused.png', ui.panel('PAUSED', 221))
+    flat('Back/Ranking.png', ui.panel('RANKING', 263, size=4, ty=20, meteors=2, star=(600, 60)), 'Back/Paused.png')
+    flat('Back/PlayerId.png', ui.panel('PLAYER ID', 269, ty=24, star=(566, 44)), 'Back/Paused.png')
     flat('Back/GameOVER.png', ui.panel('GAME OVER', 251, style=font.CRIMSON, ty=46))
     flat('Back/Clear.png', ui.panel('CLEAR', 241, size=7, ty=48))
     flat('Back/DifficultyBack.png', ui.difficulty_panel(), 'Back/SETTINGBACK.png')
@@ -210,7 +225,7 @@ def do_mobile():
     flat('Back/TallMenu.png', ui.tall_menu(), 'Back/SETTINGBACK.png')
     flat('Back/ManualTall.png', ui.tall_manual(), 'Back/SETTINGBACK.png')
     for text, size, style in (('SETTING', 6, font.FLAME), ('PAUSED', 7, font.FLAME), ('GAME OVER', 5, font.CRIMSON), ('CLEAR', 8, font.FLAME),
-                              ('DIFFICULTY', 5, font.FLAME), ('PRACTICE', 6, font.FLAME), ('MANUAL', 6, font.FLAME)):
+                              ('DIFFICULTY', 5, font.FLAME), ('PRACTICE', 6, font.FLAME), ('MANUAL', 6, font.FLAME), ('RANKING', 6, font.FLAME), ('PLAYER ID', 5, font.FLAME)):
         smooth(f"UI/Title{text.title().replace(' ', '')}.png", ui.round_text(text, size, style), 'Button/START.png')
     for text in ui.SETTING_ROWS:
         smooth(f'UI/Label{text.title()}.png', ui.round_text(text, 3), 'Button/START.png')

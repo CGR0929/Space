@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 아이템: 번개(필살기 레이저 충전), 총 강화(캡슐), 하트(잃은 목숨 하나 회복).
+/// 아이템: 번개(필살기 게이지를 한 번에 채움, 아주 드묾), 총 강화(캡슐), 하트(잃은 목숨 하나 회복).
 /// 위에서 천천히 떨어지고, 기체가 가까이 가거나 회수선(ItemLine) 위로 올라가면 빨려 온다. 바닥 아래로 내려가면 놓친 것.
 /// 이미 가득 찬 것을 또 먹으면 점수로 바뀐다.
 /// </summary>
@@ -92,8 +92,8 @@ public class SpecialItem : MonoBehaviour
                     Overflow();
                     break;
                 }
-                shooter.EnableSpecialAttack();
                 if (player.TryGetComponent(out PlayerSpecialEnergy energy)) energy.GainEnergy();
+                else shooter.EnableSpecialAttack();
                 Narrator.Say("special", cooldown: 25f);
                 break;
             case ItemType.WeaponUp:
