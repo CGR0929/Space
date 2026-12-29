@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 9a4b8917cee55a5d8be366b4200e39ff
+guid: 99e8e0d1dd0f5f11985454f504cadff2
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 3534865384657049365
-    second: TabHard_0
+      213: 3382733491223401703
+    second: GradeSpells_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: TabHard_0
+      name: GradeSpells_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 528
-        height: 128
+        width: 216
+        height: 72
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 5b8c47346c58507f83c3887361112a17
-      internalID: 3534865384657049365
+      spriteID: 70e95fb257fa54758c0931c28258cb6e
+      internalID: 3382733491223401703
       vertices: []
       indices: 
       edges: []
@@ -135,7 +135,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      TabHard_0: 3534865384657049365
+      GradeSpells_0: 3382733491223401703
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

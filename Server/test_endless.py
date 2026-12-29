@@ -1,7 +1,7 @@
-"""순위표 API를 이 PC에서 확인한다: 가짜 Redis(메모리)를 띄우고 api/scores.py를 그대로 실행.
+"""순위표 API를 이 PC에서 확인한다: 가짜 Redis(메모리)를 띄우고 api/endless.py를 그대로 실행.
 
-    python Server/test_scores.py            확인만 하고 끝
-    python Server/test_scores.py serve 8791 게임에서 접속해 볼 수 있게 계속 실행
+    python Server/test_endless.py            확인만 하고 끝
+    python Server/test_endless.py serve 8791 게임에서 접속해 볼 수 있게 계속 실행
 """
 import json
 import os
@@ -12,7 +12,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'api'))
-import scores
+import endless
 
 
 class FakeRedis(BaseHTTPRequestHandler):
@@ -41,7 +41,7 @@ class FakeRedis(BaseHTTPRequestHandler):
             rows = sorted(z.items(), key=lambda r: (r[1], r[0]), reverse=True)[int(a[1]):int(a[2]) + 1]
             return [x for m, s in rows for x in (m, str(int(s)))]
         if name == 'HSET':
-            h[a[1]] = a[2]
+            h[a[1]] = str(a[2])
             return 1
         if name == 'HGET':
             return h.get(a[1])
@@ -68,7 +68,7 @@ class FakeRedis(BaseHTTPRequestHandler):
         pass
 
 
-class Api(scores.handler):
+class Api(endless.handler):
     def do_GET(self):
         # 게임의 "준비 중" 화면 확인용 주소
         if self.path.startswith('/notready'):
@@ -111,44 +111,44 @@ check.failed = False
 def tests(api):
     for k in ('KV_REST_API_URL', 'KV_REST_API_TOKEN'):
         os.environ.pop(k, None)
-    check('storage not connected -> 503', call(api + '?level=easy')[0] == 503)
+    check('storage not connected -> 503', call(api)[0] == 503)
     os.environ['KV_REST_API_URL'], os.environ['KV_REST_API_TOKEN'] = store, 'test'
 
-    s, r, h = call(api + '?level=normal')
-    check('empty board', s == 200 and r == {'level': 'normal', 'top': [], 'me': None, 'total': 0}, r)
+    s, r, h = call(api)
+    check('empty board', s == 200 and r == {'top': [], 'me': None, 'total': 0}, r)
     check('CORS for the PC version', h['Access-Control-Allow-Origin'] == '*')
 
-    post = lambda i, score, level='normal', stage=2, grade='': call(api, {'id': i, 'level': level, 'score': score, 'stage': stage, 'grade': grade})
+    post = lambda i, score, wave=4: call(api, {'id': i, 'score': score, 'wave': wave})
     s, r, _ = post('kim', 5000)
-    check('first score is first place, id in capitals', s == 200 and r['me'] == {'id': 'KIM', 'score': 5000, 'stage': 2, 'grade': '', 'place': 1} and r['improved'], r)
-    post('LEE', 125280, stage=5, grade='S')
-    s, r, _ = post('KIM', 3000, stage=1)
-    check('lower score does not replace', r['me']['score'] == 5000 and r['me']['stage'] == 2 and not r['improved'] and r['me']['place'] == 2 and r['total'] == 2, r)
-    s, r, _ = post('KIM', 200000, stage=5, grade='A')
-    check('higher score replaces and takes the lead', r['me'] == {'id': 'KIM', 'score': 200000, 'stage': 5, 'grade': 'A', 'place': 1}, r)
-    post('PARK', 125280)
-    s, r, _ = call(api + '?level=normal&id=PARK')
+    check('first score is first place, id in capitals', s == 200 and r['me'] == {'id': 'KIM', 'score': 5000, 'wave': 4, 'place': 1} and r['improved'], r)
+    post('LEE', 125280, wave=14)
+    s, r, _ = post('KIM', 3000, wave=9)
+    check('lower score does not replace', r['me']['score'] == 5000 and r['me']['wave'] == 4 and not r['improved'] and r['me']['place'] == 2 and r['total'] == 2, r)
+    s, r, _ = post('KIM', 200000, wave=21)
+    check('higher score replaces and takes the lead', r['me'] == {'id': 'KIM', 'score': 200000, 'wave': 21, 'place': 1}, r)
+    post('PARK', 125280, wave=12)
+    s, r, _ = call(api + '?id=PARK')
     check('same score shares the place', [(e['id'], e['place']) for e in r['top']][0] == ('KIM', 1) and {e['place'] for e in r['top'][1:]} == {2} and r['me']['place'] == 2, r)
     for k in range(30):
-        call(api, {'id': f'BOT{k}', 'level': 'normal', 'score': 1000 + k, 'stage': 1})
-    s, r, _ = call(api + '?level=normal&id=BOT0')
+        call(api, {'id': f'BOT{k}', 'score': 1000 + k, 'wave': 1})
+    s, r, _ = call(api + '?id=BOT0')
     check('top 20 and my place below it', len(r['top']) == 20 and r['me']['place'] == 33 and r['total'] == 33, (len(r['top']), r['me'], r['total']))
-    check('levels are separate', call(api + '?level=hard')[1]['total'] == 0)
     check('id check', call(api + '?check=lee')[1]['taken'] and not call(api + '?check=NOBODY')[1]['taken'])
 
     FakeRedis.counters.clear()
-    bad = [dict(id='A'), dict(id='ELEVENCHARS'), dict(id='<B>'), dict(id='한글'), dict(level='x'), dict(score=0), dict(score=-5), dict(score=1.5),
-           dict(score='9'), dict(score=True), dict(score=scores.MAX_SCORE + 1), dict(stage=9), dict(grade='Z')]
-    good = dict(id='BAD', level='easy', score=10, stage=1, grade='')
+    bad = [dict(id='A'), dict(id='ELEVENCHARS'), dict(id='<B>'), dict(id='한글'), dict(score=0), dict(score=-5), dict(score=1.5),
+           dict(score='9'), dict(score=True), dict(score=endless.PER_WAVE + 1), dict(wave=0), dict(wave=endless.MAX_WAVE + 1), dict(wave='3'), dict(wave=None)]
+    good = dict(id='BAD', score=10, wave=1)
+    before = call(api)[1]['total']
     results = [call(api, dict(good, **b))[0] for b in bad]
     check('bad values are refused', set(results) == {400}, list(zip(bad, results)))
     check('bad bodies are refused', {call(api, raw=b)[0] for b in (b'', b'{', b'[]', b'"x"', b'x' * 2000)} == {400})
-    check('nothing bad was stored', call(api + '?level=easy')[1]['total'] == 0)
-    codes = [call(api, dict(good, id='SPAM'))[0] for _ in range(scores.MAX_POSTS + 1)]
+    check('nothing bad was stored', call(api)[1]['total'] == before)
+    codes = [call(api, dict(good, id='SPAM'))[0] for _ in range(endless.MAX_POSTS + 1)]
     check('too many posts are refused', codes[-1] == 429 and set(codes[:-1]) == {200}, codes)
 
     os.environ['KV_REST_API_URL'] = 'http://127.0.0.1:9'
-    s, r, _ = call(api + '?level=easy')
+    s, r, _ = call(api)
     check('storage down -> 502 without details', s == 502 and r == {'error': 'storage'}, (s, r))
     os.environ['KV_REST_API_URL'] = store
     for d in (FakeRedis.zsets, FakeRedis.hashes, FakeRedis.counters):
@@ -159,15 +159,13 @@ store = start(FakeRedis)
 if __name__ == '__main__':
     if sys.argv[1:2] == ['serve']:
         os.environ['KV_REST_API_URL'], os.environ['KV_REST_API_TOKEN'] = store, 'test'
-        scores.MAX_POSTS = 10 ** 6
+        endless.MAX_POSTS = 10 ** 6
         api = start(Api, int(sys.argv[2]))
-        for i, (name, score, stage, grade) in enumerate((('MINJUN', 184200, 5, 'S'), ('SEOYEON', 152730, 5, 'A'), ('SPACE99', 131060, 5, 'B'), ('ACE', 98410, 4, ''),
-                                                        ('NOVA', 77300, 4, ''), ('JIHO', 61250, 3, ''), ('STAR7', 40980, 3, ''), ('LUNA', 22140, 2, ''),
-                                                        ('KIM', 14370, 2, ''), ('BLUE', 9020, 1, ''), ('TEN', 5210, 1, ''))):
-            for level in scores.LEVELS[:2]:
-                call(api + '/api/scores', dict(id=name, level=level, score=score if level == 'normal' else score // 2, stage=stage, grade=grade))
-        print('ready', api + '/api/scores', flush=True)
+        for name, score, wave in (('MINJUN', 184200, 27), ('SEOYEON', 152730, 24), ('SPACE99', 131060, 21), ('ACE', 98410, 17), ('NOVA', 77300, 14), ('JIHO', 61250, 12),
+                                  ('STAR7', 40980, 9), ('LUNA', 22140, 6), ('KIM', 14370, 5), ('BLUE', 9020, 3), ('TEN', 5210, 2)):
+            call(api + '/api/endless', dict(id=name, score=score, wave=wave))
+        print('ready', api + '/api/endless', flush=True)
         threading.Event().wait()
-    tests(start(Api) + '/api/scores')
+    tests(start(Api) + '/api/endless')
     print('FAILED' if check.failed else 'ALL OK')
     sys.exit(check.failed)

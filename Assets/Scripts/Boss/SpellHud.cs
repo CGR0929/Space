@@ -41,6 +41,9 @@ public class SpellHud : MonoBehaviour
     private Vector2 plateHome;
     private float fill = 1f;
     private int lastSecond;
+    // 화면에 써 둔 값: 달라졌을 때만 글자를 새로 만듦
+    private int writtenSecond = -1, writtenBonus = -1;
+    private float nextBonus;
     private bool showingMessage;
     private readonly Queue<(string title, string sub, Color color)> messages = new Queue<(string, string, Color)>();
 
@@ -68,6 +71,8 @@ public class SpellHud : MonoBehaviour
         hud.health = health;
         hud.lastSecond = Mathf.CeilToInt(spell.TimeLeft);
         hud.fill = 0f;
+        hud.writtenSecond = hud.writtenBonus = -1;
+        hud.nextBonus = 0f;
         hud.nameText.text = spell.name;
         hud.StartCoroutine(hud.Introduce());
     }
@@ -132,29 +137,46 @@ public class SpellHud : MonoBehaviour
     {
         float dt = Time.deltaTime;
         bool running = current != null;
-        if (!running) card.alpha = Mathf.MoveTowards(card.alpha, 0f, dt * 5f);
-        bar.alpha = Mathf.MoveTowards(bar.alpha, running && health != null ? 1f : 0f, dt * 4f);
+        if (!running) Fade(card, 0f, dt * 5f);
+        Fade(bar, running && health != null ? 1f : 0f, dt * 4f);
         if (!running) return;
 
         // 막대는 처음에 차오른 뒤 실제 체력을 따라감
         if (health != null)
         {
-            fill = Mathf.MoveTowards(fill, health(), dt * 2.2f);
-            barFill.anchorMax = new Vector2(fill, 1f);
+            float target = health();
+            if (fill != target)
+            {
+                fill = Mathf.MoveTowards(fill, target, dt * 2.2f);
+                barFill.anchorMax = new Vector2(fill, 1f);
+            }
         }
 
         float left = current.TimeLeft;
         int second = Mathf.CeilToInt(left);
         bool hurry = left <= Hurry;
-        timeText.SetText("{0}", second);
-        timeText.color = hurry ? Color.Lerp(hurryColor, Color.white, Mathf.Repeat(-left, 1f) * 0.6f) : timeColor;
+        if (second != writtenSecond)
+        {
+            writtenSecond = second;
+            timeText.SetText("{0}", second);
+            timeText.color = hurry ? hurryColor : timeColor;
+        }
         if (hurry && second != lastSecond && second > 0) BGMManager.Instance?.PlaySFX(ProceduralSfx.Tick, 0.4f);
         lastSecond = second;
 
+        // 줄어드는 보너스는 1초에 6번까지만 새로 씀 (놓쳤을 때는 바로)
         int bonus = current.Bonus;
+        if (bonus == writtenBonus || (bonus > 0 && Time.time < nextBonus)) return;
+        writtenBonus = bonus;
+        nextBonus = Time.time + 0.16f;
         if (bonus > 0) bonusText.SetText("BONUS  {0}", bonus);
         else bonusText.text = "BONUS  FAILED";
         bonusText.color = bonus > 0 ? bonusColor : failedColor;
+    }
+
+    private static void Fade(CanvasGroup group, float target, float step)
+    {
+        if (group.alpha != target) group.alpha = Mathf.MoveTowards(group.alpha, target, step);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

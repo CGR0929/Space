@@ -258,7 +258,7 @@ public class Enemy : MonoBehaviour, IDamageable
     /// <summary>탄막 한 겹 (기체 옆이나 아래로 지나간 뒤에는 쏘지 않음)</summary>
     protected void FireOnce()
     {
-        if (bulletPrefab == null) return;
+        if (bulletPrefab == null || BulletPatterns.Crowded) return;
         Vector2 origin = MuzzlePosition;
         if (origin.y < Mathf.Lerp(Playfield.Bottom, Playfield.Top, LowestShot) || BulletPatterns.TooClose(origin)) return;
         switch (attack)

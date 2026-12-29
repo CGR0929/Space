@@ -1,10 +1,12 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
 /// <summary>
 /// 클리어·게임 오버 화면의 결과: 점수가 0부터 굴러 올라가고, 최고 기록이면 NEW RECORD가 깜빡인다.
-/// 화면이 켜질 때 최고 점수를 저장하고 온라인 순위표에도 올린다. 순위를 받으면 최고 점수 옆에 보여 준다.
+/// 화면이 켜질 때 최고 점수를 저장한다. 무한 모드의 점수는 온라인 순위표에도 올리고, 순위를 받으면 최고 점수 옆에 보여 준다.
+/// 스토리를 클리어하면 등급이 왜 그렇게 나왔는지 GradePanel이 한 줄씩 보여 준 뒤 등급을 찍는다.
 /// </summary>
 public class ResultPanel : MonoBehaviour
 {
@@ -17,6 +19,8 @@ public class ResultPanel : MonoBehaviour
     [Tooltip("클리어 등급 S~D (없어도 됨)")]
     public TMP_Text rankText;
     public CanvasGroup rankGroup;
+    [Tooltip("등급을 매긴 이유 (없어도 됨)")]
+    public GradePanel gradePanel;
     public float countTime = 1.1f;
     [Tooltip("숫자가 올라가기 시작할 때까지 (초)")]
     public float startDelay = 0.5f;
@@ -33,8 +37,7 @@ public class ResultPanel : MonoBehaviour
         counted = false;
         scoreText.SetText("0");
         bestText.text = $"BEST  {best}";
-        // 클리어 화면에만 등급이 있음
-        RankingService.SubmitRun(cleared: rankGroup != null, (result, board) =>
+        RankingService.SubmitRun((result, board) =>
         {
             if (this == null || result != RankingService.Result.Ok || !board.HasMe) return;
             bestText.text = $"BEST  {best}      <color=#FFD35A>RANKING  {board.me.place} / {board.total}</color>";
@@ -42,14 +45,25 @@ public class ResultPanel : MonoBehaviour
         if (detailText != null)
         {
             PlayerHealth player = FindAnyObjectByType<PlayerHealth>(FindObjectsInactive.Include);
-            detailText.text = $"<nobr>MAX COMBO  {ScoreKeeper.MaxCombo}</nobr>     <nobr>GRAZE  {ScoreKeeper.Graze}</nobr>     " +
-                              $"<nobr>SPELL  {ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced}</nobr>     <nobr>LIFE  {(player != null ? player.Hearts : 0)}</nobr>";
+            var parts = new List<string>();
+            if (Endless.Active) parts.Add($"<color=#C294FF>WAVE  {Endless.Wave}</color>");
+            parts.Add($"MAX COMBO  {ScoreKeeper.MaxCombo}");
+            parts.Add($"GRAZE  {ScoreKeeper.Graze}");
+            if (!Endless.Active || ScoreKeeper.SpellsFaced > 0) parts.Add($"SPELL  {ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced}");
+            if (!Endless.Active) parts.Add($"LIFE  {(player != null ? player.Hearts : 0)}");
+            // 자리가 넓은 곳(PC의 무한 모드 결과)만 한 줄, 나머지는 두 개씩 두 줄
+            const string gap = "     ";
+            detailText.text = Endless.Active && !Playfield.IsPortrait
+                ? string.Join(gap, parts)
+                : string.Join(gap, parts.GetRange(0, 2)) + "\n" + string.Join(gap, parts.GetRange(2, parts.Count - 2));
         }
         if (rankGroup != null)
         {
             rankGroup.alpha = 0f;
-            rankText.text = ScoreKeeper.Rank;
-            rankText.color = RankColor(ScoreKeeper.Rank);
+            GradeReport grade = ScoreKeeper.Grade;
+            rankText.text = grade.Letter;
+            rankText.color = GradeReport.ColorOf(grade.Index);
+            if (gradePanel != null) gradePanel.Fill(grade);
         }
         recordText.alpha = 0f;
         StartCoroutine(Count());
@@ -65,6 +79,7 @@ public class ResultPanel : MonoBehaviour
         yield return Tween.Run(countTime, t => scoreText.SetText("{0:0}", Mathf.Round(target * Ease.OutCubic(t))), unscaled: true);
         scoreText.SetText("{0}", target);
         counted = true;
+        if (gradePanel != null) yield return gradePanel.Reveal();
         if (rankGroup != null)
         {
             BGMManager.Instance?.PlaySFX(ProceduralSfx.SpellBonus, 0.6f);
@@ -74,6 +89,7 @@ public class ResultPanel : MonoBehaviour
                 rankGroup.transform.localScale = Vector3.one * Mathf.LerpUnclamped(2.4f, 1f, Ease.OutBack(t));
             }, unscaled: true);
         }
+        if (gradePanel != null) yield return gradePanel.RevealAdvice();
         if (!record) yield break;
 
         BGMManager.Instance?.PlaySFX(ProceduralSfx.HeartUp, 0.6f);
@@ -81,15 +97,6 @@ public class ResultPanel : MonoBehaviour
         while (Narrator.IsSpeaking) yield return null;
         Narrator.Say("record");
     }
-
-    private static Color RankColor(string rank) => rank switch
-    {
-        "S" => new Color(1f, 0.85f, 0.3f),
-        "A" => new Color(1f, 0.5f, 0.35f),
-        "B" => new Color(0.45f, 0.85f, 1f),
-        "C" => new Color(0.55f, 0.95f, 0.6f),
-        _ => new Color(0.7f, 0.74f, 0.85f),
-    };
 
     private void Update()
     {

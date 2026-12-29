@@ -20,5 +20,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/BossStage.unity
     guid: 51d0e325e9fd00a49ba8349cc117d0de
+  - enabled: 1
+    path: Assets/Scenes/Endless.unity
+    guid: aa5be99540078e0499312545846e36d9
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 3590b91b4603b465dbb4216d601bff33, type: 3}

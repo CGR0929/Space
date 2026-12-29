@@ -11,6 +11,11 @@ public class GrazeHud : MonoBehaviour
     private int shown = -1;
     private float punch;
 
+    private void Start()
+    {
+        if (value != null) value.color = Color.white;   // 색은 아래에서 CanvasRenderer로 입힘 (글자를 새로 만들지 않아 가벼움)
+    }
+
     private void Update()
     {
         if (value == null) return;
@@ -20,8 +25,11 @@ public class GrazeHud : MonoBehaviour
             shown = ScoreKeeper.Graze;
             value.SetText("{0}", shown);
         }
+        CanvasRenderer ink = value.canvasRenderer;
+        Color color = Color.Lerp(idleColor, hotColor, punch);
+        if (ink.GetColor() != color) ink.SetColor(color);
+        if (punch <= 0f) return;
         punch = Mathf.MoveTowards(punch, 0f, Time.unscaledDeltaTime * 5f);
-        value.color = Color.Lerp(idleColor, hotColor, punch);
         value.rectTransform.localScale = Vector3.one * (1f + 0.18f * punch);
     }
 }

@@ -15,7 +15,7 @@ public class GameManager : MonoBehaviour
     [Header("적 정보")]
     [Tooltip("스포너의 웨이브에서 자동으로 계산됨")]
     public int totalEnemies = 10;
-    private int killedEnemies = 0;
+    protected int killedEnemies = 0;
 
     [Header("다음 씬 설정")]
     public string nextSceneName = "Stage2";
@@ -45,11 +45,11 @@ public class GameManager : MonoBehaviour
     public int RemainingEnemies => Mathf.Max(0, totalEnemies - killedEnemies);
 
     /// <summary>적을 모두 처치해 다음 라운드로 넘어가는 중인지 (무적, 사격·일시정지 막기)</summary>
-    public static bool IsStageCleared { get; private set; }
+    public static bool IsStageCleared { get; protected set; }
 
-    private PlayerHealth player;
+    protected PlayerHealth player;
 
-    private void Awake()
+    protected virtual void Awake()
     {
         IsStageCleared = false;
         if (instance != null && instance != this)
@@ -67,7 +67,7 @@ public class GameManager : MonoBehaviour
         IsStageCleared = false;
     }
 
-    private void Start()
+    protected virtual void Start()
     {
         // 스토리 중에는 StoryIntroManager가, 그 뒤에는 RoundIntroManager가 음악을 관리
         if (!StoryIntroManager.IsPlaying)
@@ -90,11 +90,14 @@ public class GameManager : MonoBehaviour
         onEnemyKilled?.Invoke();
 
         // 플레이어가 이미 쓰러졌다면 (남은 총알이 마지막 적을 맞힌 경우) 게임 오버가 우선
-        if (killedEnemies >= totalEnemies && (player == null || player.IsAlive))
-        {
-            IsStageCleared = true;
-            StartCoroutine(StageClearSequence());
-        }
+        if (killedEnemies >= totalEnemies && (player == null || player.IsAlive)) OnAllKilled();
+    }
+
+    /// <summary>마지막 적까지 처치함 (무한 모드에서는 EndlessManager가 다음 웨이브를 부름)</summary>
+    protected virtual void OnAllKilled()
+    {
+        IsStageCleared = true;
+        StartCoroutine(StageClearSequence());
     }
 
     /// <summary>탄 정리 → ROUND CLEAR → 무기 선택 → 기체가 위로 날아감 → 다음 라운드 (연습 모드는 메뉴로)</summary>
@@ -136,7 +139,7 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>남은 하트·스치기·무피격·필살기 절약 보너스를 더하고, 배너 아래에 보여줄 글을 돌려준다</summary>
-    private string AddClearBonus()
+    protected string AddClearBonus()
     {
         int hearts = player != null ? player.Hearts : 0;
         int graze = ScoreKeeper.StageGraze;
@@ -157,7 +160,7 @@ public class GameManager : MonoBehaviour
         return extra.Length > 0 ? text + "\n" + extra : text;
     }
 
-    private void UpdateEnemyCountUI()
+    protected void UpdateEnemyCountUI()
     {
         if (enemyCountText != null)
             enemyCountText.SetText("{0}", RemainingEnemies);

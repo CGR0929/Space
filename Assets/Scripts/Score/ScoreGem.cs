@@ -69,12 +69,16 @@ public class ScoreGem : MonoBehaviour
         gem.wait = Random.Range(0.18f, 0.42f);
     }
 
+    private static GameObject Prefab => prefab != null ? prefab : prefab = Resources.Load<GameObject>("FX/Gem");
+
+    /// <summary>싸우는 중에 새로 만드느라 멈칫하지 않도록 미리 만들어 둠</summary>
+    public static void Prewarm(int count) => Pool.Prewarm(Prefab, count);
+
     private static ScoreGem Spawn(Vector3 position, bool coin)
     {
         // 코인은 필살기를 채우므로 조각이 화면에 가득해도 나오게
         if ((coin ? CoinCount : ActiveCount) >= MaxActive) return null;
-        if (prefab == null) prefab = Resources.Load<GameObject>("FX/Gem");
-        if (prefab == null) return null;
+        if (Prefab == null) return null;
         GameObject go = Pool.Spawn(prefab, new Vector3(position.x, position.y, 0f), Quaternion.identity);
         if (go == null || !go.TryGetComponent(out ScoreGem gem)) return null;
         gem.Dress(coin);

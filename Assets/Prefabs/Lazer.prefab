@@ -4857,7 +4857,7 @@ MonoBehaviour:
   bossTickInterval: 0.2
   bossMaxDamage: 30
   hitHalfWidth: 0.5
-  bulletClearHalfWidth: 0.8
+  bulletClearHalfWidth: 0.55
   beam: {fileID: 3245195354296839640}
   quadWidth: 3.2
   flowSpeed: 15

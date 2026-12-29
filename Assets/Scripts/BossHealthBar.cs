@@ -106,7 +106,7 @@ public class BossHealthBar : MonoBehaviour
 
         if (!boss.HasEntered()) return;
 
-        canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, 1f, fadeSpeed * Time.deltaTime);
+        if (canvasGroup.alpha < 1f) canvasGroup.alpha = Mathf.MoveTowards(canvasGroup.alpha, 1f, fadeSpeed * Time.deltaTime);
 
         float value = boss.GetHealthPercent();
         if (!Mathf.Approximately(value, lastValue))

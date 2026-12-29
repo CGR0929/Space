@@ -23,8 +23,8 @@ public static class PlayTests
     const string KeyFailed = "PlayTests.Failed";
     const string KeyPref = "PlayTests.Difficulty";
     const string KeyPrefSaved = "PlayTests.DifficultySaved";
-    static readonly string[] BestKeys = { "BestScore_Easy", "BestScore_Normal", "BestScore_Hard" };
-    static readonly string[] TextKeys = { "PlayerId", "RankPending_Easy", "RankPending_Normal", "RankPending_Hard" };
+    static readonly string[] BestKeys = { "BestScore_Easy", "BestScore_Normal", "BestScore_Hard", "BestScore_Endless", "BestWave_Endless" };
+    static readonly string[] TextKeys = { "PlayerId", "RankPending_Endless" };
 
     class Step
     {
@@ -70,14 +70,20 @@ public static class PlayTests
     public static void MidBosses() => Begin("MidBosses");
     /// <summary>연습 모드: 메뉴에서 라운드를 골라 시작하고, 깨면 메뉴로 돌아옴</summary>
     public static void PracticeMode() => Begin("Practice");
-    /// <summary>아이디 입력과 온라인 순위표. 환경 변수 RANKING_URL에 시험용 서버(Server/test_scores.py serve) 주소가 있어야 함</summary>
+    /// <summary>아이디 입력과 온라인 순위표. 환경 변수 RANKING_URL에 시험용 서버(Server/test_endless.py serve) 주소가 있어야 함</summary>
     public static void Ranking() => Begin("Ranking");
 
+    /// <summary>무한 모드: 웨이브, 보스와 무기 선택, 난이도 상승, 게임 오버와 다시 시작</summary>
+    public static void Endless_() => Begin("Endless");
+    /// <summary>봇으로 무한 모드의 난이도 곡선 재기. PLAY_WAVES 환경 변수까지 (기본 25)</summary>
+    public static void PlayEndless() => Begin("PlayEndless");
+
     /// <summary>폰 세로 화면과 손가락 조작. 화면 크기는 TEST_PHONE 환경 변수 (기본 1080x2340)</summary>
-    public static void Phone() => Begin("PhoneMenu,PhoneStage,PhoneBoss");
+    public static void Phone() => Begin("PhoneMenu,PhoneStage,PhoneBoss,PhoneEndless");
     public static void PhoneMenu() => Begin("PhoneMenu");
     public static void PhoneStage() => Begin("PhoneStage");
     public static void PhoneBoss() => Begin("PhoneBoss");
+    public static void PhoneEndless() => Begin("PhoneEndless");
 
     /// <summary>무기 6종 × 강화 3단계가 모두 나가는지, 보스에게 초당 얼마나 피해를 주는지</summary>
     public static void Weapons() => Begin("Weapons");
@@ -133,6 +139,7 @@ public static class PlayTests
         string scenePath = next switch
         {
             "Menu" or "Practice" or "Ranking" or "PhoneMenu" => "Assets/Scenes/MainMenu.unity",
+            "Endless" or "PlayEndless" or "PhoneEndless" => "Assets/Scenes/Endless.unity",
             "Rounds" or "Enemies" or "MidBosses" => "Assets/Scenes/Stage2.unity",
             "Boss" or "PhoneBoss" or "Laser" or "Weapons" or "WeaponsA" or "WeaponsB" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
@@ -514,6 +521,9 @@ public static class PlayTests
             case "MidBosses": return MidBossScenario();
             case "Practice": return PracticeScenario();
             case "Ranking": return RankingScenario();
+            case "Endless": return EndlessScenario();
+            case "PlayEndless": return PlayEndlessScenario();
+            case "PhoneEndless": return PhoneEndlessScenario();
             case "PlayEasy": case "PlayNormal": case "PlayHard": return PlayScenario();
             case "DodgeEasy": case "DodgeNormal": case "DodgeHard": return DodgeScenario();
             default: return Stage1Scenario();
@@ -565,6 +575,8 @@ public static class PlayTests
         {
             PlayerPrefs.SetInt("BestScore_Easy", 48200);
             PlayerPrefs.SetInt("BestScore_Normal", 12350);
+            PlayerPrefs.SetInt("BestScore_Endless", 65430);
+            PlayerPrefs.SetInt("BestWave_Endless", 12);
             return true;
         }),
         S("down arrow selects RANKING", 3f, () => SelectedName() == "RankingButton", () => Press(Key.DownArrow)),
@@ -578,8 +590,20 @@ public static class PlayTests
         S("up arrow selects RANKING", 3f, () => SelectedName() == "RankingButton", () => Press(Key.UpArrow)),
         Wait(0.2f),
         S("up arrow goes back to START", 3f, () => SelectedName().Contains("Start"), () => Press(Key.UpArrow)),
-        S("START opens difficulty select", 3f, () => Find<MainMenuManager>().difficultyPanel.activeSelf,
-            () => Find<MainMenuManager>().OnStartButton()),
+        S("START opens mode select", 3f, () => Find<MainMenuManager>().modePanel.activeSelf && SelectedName() == "StoryCard", () => Press(Key.Enter)),
+        Wait(0.6f),
+        Check("ENDLESS shows the best score and wave", () => GameObject.Find("BestEndless").GetComponent<TMPro.TMP_Text>().text == "BEST  65430     WAVE  12", () => GameObject.Find("BestEndless").GetComponent<TMPro.TMP_Text>().text),
+        Capture("mode"),
+        S("right arrow selects ENDLESS", 3f, () => SelectedName() == "EndlessCard", () => Press(Key.RightArrow)),
+        Wait(0.4f),
+        Capture("mode_endless"),
+        S("Esc closes mode select", 3f, () => !Find<MainMenuManager>().modePanel.activeSelf && SelectedName().Contains("Start"), () => Press(Key.Escape)),
+        Wait(0.2f),
+        S("reopen mode select", 3f, () => Find<MainMenuManager>().modePanel.activeSelf && SelectedName().EndsWith("Card"), () => Press(Key.Enter)),
+        Wait(0.3f),
+        S("left arrow selects STORY", 3f, () => SelectedName() == "StoryCard", () => Press(Key.LeftArrow)),
+        Wait(0.2f),
+        S("STORY opens difficulty select", 3f, () => Find<MainMenuManager>().difficultyPanel.activeSelf && SelectedName() == "NormalCard", () => Press(Key.Enter)),
         Wait(0.6f),
         Check("NORMAL is preselected", () => SelectedName() == "NormalCard", SelectedName),
         Capture("difficulty"),
@@ -588,10 +612,10 @@ public static class PlayTests
         Capture("difficulty_hard"),
         S("down arrow selects BACK", 3f, () => SelectedName() == "BackButton", () => Press(Key.DownArrow)),
         Wait(0.2f),
-        S("Esc closes difficulty select", 3f, () => !Find<MainMenuManager>().difficultyPanel.activeSelf, () => Press(Key.Escape)),
+        S("Esc goes back to mode select", 3f, () => !Find<MainMenuManager>().difficultyPanel.activeSelf && Find<MainMenuManager>().modePanel.activeSelf, () => Press(Key.Escape)),
         Wait(0.2f),
-        Check("still in menu, START selected again", () => SceneManager.GetActiveScene().name == "MainMenu" && SelectedName().Contains("Start"), SelectedName),
-        S("reopen with START", 3f, () => SelectedName() == "NormalCard", () => Press(Key.Enter)),
+        Check("STORY selected again", () => SceneManager.GetActiveScene().name == "MainMenu" && SelectedName() == "StoryCard", SelectedName),
+        S("reopen with STORY", 3f, () => SelectedName() == "NormalCard", () => Press(Key.Enter)),
         Wait(0.3f),
         S("left arrow selects EASY", 3f, () => SelectedName() == "EasyCard", () => Press(Key.LeftArrow)),
         Wait(0.2f),
@@ -691,12 +715,21 @@ public static class PlayTests
         S("tap BACK", 2f, () => RankingScreen.Current == null && StepTime > 0.4f, () => TapButton("BackButton")),
         S("open practice", 2f, () => StepTime > 0.6f, () => Find<MainMenuManager>().OnPracticeButton()),
         Capture("practice"),
-        S("open difficulty", 2f, () => StepTime > 0.6f, () =>
+        S("tap START", 3f, () => Find<MainMenuManager>().modePanel.activeSelf && StepTime > 0.8f, () =>
         {
             PlayerPrefs.SetInt("BestScore_Easy", 48200);
             PlayerPrefs.SetInt("BestScore_Normal", 123500);
+            PlayerPrefs.SetInt("BestScore_Endless", 165430);
+            PlayerPrefs.SetInt("BestWave_Endless", 24);
             Find<MainMenuManager>().ClosePractice();
-            Find<MainMenuManager>().OnStartButton();
+            TapButton("StartButton");
+        }),
+        Capture("mode"),
+        // PC용 그림(제목이 그려진 가로 배경)이 세로 화면의 제목 뒤로 비치지 않아야 함
+        Check("no wide picture behind the title", () => Array.TrueForAll(Find<MainMenuManager>().modePanel.GetComponentsInChildren<UnityEngine.UI.Image>(), i => i.sprite == null || !i.sprite.name.StartsWith("ModeBack"))),
+        S("tap STORY", 3f, () => Find<MainMenuManager>().difficultyPanel.activeSelf && StepTime > 0.6f, () =>
+        {
+            TapButton("StoryCard");
         }),
         Capture("difficulty"),
         S("turn the phone sideways", 2f, () => !Playfield.IsPortrait && StepTime > 0.5f, () =>
@@ -704,7 +737,9 @@ public static class PlayTests
             Playfield.ScreenSizeOverride = new Vector2Int(Playfield.ScreenSizeOverride.y, Playfield.ScreenSizeOverride.x);
         }),
         Capture("side_difficulty"),
-        S("settings sideways", 2f, () => StepTime > 0.6f, () => { Find<MainMenuManager>().CloseDifficulty(); Find<MainMenuManager>().settingsPanel.SetActive(true); }),
+        S("mode sideways", 2f, () => StepTime > 0.3f, () => Find<MainMenuManager>().CloseDifficulty()),
+        Capture("side_mode"),
+        S("settings sideways", 2f, () => StepTime > 0.6f, () => { Find<MainMenuManager>().CloseMode(); Find<MainMenuManager>().settingsPanel.SetActive(true); }),
         Capture("side_settings"),
         S("use the touchscreen", 1f, () => TouchControls.Active, () => { Finger(1, new Vector2(5, 5)); Lift(1, new Vector2(5, 5)); }),
         S("manual sideways", 2f, () => StepTime > 0.6f, () => Find<ManualManager>().OpenManual()),
@@ -716,6 +751,49 @@ public static class PlayTests
         S("ID sideways", 3f, () => IdEntry.Current != null && StepTime > 0.6f, () => IdEntry.Open(true, null)),
         Capture("side_id"),
     };
+
+    static Vector2Int Resized(float scale) => Vector2Int.RoundToInt((Vector2)Playfield.ScreenSizeOverride * scale);
+
+    /// <summary>느린 폰·120Hz 폰을 흉내 낸 프레임 시간을 넣어, 해상도를 낮추고 되돌리는 판단을 확인</summary>
+    static Step CheckPhonePerformance() => S("slow phones get a lower resolution", 1f, () =>
+    {
+        bool hadKey = PlayerPrefs.HasKey("RenderStep");
+        int saved = PlayerPrefs.GetInt("RenderStep", 0), vsync = QualitySettings.vSyncCount;
+        float longest = Time.maximumDeltaTime;
+        PlayerPrefs.DeleteKey("RenderStep");
+        var go = new GameObject("PhonePerformanceTest");
+        var perf = go.AddComponent<PhonePerformance>();
+        perf.enabled = false;
+        void Feed(float seconds) { for (int i = 0; i < 90; i++) perf.Sample(seconds); }
+        void Expect(int step, int sync, string what)
+        {
+            if (perf.Step != step || QualitySettings.vSyncCount != sync) throw new Exception($"{what}: step {perf.Step}, vSync {QualitySettings.vSyncCount}");
+        }
+        try
+        {
+            QualitySettings.vSyncCount = 1;
+            Feed(1 / 60f); Expect(0, 1, "smooth phone is left alone");
+            Feed(0.034f); Expect(1, 1, "slow: one step down");
+            Feed(0.026f); Expect(2, 1, "faster but still slow: another step");
+            Feed(1 / 60f); Expect(2, 1, "smooth now: stays");
+            Feed(0.030f); Expect(3, 1, "slow again: last step");
+            Feed(0.030f); Expect(2, 1, "no faster: back up");
+            Feed(0.034f); Expect(2, 1, "and no more tries for a while");
+            Feed(1 / 120f); Expect(2, 2, "120Hz: draws every other time");
+            Feed(1 / 60f); Expect(2, 2, "60 a second is fine");
+            Feed(1 / 30f); Expect(2, 1, "the screen went down to 60Hz: draws every time");
+            Feed(1 / 120f); Expect(2, 1, "and stays so");
+            if (PlayerPrefs.GetInt("RenderStep") != 2) throw new Exception("not remembered");
+        }
+        finally
+        {
+            Object.Destroy(go);
+            if (hadKey) PlayerPrefs.SetInt("RenderStep", saved); else PlayerPrefs.DeleteKey("RenderStep");
+            QualitySettings.vSyncCount = vsync;
+            Time.maximumDeltaTime = longest;
+        }
+        return true;
+    });
 
     static List<Step> PhoneStageScenario()
     {
@@ -758,6 +836,14 @@ public static class PlayTests
             Check("stopped at the wall", () => Mathf.Abs(Find<PlayerController>().transform.position.x - Playfield.Left - Find<PlayerController>().edgePadding.x) < 0.02f),
             S("comes off the wall at once", 1f, () => StepTime > 0.3f, () => { from = Find<PlayerController>().transform.position; at += new Vector2(200, 0); MoveFinger(4, at); }),
             Check("no slack", () => Mathf.Abs(Find<PlayerController>().transform.position.x - from.x - Moved(new Vector2(200, 0))) < 0.05f),
+            S("the drawing resolution drops while dragging", 1f, () => StepTime > 0.3f, () => { from = Find<PlayerController>().transform.position; at *= 0.75f; Playfield.ScreenSizeOverride = Resized(0.75f); }),
+            S("the finger reports its new position", 1f, () => StepTime > 0.3f, () => MoveFinger(4, at)),
+            Check("the ship did not jump", () => Vector2.Distance(from, Find<PlayerController>().transform.position) < 0.02f, () => $"{Vector2.Distance(from, Find<PlayerController>().transform.position):F3}"),
+            S("and still follows", 1f, () => StepTime > 0.3f, () => { at += new Vector2(120, 0); MoveFinger(4, at); }),
+            Check("as far as the finger", () => Mathf.Abs(Find<PlayerController>().transform.position.x - from.x - Moved(new Vector2(120, 0))) < 0.05f),
+            S("back to full resolution", 1f, () => StepTime > 0.3f, () => { at /= 0.75f; Playfield.ScreenSizeOverride = Resized(1f / 0.75f); }),
+            S("and its position again", 1f, () => StepTime > 0.3f, () => MoveFinger(4, at)),
+            CheckPhonePerformance(),
             S("special button fires while dragging", 2f, () => Find<PlayerShooting>().IsLaserFiring, () => { SetSpecial(true); Tap(TouchButton.Kind.Special, 6); }),
             Check("the button finger does not steer", () => TouchControls.Dragging && !TouchControls.FocusHeld),
             Wait(0.5f),
@@ -822,17 +908,34 @@ public static class PlayTests
         }),
         Capture("ending3"),
         S("SKIP", 6f, () => ClearUIManager.IsShowing, () => Tap(TouchButton.Kind.Skip, 100001)),
-        Wait(3f),
-        Check("clear screen shows my place", () => Find<ResultPanel>().bestText.text.Contains("RANKING"), () => Find<ResultPanel>().bestText.text),
+        Wait(4f),
+        Check("a story clear is not ranked", () => !Find<ResultPanel>().bestText.text.Contains("RANKING") && !OnScreen("RankingButton"), () => Find<ResultPanel>().bestText.text),
+        CheckGrade(),
         Capture("clear"),
-        S("tap RANKING", 5f, () => RankingScreen.Current != null && RankingScreen.Current.Shown != null && StepTime > 1f, () => TapButton("RankingButton")),
-        Check("the ranking has the clear with its grade", () =>
-        {
-            RankingService.Entry me = RankingScreen.Current.Shown.me;
-            return me.id == "TESTER" && me.stage == 5 && me.grade == ScoreKeeper.Rank && me.score == ScoreKeeper.Score;
-        }, () => JsonUtility.ToJson(RankingScreen.Current.Shown.me)),
-        Capture("clear_ranking"),
     };
+
+    /// <summary>등급 설명의 줄이 모두 나왔고, 더하고 빼면 합계가 맞는지</summary>
+    static Step CheckGrade() => S("the grade is explained", 4f, () =>
+    {
+        GradePanel panel = Find<GradePanel>();
+        foreach (CanvasGroup row in panel.rows) if (row.alpha < 0.99f) return false;
+        if (panel.tip.color.a < 0.99f) return false;
+        int sum = 0;
+        for (int i = 0; i < 5; i++) sum += int.Parse(panel.points[i].text);
+        Log($"grade {ScoreKeeper.Grade.Letter}: {string.Join(" ", System.Linq.Enumerable.Select(panel.points, p => p.text))}, next {panel.nextText.text}, tip {panel.tip.sprite.name}");
+        if (Mathf.Max(0, sum) != int.Parse(panel.points[5].text) || panel.Shown.Letter != Find<ResultPanel>().rankText.text) throw new Exception($"grade does not add up: {sum}");
+        return true;
+    });
+
+    /// <summary>정해진 기록으로 클리어 화면을 다시 띄움</summary>
+    static void ShowClear(int hits, int captured, int faced, int retries, int graze)
+    {
+        void Set(string name, int value) => typeof(ScoreKeeper).GetProperty(name).SetValue(null, value);
+        Set("Hits", hits); Set("SpellsCaptured", captured); Set("SpellsFaced", faced); Set("Retries", retries); Set("Graze", graze);
+        GameObject panel = Find<ResultPanel>().gameObject;
+        panel.SetActive(false);
+        panel.SetActive(true);
+    }
 
     static string SelectedName()
     {
@@ -978,7 +1081,7 @@ public static class PlayTests
                 if (!over) { if (Time.timeScale == 1f) Time.timeScale = PlaySpeed; return false; }
                 Time.timeScale = 1f;
                 float seconds = Time.time - (float)vars["t0"];
-                Log($"PLAY {Difficulty.Current} {scene} [{vars["gun"]}]: {seconds:F0}s, hits {vars["hits"]}, avg gun {(float)vars["levelSum"] / seconds:F1}, spells {ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced} ({vars["spells"]}), rank {ScoreKeeper.Rank}, coins {ScoreKeeper.Coins}, specials {ScoreKeeper.StageSpecials}, score {ScoreKeeper.Score}, max combo {ScoreKeeper.MaxCombo}, graze {ScoreKeeper.Graze}, most bullets {vars["most"]}, fps {vars["frames"]:F0}/{(seconds / PlaySpeed):F0}s");
+                Log($"PLAY {Difficulty.Current} {scene} [{vars["gun"]}]: {seconds:F0}s, hits {vars["hits"]}, avg gun {(float)vars["levelSum"] / seconds:F1}, spells {ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced} ({vars["spells"]}), rank {ScoreKeeper.Grade.Letter}, coins {ScoreKeeper.Coins}, specials {ScoreKeeper.StageSpecials}, score {ScoreKeeper.Score}, max combo {ScoreKeeper.MaxCombo}, graze {ScoreKeeper.Graze}, most bullets {vars["most"]}, fps {vars["frames"]:F0}/{(seconds / PlaySpeed):F0}s");
                 return true;
             }, () =>
             {
@@ -1604,6 +1707,8 @@ public static class PlayTests
             vars["frame"] = Time.frameCount;
             int n = (int)vars["n"];
             vars["n"] = n + 1;
+            if (n == 38) { vars["stay1"] = LeftBullets(); vars["gems"] = ScoreGem.ActiveCount; }
+            if (n == 90) vars["stay2"] = LeftBullets();
             // 뒤쪽 절반은 옆으로 움직이며 쏴서 기체를 잘 따라가는지 봄
             CheckLaserFrame();
             Transform player = Find<PlayerController>().transform;
@@ -1632,27 +1737,39 @@ public static class PlayTests
                 vars["bossDamage"] = (float)vars["bossDamage"] + damage;
             };
             Find<PlayerShooting>().EnableSpecialAttack();
+            // 멈춰 있는 탄: 광선 한가운데와 가장자리, 왼쪽 옆(끝까지 안 닿음), 오른쪽(기체가 움직이면 닿음)
+            Vector3 at = Find<PlayerController>().transform.position;
+            var dot = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/DotBlue.prefab");
+            string[] names = { "middle", "edge", "left", "farLeft", "right" };
+            float[] offsets = { 0f, 0.55f, -1f, -2.6f, 1.2f };
+            for (int i = 0; i < names.Length; i++)
+            {
+                GameObject b = Pool.Spawn(dot, at + new Vector3(offsets[i], 4.5f), Quaternion.identity);
+                b.GetComponent<EnemyBulletController2D>().Launch(Vector2.down, 0f);
+                vars["b_" + names[i]] = b;
+            }
             Press(Key.Space);
         }),
         S("restore time", 1f, () => { Time.captureDeltaTime = 0f; return true; }),
         Check("laser stays on the ship and grows from the nose", () => (string)vars["problem"] == "" && (float)vars["head"] > 8f,
             () => $"reach={vars["head"]:F1} {vars["problem"]}"),
         Check("normal fire pauses during the laser", () => (int)vars["shots"] == 0, () => $"shots={vars["shots"]}"),
-        Check("firing the laser turns bullets into score pieces", () => (int)vars["gemsAtFire"] > 0 && (int)vars["bulletsAtFire"] < 40,
-            () => $"bullets left {vars["bulletsAtFire"]}, pieces {vars["gemsAtFire"]}"),
+        Check("only bullets the laser touches are cleared", () => (string)vars["stay1"] == "left farLeft right" && (string)vars["stay2"] == "left farLeft",
+            () => $"left after firing: {vars["stay1"]}; after sweeping right: {vars["stay2"]}"),
+        Check("cleared bullets become score pieces", () => (int)vars["gems"] > 0, () => $"pieces {vars["gems"]}"),
         Check("boss is hurt gradually", () => (int)vars["bossHits"] >= 3 && (float)vars["bossDamage"] <= 32.1f,
             () => $"hits={vars["bossHits"]}, damage={vars["bossDamage"]}"),
         Check("laser is gone and recoil is released", () => Object.FindAnyObjectByType<LaserBeam>() == null && Find<PlayerFeel>().Recoil == 0f),
         S("normal fire resumes", 2f, () => Object.FindObjectsByType<PlayerBulletController2D>().Length > 0),
     };
 
-    /// <summary>레이저가 나가는 매 프레임: 기체에 붙어 있는지, 갑자기 나타나지 않고 이어서 뻗는지, 경로의 탄을 지우는지</summary>
+    static string LeftBullets() => string.Join(" ", Array.FindAll(new[] { "middle", "edge", "left", "farLeft", "right" }, n => ((GameObject)vars["b_" + n]).activeInHierarchy));
+
+    /// <summary>레이저가 나가는 매 프레임: 기체에 붙어 있는지, 갑자기 나타나지 않고 이어서 뻗는지</summary>
     static void CheckLaserFrame()
     {
         LaserBeam laser = Object.FindAnyObjectByType<LaserBeam>();
         if (laser == null || !laser.IsFiring) return;
-        // 모으는 동안이 아니라 광선이 나간 순간에 탄이 바뀜
-        if (laser.Head > 0f && !vars.ContainsKey("gemsAtFire")) { vars["gemsAtFire"] = ScoreGem.ActiveCount; vars["bulletsAtFire"] = EnemyBulletController2D.ActiveCount; }
         Transform ship = Find<PlayerController>().transform;
         float head = (float)vars["head"];
         if (Mathf.Abs(laser.transform.position.x - ship.position.x) > 0.06f) vars["problem"] = $"x offset at head {laser.Head:F1}";
@@ -1822,7 +1939,7 @@ public static class PlayTests
         Capture("practice_play"),
         S("game over", 5f, () => GameOverManager.IsShowing, () => { ScoreKeeper.AddKill(100, Vector3.zero); Find<PlayerHealth>().Kill(); }),
         Check("best score is not saved in practice", () => ScoreKeeper.BestFor(Difficulty.Current) == 0),
-        Check("and nothing goes to the ranking", () => PlayerId.HasId && !PlayerPrefs.HasKey("RankPending_Normal")),
+        Check("and nothing goes to the ranking", () => PlayerId.HasId && !PlayerPrefs.HasKey("RankPending_Endless")),
         S("RETRY keeps the weapon without choosing again", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null && Find<PlayerShooting>().Mark == 2, () => Find<GameOverManager>().Retry()),
         WaitGameplayStart(),
         Check("still in practice", () => Practice.Active && WeaponSelect.Current == null),
@@ -1838,7 +1955,7 @@ public static class PlayTests
         Check("best score is still not saved", () => ScoreKeeper.BestFor(Difficulty.Current) == 0),
     };
 
-    /// <summary>아이디 입력 → 순위표 → 게임 오버에서 내 순위 → 끊겼을 때 저장해 두었다가 올리기</summary>
+    /// <summary>모드 선택에서 아이디 입력 → 순위표 → 무한 모드 게임 오버에서 내 순위 → 끊겼을 때 저장해 두었다가 올리기</summary>
     static List<Step> RankingScenario()
     {
         string server = RankingService.Url;
@@ -1848,16 +1965,24 @@ public static class PlayTests
         Step Load(string name, string url, Func<bool> done) => S(name, 5f, () => done() && StepTime > 0.6f, () =>
         {
             RankingService.Url = url;
-            RankingScreen.Current.Load(DifficultyLevel.Normal);
+            RankingScreen.Current.Load();
+        });
+        Step PlayEndless(string name, Action before = null) => S(name, 15f, () => SceneManager.GetActiveScene().name == "Endless" && Find<PlayerHealth>() != null, () =>
+        {
+            before?.Invoke();
+            PlayerId.Skipped = true;
+            Main().ChooseEndless();
         });
         return new List<Step>
         {
             Wait(1f),
             Check("a test server is set", () => server.StartsWith("http://127.0.0.1"), () => server),
-            S("START asks for an ID first", 3f, () => IdEntry.Current != null && SelectedName() == "KeyQ" && !Main().difficultyPanel.activeSelf && StepTime > 0.6f, () => Press(Key.Enter)),
+            S("START opens the mode screen", 3f, () => Main().modePanel.activeSelf && SelectedName() == "StoryCard" && StepTime > 0.5f, () => Press(Key.Enter)),
+            S("right arrow selects ENDLESS", 3f, () => SelectedName() == "EndlessCard" && StepTime > 0.2f, () => Press(Key.RightArrow)),
+            S("ENDLESS asks for an ID first", 3f, () => IdEntry.Current != null && SelectedName() == "KeyQ" && StepTime > 0.6f, () => Press(Key.Enter)),
             Capture("id_empty"),
-            S("Esc goes back to the menu only", 3f, () => IdEntry.Current == null && !Main().difficultyPanel.activeSelf && SelectedName().Contains("Start") && StepTime > 0.2f, () => Press(Key.Escape)),
-            S("START again", 3f, () => IdEntry.Current != null && SelectedName() == "KeyQ" && StepTime > 0.2f, () => Press(Key.Enter)),
+            S("Esc goes back to the mode screen only", 3f, () => IdEntry.Current == null && Main().modePanel.activeSelf && StepTime > 0.3f, () => Press(Key.Escape)),
+            S("ENDLESS again", 3f, () => IdEntry.Current != null && SelectedName() == "KeyQ" && StepTime > 0.2f, () => Main().ChooseEndless()),
             S("arrow keys stay on the keyboard", 3f, () => SelectedName() == "Key1" && StepTime > 0.2f, () => Press(Key.UpArrow)),
             S("even past its edge", 3f, () => StepTime > 0.3f && SelectedName() == "Key1", () => Press(Key.UpArrow)),
             Type(Key.K, "K"),
@@ -1871,57 +1996,65 @@ public static class PlayTests
             Capture("id_taken"),
             Type(Key.Backspace, "KI"),
             Type(Key.Digit7, "KI7"),
-            S("a free ID is accepted and the difficulty screen opens", 4f, () => IdEntry.Current == null && PlayerId.Current == "KI7" && SelectedName() == "NormalCard", () => Press(Key.Enter)),
-            Wait(0.5f),
-            Check("the difficulty screen shows the ID", () => Find<PlayerIdButton>().label.text.Contains("KI7")),
-            Capture("difficulty_id"),
+            S("a free ID is accepted and the game starts", 15f, () => PlayerId.Current == "KI7" && SceneManager.GetActiveScene().name == "Endless" && Find<PlayerHealth>() != null, () => Press(Key.Enter)),
+            WaitGameplayStart(),
+            S("quitting without points sends nothing", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f && !PlayerPrefs.HasKey("RankPending_Endless"), () =>
+            {
+                typeof(ScoreKeeper).GetProperty("Score").SetValue(null, 0);
+                Find<PauseManager>().PauseGame();
+                Find<PauseManager>().QuitToMainMenu();
+            }),
+            S("the mode screen shows the ID", 3f, () => Main().modePanel.activeSelf && Find<PlayerIdButton>() != null && Find<PlayerIdButton>().label.text.Contains("KI7") && StepTime > 0.6f, () => Main().OnStartButton()),
             S("the ID can be changed there", 3f, () => IdEntry.Current != null && IdEntry.Current.Typed == "KI7" && StepTime > 0.3f, () => Find<PlayerIdButton>().GetComponent<UnityEngine.UI.Button>().onClick.Invoke()),
-            S("Esc closes only the ID screen", 3f, () => IdEntry.Current == null && Main().difficultyPanel.activeSelf && StepTime > 0.2f, () => Press(Key.Escape)),
-            S("Esc closes the difficulty screen", 3f, () => !Main().difficultyPanel.activeSelf && StepTime > 0.2f, () => Press(Key.Escape)),
+            S("Esc closes only the ID screen", 3f, () => IdEntry.Current == null && Main().modePanel.activeSelf && StepTime > 0.2f, () => Press(Key.Escape)),
+            S("Esc closes the mode screen", 3f, () => !Main().modePanel.activeSelf && StepTime > 0.2f, () => Press(Key.Escape)),
 
             S("open the ranking", 5f, () => Shown() != null && StepTime > 1.2f, () => Main().OnRankingButton()),
-            Check("top of the list", () => Shown().top[0].id == "MINJUN" && Shown().top[0].place == 1 && Shown().total == 11 && !Shown().HasMe && RankingScreen.Current.rows[0].idText.text == "MINJUN"),
+            Check("top of the list", () => Shown().top[0].id == "MINJUN" && Shown().top[0].place == 1 && Shown().top[0].wave == 27 && Shown().total == 11 && !Shown().HasMe
+                && RankingScreen.Current.rows[0].idText.text == "MINJUN" && RankingScreen.Current.rows[0].detailText.text == "WAVE 27"),
             Capture("ranking"),
-            S("HARD has no records", 4f, () => RankingScreen.Current.Level == DifficultyLevel.Hard && Shown() != null && RankingScreen.Current.message.sprite == RankingScreen.Current.emptySprite && StepTime > 0.4f, () => RankingScreen.Current.tabs[2].onClick.Invoke()),
-            Capture("ranking_empty"),
-            Load("no connection", "http://127.0.0.1:9/api/scores", () => RankingScreen.Current.message.sprite == RankingScreen.Current.offlineSprite),
+            Load("no connection", "http://127.0.0.1:9/api/endless", () => RankingScreen.Current.message.sprite == RankingScreen.Current.offlineSprite),
             Capture("ranking_offline"),
             Load("storage is not connected yet", server.Replace("/api/", "/notready/"), () => RankingScreen.Current.message.sprite == RankingScreen.Current.notReadySprite),
             Capture("ranking_not_ready"),
             S("Esc closes the ranking", 3f, () => RankingScreen.Current == null && StepTime > 0.2f, () => { RankingService.Url = server; Press(Key.Escape); }),
 
-            S("play", 15f, () => SceneManager.GetActiveScene().name == "Stage1" && Find<PlayerHealth>() != null, () => { Main().StartGame(1); GameManager.isRetry = true; }),
+            S("play the story", 15f, () => SceneManager.GetActiveScene().name == "Stage1" && Find<PlayerHealth>() != null, () => { Main().StartGame(1); GameManager.isRetry = true; }),
             WaitGameplayStart(),
-            S("game over", 6f, () => GameOverManager.IsShowing && Object.FindAnyObjectByType<ResultPanel>() != null, () => { ScoreKeeper.AddBonus(20000 - ScoreKeeper.Score); Find<PlayerHealth>().Kill(); }),
+            S("game over in the story", 6f, () => GameOverManager.IsShowing && Find<ResultPanel>() != null && StepTime > 3f, () => { ScoreKeeper.AddBonus(150000 - ScoreKeeper.Score); Find<PlayerHealth>().Kill(); }),
+            Check("a story score is not ranked", () => !Find<ResultPanel>().bestText.text.Contains("RANKING") && !PlayerPrefs.HasKey("RankPending_Endless") && !OnScreen("RankingButton")),
+            Capture("gameover_story"),
+            S("back to the menu", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1f, () => { Time.timeScale = 1f; SceneManager.LoadScene("MainMenu"); }),
+
+            PlayEndless("play endless"),
+            WaitGameplayStart(),
+            S("game over", 6f, () => GameOverManager.IsShowing && Find<ResultPanel>() != null, () => { ScoreKeeper.AddBonus(20000 - ScoreKeeper.Score); Find<PlayerHealth>().Kill(); }),
             S("my place appears", 6f, () => Find<ResultPanel>().bestText.text.Contains("RANKING  9 / 12") && StepTime > 2.5f),
+            Check("the wave is shown", () => Find<ResultPanel>().detailText.text.Contains("WAVE  1"), () => Find<ResultPanel>().detailText.text),
             Capture("gameover_place"),
-            Check("nothing is left to send", () => !PlayerPrefs.HasKey("RankPending_Normal")),
+            Check("nothing is left to send", () => !PlayerPrefs.HasKey("RankPending_Endless")),
             S("open the ranking from here", 5f, () => Shown() != null && StepTime > 1.2f, () => Find<ResultPanel>().OpenRanking()),
-            Check("my row is marked", () => Shown().me.place == 9 && Shown().me.stage == 1 && RankingScreen.Current.rows[8].idText.text == "KI7" && RankingScreen.Current.myRow.GetComponent<CanvasGroup>().alpha == 0f),
+            Check("my row is marked", () => Shown().me.place == 9 && Shown().me.wave == 1 && RankingScreen.Current.rows[8].idText.text == "KI7" && RankingScreen.Current.myRow.GetComponent<CanvasGroup>().alpha == 0f),
+            Check("my best is shown", () => RankingScreen.Current.bestText.text == ScoreKeeper.BestEndless.ToString() && RankingScreen.Current.bestWaveText.text == "WAVE 1" && ScoreKeeper.BestEndless >= 20000),
             Capture("ranking_me"),
             S("Esc goes back to game over", 3f, () => RankingScreen.Current == null && GameOverManager.IsShowing && StepTime > 0.3f, () => Press(Key.Escape)),
 
-            S("RETRY without a connection", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null, () => { RankingService.Url = "http://127.0.0.1:9/api/scores"; Find<GameOverManager>().Retry(); }),
+            S("RETRY without a connection", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null, () => { RankingService.Url = "http://127.0.0.1:9/api/endless"; Find<GameOverManager>().Retry(); }),
             WaitGameplayStart(),
+            Check("RETRY starts from nothing", () => ScoreKeeper.Score < 2000 && Endless.Wave == 1 && Endless.Active, () => $"{ScoreKeeper.Score}, wave {Endless.Wave}"),
             S("quit from the pause menu", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f, () =>
             {
                 ScoreKeeper.AddBonus(45000 - ScoreKeeper.Score);
                 Find<PauseManager>().PauseGame();
                 Find<PauseManager>().QuitToMainMenu();
             }),
-            Check("the score waits on this device", () => PlayerPrefs.GetString("RankPending_Normal").Contains($"\"score\":{ScoreKeeper.Score},") && ScoreKeeper.Score >= 45000, () => PlayerPrefs.GetString("RankPending_Normal")),
+            Check("the score waits on this device", () => PlayerPrefs.GetString("RankPending_Endless").Contains($"\"score\":{ScoreKeeper.Score},") && ScoreKeeper.Score >= 45000, () => PlayerPrefs.GetString("RankPending_Endless")),
             S("connected again: opening the ranking sends it", 6f, () => Shown() != null && StepTime > 1.2f, () => { RankingService.Url = server; Main().OnRankingButton(); }),
-            Check("sent and listed", () => Shown().me.score == ScoreKeeper.Score && Shown().me.place == 7 && !PlayerPrefs.HasKey("RankPending_Normal"), () => JsonUtility.ToJson(Shown().me)),
+            Check("sent and listed", () => Shown().me.score == ScoreKeeper.Score && Shown().me.place == 7 && !PlayerPrefs.HasKey("RankPending_Endless"), () => JsonUtility.ToJson(Shown().me)),
 
-            S("play without an ID", 15f, () => SceneManager.GetActiveScene().name == "Stage1" && Find<PlayerHealth>() != null, () =>
-            {
-                RankingScreen.Current.Close();
-                PlayerId.Current = "";
-                Main().StartGame(1);
-                GameManager.isRetry = true;
-            }),
+            PlayEndless("play without an ID", () => { RankingScreen.Current.Close(); PlayerId.Current = ""; }),
             WaitGameplayStart(),
-            S("game over without an ID", 6f, () => GameOverManager.IsShowing && Object.FindAnyObjectByType<ResultPanel>() != null, () => { ScoreKeeper.AddBonus(5000); Find<PlayerHealth>().Kill(); }),
+            S("game over without an ID", 6f, () => GameOverManager.IsShowing && Find<ResultPanel>() != null, () => { ScoreKeeper.AddBonus(5000); Find<PlayerHealth>().Kill(); }),
             S("nothing is sent", 5f, () => Shown() != null && StepTime > 0.5f, () => Find<ResultPanel>().OpenRanking()),
             Check("no place yet", () => !Shown().HasMe && Shown().total == 12),
             S("making an ID now", 3f, () => IdEntry.Current != null && StepTime > 0.3f, () => RankingScreen.Current.changeIdButton.onClick.Invoke()),
@@ -1929,6 +2062,154 @@ public static class PlayTests
             Type(Key.Numpad9, "Z9"),
             S("sends the game just played", 6f, () => IdEntry.Current == null && Shown() != null, () => Press(Key.Enter)),
             Check("it is listed under the new ID", () => Shown().total == 13 && Shown().me.id == "Z9" && Shown().me.score == ScoreKeeper.Score, () => JsonUtility.ToJson(Shown().me)),
+        };
+    }
+
+    // ───────────── 무한 모드 ─────────────
+
+    /// <summary>나와 있는 적을 바로 잡음 (웨이브 넘기기)</summary>
+    static void KillAll()
+    {
+        Rush(Find<EnemySpawner2D>());
+        foreach (Enemy e in Object.FindObjectsByType<Enemy>())
+            if (e.IsAlive) e.TakeDamage(9999);
+    }
+
+    /// <summary>웨이브 진행 → 난이도 상승 → 보스 웨이브 → 무기 선택과 다음 우주 → 시간 초과 → 게임 오버와 다시 시작</summary>
+    static List<Step> EndlessScenario()
+    {
+        EndlessManager Run() => Find<EndlessManager>();
+        Texture Sky() => Run().background.backgrounds[0].texture;
+        float speed = 0f, health = 0f;
+        return new List<Step>
+        {
+            S("scene ready", 10f, () => Run() != null && Find<PlayerHealth>() != null && Find<HeartBar>() != null),
+            Check("endless mode is on, without a story", () => Endless.Active && Endless.Wave == 1 && !StoryIntroManager.IsPlaying),
+            S("the ENDLESS title shows", 5f, () => Find<RoundBanner>() != null && Find<RoundBanner>().GetComponent<CanvasGroup>().alpha > 0.99f),
+            Wait(0.2f),
+            Capture("endless_title"),
+            WaitGameplayStart(),
+            CheckHearts("three hearts", 3),
+            S("the wave banner shows", 3f, () => Run().waveBanner.GetComponent<CanvasGroup>().alpha > 0.99f, MakePlayerTough),
+            Wait(0.3f),
+            Capture("endless_wave1"),
+            Check("HUD says WAVE 1, ENDLESS", () => Run().waveText.text == "1" && Find<DifficultyLabel>().GetComponent<TMPro.TMP_Text>().text == "ENDLESS" && int.Parse(Run().enemyCountText.text) > 0 && Run().waveText.transform.parent.Find("StageCaption").GetComponent<TMPro.TMP_Text>().text == "WAVE",
+                () => $"{Run().waveText.text}, {Find<DifficultyLabel>().GetComponent<TMPro.TMP_Text>().text}, enemies {Run().enemyCountText.text}"),
+            Check("wave 1 is as gentle as EASY", () =>
+            {
+                speed = Endless.Settings.bulletSpeed; health = Endless.Settings.enemyHealth;
+                return Mathf.Approximately(speed, Difficulty.For(DifficultyLevel.Easy).bulletSpeed) && Difficulty.Settings == Endless.Settings;
+            }),
+            S("fight", 8f, () => { SteerPlayerUnderEnemy(); return StepTime > 6f; }),
+            Capture("endless_fight"),
+            S("killing everything brings wave 2", 12f, () => { KillAll(); return Endless.Wave == 2; }),
+            Check("a little harder", () => Endless.Settings.bulletSpeed > speed && Endless.Settings.enemyHealth > health && Run().waveText.text == "2", () => $"{Endless.Settings.bulletSpeed:F3}, {Endless.Settings.enemyHealth:F2}"),
+            Check("wave bonus was added", () => ScoreKeeper.Score >= 50),
+            S("wave 3 comes when time runs out, enemies or not", 25f, () =>
+            {
+                // 적은 두고 시간만 흐르게 (다 나온 뒤 waveTime이 지나면)
+                Rush(Find<EnemySpawner2D>());
+                return Endless.Wave == 3 && Run().RemainingEnemies > 0;
+            }, () => Run().waveTime = 5f),
+            S("waves 3 and 4", 25f, () => { KillAll(); Run().waveTime = 24f; return Endless.Wave == 5; }),
+            S("a mid boss comes on wave 5", 12f, () => { if (Find<MidBoss>() == null) KillAll(); return Find<MidBoss>() != null && !Find<MidBoss>().IsEntering; }),
+            Wait(1.5f),
+            Capture("endless_boss"),
+            S("remember hearts and sky", 1f, () => { HeartsField.SetValue(Find<PlayerHealth>(), 2); vars["sky"] = Sky(); vars["music"] = MusicName; return true; }),
+            S("beating it opens the weapon choice", 12f, () => { KillAll(); return Run().Travelling && WeaponSelect.Current != null && WeaponSelect.Current.CanPick && StepTime > 1f; }, () => vars.Remove("pick")),
+            Check("one heart came back and nothing can hurt", () => Find<PlayerHealth>().Hearts == 3 && GameManager.IsStageCleared && EnemyBulletController2D.ActiveCount == 0),
+            Capture("endless_weapon"),
+            S("pick the upgrade", 3f, () => WeaponSelect.Current == null, () => WeaponSelect.Current.Pick(1)),
+            S("the ship flies to another sky", 8f, () => Sky() != (Texture)vars["sky"] && MusicName != (string)vars["music"]),
+            S("wave 6 starts there", 8f, () => Endless.Wave == 6 && !Run().Travelling && !GameManager.IsStageCleared && !Find<PlayerController>().Locked && Run().RemainingEnemies > 0),
+            Check("the weapon was kept", () => Find<PlayerShooting>().Mark == 2),
+            Capture("endless_wave6"),
+            S("fight on", 6f, () => { SteerPlayerUnderEnemy(); return StepTime > 4f; }),
+            Check("can shoot and be hurt again", () => Object.FindObjectsByType<PlayerBulletController2D>().Length > 0),
+            S("waves up to 15", 90f, () => { vars["pick"] = 1; Time.timeScale = 3f; KillAll(); return Endless.Wave == 16; }),
+            Check("three bosses were beaten and the weapon is at its best", () => Find<PlayerShooting>().Mark == 4, () => Find<PlayerShooting>().Mark.ToString()),
+            S("the choice at the best grade says MAX", 20f, () =>
+            {
+                KillAll();
+                return WeaponSelect.Current != null && WeaponSelect.Current.CanPick && WeaponSelect.Current.ribbons[1].sprite == WeaponSelect.Current.maxRibbon;
+            }, () => vars.Remove("pick")),
+            S("back to normal speed", 4f, () => WeaponSelect.Current == null, () => { Time.timeScale = 1f; WeaponSelect.Current.Pick(1); }),
+            S("wave 21", 10f, () => Endless.Wave == 21 && Run().RemainingEnemies > 0),
+            Check("harder than HARD now", () => Endless.Settings.bulletSpeed > Difficulty.For(DifficultyLevel.Hard).bulletSpeed && Endless.Settings.fireInterval < Difficulty.For(DifficultyLevel.Hard).fireInterval),
+            S("fight there", 9f, () => { SteerPlayerUnderEnemy(); return StepTime > 7f; }),
+            Capture("endless_wave21"),
+            S("game over", 6f, () => GameOverManager.IsShowing && StepTime > 3.5f, () => { vars.Remove("keepAlive"); Find<PlayerHealth>().Kill(); }),
+            Check("best score and wave are saved", () => ScoreKeeper.BestEndless == ScoreKeeper.Score && Endless.BestWave == Endless.Wave && ScoreKeeper.BestFor(Difficulty.Current) == 0, () => $"{ScoreKeeper.BestEndless}, wave {Endless.BestWave}"),
+            Capture("endless_gameover"),
+            S("RETRY starts again from wave 1", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null && Endless.Wave == 1, () => Find<GameOverManager>().Retry()),
+            WaitGameplayStart(),
+            Check("with nothing carried over", () => ScoreKeeper.Score < 1000 && Find<PlayerShooting>().Mark == 1 && Find<PlayerShooting>().WeaponLevel == 1, () => $"{ScoreKeeper.Score}, {Find<PlayerShooting>().Mark}"),
+            S("back in the menu it is off", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && !Endless.Active && Find<BestScoreLabel>() == null, () => { Find<PauseManager>().PauseGame(); Find<PauseManager>().QuitToMainMenu(); }),
+        };
+    }
+
+    /// <summary>폰으로 하는 무한 모드: 왼쪽 필살기 버튼, 위쪽 막대의 WAVE, 결과 화면</summary>
+    static List<Step> PhoneEndlessScenario() => new List<Step>
+    {
+        BecomePhone(),
+        S("touch", 1f, () => TouchControls.Active, () => Finger(1, new Vector2(500, 300))),
+        WaitGameplayStart(),
+        S("the wave banner shows", 3f, () => Find<WaveBanner>().GetComponent<CanvasGroup>().alpha > 0.99f, MakePlayerTough),
+        Wait(0.3f),
+        Capture("wave"),
+        Check("the bar says WAVE 1", () => Find<EndlessManager>().waveText.text == "WAVE 1", () => Find<EndlessManager>().waveText.text),
+        Check("the special button is on the left", () => ButtonPosition(TouchButton.Kind.Special).x < Playfield.ScreenSize.x * 0.3f, () => ButtonPosition(TouchButton.Kind.Special).ToString()),
+        S("fight", 9f, () => { SteerPlayerUnderEnemy(); return StepTime > 7f; }),
+        Capture("fight"),
+        S("special with the left thumb", 2f, () => Find<PlayerShooting>().IsLaserFiring, () => { SetSpecial(true); Tap(TouchButton.Kind.Special, 6); }),
+        Wait(0.5f),
+        Capture("laser"),
+        S("game over", 7f, () => GameOverManager.IsShowing && StepTime > 4f, () => { vars.Remove("keepAlive"); ScoreKeeper.AddBonus(25000); Find<PlayerHealth>().Kill(); }),
+        Check("my place appears", () => Find<ResultPanel>().bestText.text.Contains("RANKING"), () => Find<ResultPanel>().bestText.text),
+        Capture("gameover"),
+        S("tap RANKING", 5f, () => RankingScreen.Current != null && RankingScreen.Current.Shown != null && StepTime > 1f, () => TapButton("RankingButton")),
+        Capture("ranking"),
+    };
+
+    /// <summary>봇이 무한 모드를 죽지 않고 계속하며 웨이브마다 걸린 시간과 맞은 횟수를 잰다 (난이도 곡선 확인용)</summary>
+    static List<Step> PlayEndlessScenario()
+    {
+        int last = int.Parse(Environment.GetEnvironmentVariable("PLAY_WAVES") ?? "25");
+        return new List<Step>
+        {
+            S("scene ready", 10f, () => Find<EndlessManager>() != null && Find<PlayerHealth>() != null),
+            WaitGameplayStart(),
+            S("play endless", 400f, () =>
+            {
+                PlayerController player = Find<PlayerController>();
+                if (player == null) return false;
+                if (Time.timeScale == 1f) Time.timeScale = PlaySpeed;
+                vars["most"] = Mathf.Max((int)vars["most"], EnemyBulletController2D.ActiveCount);
+                if ((int)vars["wave"] != Endless.Wave)
+                {
+                    Log($"ENDLESS wave {vars["wave"]}: {Time.time - (float)vars["t1"]:F0}s, hits {vars["hits"]}, most bullets {vars["most"]}, left {Find<EndlessManager>().RemainingEnemies}, gun {player.GetComponent<PlayerShooting>().Weapon} {player.GetComponent<PlayerShooting>().Mark}/{player.GetComponent<PlayerShooting>().WeaponLevel}, score {ScoreKeeper.Score}, total {Time.time - (float)vars["t0"]:F0}s");
+                    vars["wave"] = Endless.Wave; vars["t1"] = Time.time; vars["hits"] = 0; vars["most"] = 0;
+                    if (Endless.Wave % 4 == 0) TestCapture.Save($"endless_{Endless.Wave}");
+                }
+                // 하트는 마음대로 줄어들되 0이 되기 전에 되돌림: 실제로는 언제 끝났을지 함께 적음
+                if (Find<PlayerHealth>().Hearts == 1)
+                {
+                    if (!vars.ContainsKey("dead")) { vars["dead"] = true; Log($"ENDLESS would be on the last heart: wave {Endless.Wave}, {Time.time - (float)vars["t0"]:F0}s, score {ScoreKeeper.Score}"); }
+                }
+                if (!GameManager.IsStageCleared) PlayStep(player);
+                if (Endless.Wave <= last) return false;
+                Time.timeScale = 1f;
+                return true;
+            }, () =>
+            {
+                vars["pick"] = 1; vars["hits"] = 0; vars["most"] = 0; vars["wave"] = 1; vars["t0"] = vars["t1"] = Time.time; vars["special"] = 0f;
+                DodgeBot.Reset();
+                string gun = Environment.GetEnvironmentVariable("PLAY_WEAPON");
+                if (!string.IsNullOrEmpty(gun)) Find<PlayerShooting>().SetWeapon(Enum.Parse<WeaponType>(gun));
+                Find<PlayerHealth>().Damaged += _ => vars["hits"] = (int)vars["hits"] + 1;
+                MakePlayerTough();
+                Time.timeScale = PlaySpeed;
+            }),
         };
     }
 
@@ -2038,10 +2319,17 @@ public static class PlayTests
         S("rank is shown", 3f, () =>
         {
             ResultPanel result = Find<ClearUIManager>().clearPanel.GetComponent<ResultPanel>();
-            return result.rankGroup.alpha > 0.99f && result.rankText.text == ScoreKeeper.Rank;
+            return result.rankGroup.alpha > 0.99f && result.rankText.text == ScoreKeeper.Grade.Letter;
         }),
         Check("all three spell cards were counted", () => ScoreKeeper.SpellsFaced == 3, () => $"{ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced}"),
         Wait(0.6f),
+        CheckGrade(),
         Capture("clear"),
+        S("an S clear", 6f, () => Find<ResultPanel>().rankText.text == "S" && StepTime > 3.5f, () => ShowClear(0, 3, 3, 0, 212)),
+        Check("S needs nothing more", () => !Find<GradePanel>().nextGroup.gameObject.activeSelf && Find<GradePanel>().tip.sprite == Find<GradePanel>().tipPerfect),
+        Capture("clear_s"),
+        S("a C clear with retries", 6f, () => Find<ResultPanel>().rankText.text == "C" && StepTime > 3.5f, () => ShowClear(3, 1, 3, 3, 95)),
+        Check("the biggest loss is explained", () => Find<GradePanel>().tip.sprite == Find<GradePanel>().tipRetries && Find<GradePanel>().Shown.Total == 38 && Find<GradePanel>().nextText.text == "B   +18", () => $"{Find<GradePanel>().Shown.Total}, {Find<GradePanel>().nextText.text}"),
+        Capture("clear_c"),
     };
 }

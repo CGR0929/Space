@@ -1135,6 +1135,7 @@ MonoBehaviour:
   - {fileID: 8585748906628255722}
   upgradeRibbon: {fileID: 3222387485242644145, guid: 36a3c30720f4527d96258dd12f8b2ace, type: 3}
   newRibbon: {fileID: 1921421541652731655, guid: e5e42e68ae215e148c8d298aaccef614, type: 3}
+  maxRibbon: {fileID: 1691372704646878939, guid: 9ffe90e350fc5a8f8f7dfb1616534a65, type: 3}
   currentText: {fileID: 5795577573879872795}
   dimColor: {r: 0.45, g: 0.45, b: 0.52, a: 1}
   inputLock: 0.35
@@ -1184,6 +1185,7 @@ MonoBehaviour:
     portraitSprite: {fileID: 0}
     portraitText: 
     tiled: 0
+    cover: 0
     touchSprite: {fileID: 0}
     touchText: 
   - target: {fileID: 9218048061375617349}
@@ -1202,6 +1204,7 @@ MonoBehaviour:
     portraitSprite: {fileID: 0}
     portraitText: 
     tiled: 0
+    cover: 0
     touchSprite: {fileID: 0}
     touchText: 
   - target: {fileID: 4303716979310714527}
@@ -1220,6 +1223,7 @@ MonoBehaviour:
     portraitSprite: {fileID: 0}
     portraitText: 
     tiled: 0
+    cover: 0
     touchSprite: {fileID: 0}
     touchText: 
   - target: {fileID: 7677198922371954074}
@@ -1238,6 +1242,7 @@ MonoBehaviour:
     portraitSprite: {fileID: 0}
     portraitText: 
     tiled: 0
+    cover: 0
     touchSprite: {fileID: 0}
     touchText: 
   - target: {fileID: 4975651640051731803}
@@ -1256,5 +1261,6 @@ MonoBehaviour:
     portraitSprite: {fileID: 0}
     portraitText: 
     tiled: 0
+    cover: 0
     touchSprite: {fileID: 0}
     touchText: 

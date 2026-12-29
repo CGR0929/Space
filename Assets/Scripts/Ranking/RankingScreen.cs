@@ -3,22 +3,21 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 순위표 화면: 난이도별 상위 10명과 내 순위. 메인 메뉴와 결과 화면에서 연다.
+/// 순위표 화면: 무한 모드의 상위 10명과 내 순위. 메인 메뉴와 무한 모드 결과 화면에서 연다.
 /// 10위 밖이면 맨 아랫줄에 내 순위를 따로 보여 준다.
 /// </summary>
 public class RankingScreen : OverlayScreen
 {
-    [Tooltip("난이도 버튼 (EASY, NORMAL, HARD 순서)")]
-    public Button[] tabs;
     [Tooltip("1~10위")]
     public RankRow[] rows;
     [Tooltip("10위 밖일 때 내 줄")]
     public RankRow myRow;
     public TMP_Text idText;
+    [Tooltip("이 기기의 최고 점수와 웨이브")]
+    public TMP_Text bestText;
+    public TMP_Text bestWaveText;
     public Button changeIdButton;
     public Button backButton;
-    [Tooltip("선택되지 않은 난이도 버튼의 색")]
-    public Color dimColor = new Color(0.42f, 0.42f, 0.5f, 1f);
 
     [Header("안내 글 (그림)")]
     public Image message;
@@ -30,7 +29,6 @@ public class RankingScreen : OverlayScreen
     /// <summary>지금 열려 있는 순위표 (없으면 null)</summary>
     public static RankingScreen Current { get; private set; }
 
-    public DifficultyLevel Level { get; private set; }
     /// <summary>지금 보여 주는 순위 (불러오는 중이거나 실패했으면 null)</summary>
     public RankingService.Board Shown { get; private set; }
 
@@ -45,17 +43,11 @@ public class RankingScreen : OverlayScreen
     {
         base.Awake();
         Current = this;
-        for (int i = 0; i < tabs.Length; i++)
-        {
-            var level = (DifficultyLevel)i;
-            tabs[i].onClick.AddListener(() => Load(level));
-        }
-        changeIdButton.onClick.AddListener(() => IdEntry.Open(canSkip: false, () => Load(Level)));
+        changeIdButton.onClick.AddListener(() => IdEntry.Open(canSkip: false, Load));
         backButton.onClick.AddListener(Close);
-        if (TryGetComponent(out MenuAutoSelect menu)) menu.firstSelected = tabs[(int)Difficulty.Current];
     }
 
-    private void Start() => Load(Difficulty.Current);
+    private void Start() => Load();
 
     protected override void OnDestroy()
     {
@@ -68,19 +60,20 @@ public class RankingScreen : OverlayScreen
         if (OnTop && GameInput.BackPressed) Close();
     }
 
-    public void Load(DifficultyLevel level)
+    public void Load()
     {
-        Level = level;
         Shown = null;
-        for (int i = 0; i < tabs.Length; i++) tabs[i].image.color = i == (int)level ? Color.white : dimColor;
         idText.text = PlayerId.HasId ? PlayerId.Current : "-";
+        int best = ScoreKeeper.BestEndless;
+        bestText.text = best > 0 ? best.ToString() : "-";
+        bestWaveText.text = best > 0 ? "WAVE " + Endless.BestWave : "";
         foreach (RankRow row in rows) row.Clear();
         myRow.Clear();
         Say(loadingSprite);
 
-        // 빨리 바꿔 누르면 늦게 온 이전 난이도의 답은 버림
+        // 아이디를 바꿔 다시 불러오면 늦게 온 이전 답은 버림
         int mine = ++request;
-        RankingService.Fetch(level, (result, board) =>
+        RankingService.Fetch((result, board) =>
         {
             if (this == null || mine != request) return;
             if (result != RankingService.Result.Ok)

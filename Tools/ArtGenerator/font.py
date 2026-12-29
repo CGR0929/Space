@@ -451,6 +451,7 @@ def cells(text, size=1, gap=1):
 FLAME = (ramp('ffd060', 'ffa62a', 'ff8a14', 'ff6e0c', 'fa520a', 'ee380c', 'd8240e'), hx('ff2a00'))
 ICE = (ramp('d8ffff', '9ef4fb', '5fe0f2', '2fc2ea', '1c9fdc', '167cc6', '145cab'), hx('0088ff'))
 CRIMSON = (ramp('ffb48a', 'ff7a5a', 'fb4a3c', 'ee2a30', 'd4162c', 'b00c2a', '8a0828'), hx('ff0022'))
+VIOLET = (ramp('f2e2ff', 'dcb4ff', 'c48cff', 'aa68f6', '9050e4', '783ccc', '602aac'), hx('8a2cff'))
 
 
 def draw(cv, text, cx, y, size=1, gap=1, style=FLAME, glow_r=3, glow_a=0.55, shadow=None, left=None, grid=False):

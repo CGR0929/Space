@@ -180,6 +180,7 @@ def do_ui():
             smooth(f'Button/Weapon{n.title()}{mark}Wide.png', ui.widen(c, ui.WEAPONS[n][0]), 'Button/START.png')
     smooth('Button/RibbonUpgrade.png', ui.ribbon('UPGRADE', 'orange'), 'Button/START.png')
     smooth('Button/RibbonNew.png', ui.ribbon('NEW', 'ice'), 'Button/START.png')
+    smooth('Button/RibbonMax.png', ui.ribbon('MAX', 'crimson'), 'Button/START.png')
     # 연습 모드: 메뉴 버튼과 라운드 고르기
     smooth('Button/PRACTICE.png', ui.button('PRACTICE', 148), 'Button/START.png')
     for n in (1, 2, 3):
@@ -190,8 +191,19 @@ def do_ui():
     smooth('Button/OK.png', ui.button('OK', 132), 'Button/START.png')
     smooth('Button/SKIP.png', ui.button('SKIP', 132), 'Button/START.png')
     smooth('Button/ChangeId.png', ui.button('CHANGE ID', 160), 'Button/START.png')
-    for text, theme in (('EASY', 'ice'), ('NORMAL', 'orange'), ('HARD', 'crimson')):
-        smooth(f'Button/Tab{text.title()}.png', ui.button(text, 132, theme=theme), 'Button/START.png')
+    # 모드 선택 (스토리·무한)
+    for n in ui.MODES:
+        smooth(f'Button/Mode{n.title()}.png', ui.mode_card(n), 'Button/START.png')
+        smooth(f'Button/Mode{n.title()}Wide.png', ui.mode_card(n, wide=True), 'Button/START.png')
+    # 무한 모드의 WAVE 글자와 숫자 (보스 웨이브는 붉은색)
+    for suffix, style in (('', font.FLAME), ('Boss', font.CRIMSON)):
+        smooth(f'UI/Wave{suffix}.png', ui.round_text('WAVE', 3, style), 'Button/START.png')
+        for d in '0123456789':
+            smooth(f'UI/Wave{suffix}{d}.png', ui.round_text(d, 3, style), 'Button/START.png')
+    # 클리어 등급 설명
+    for name, key in (('Head', 'gradehead'), ('Base', 'grade1'), ('Hits', 'grade2'), ('Spells', 'grade3'), ('Retries', 'grade4'), ('Graze', 'grade5'), ('Total', 'grade6'),
+                      ('Next', 'gradenext'), ('TipHits', 'gradehits'), ('TipSpells', 'gradespell'), ('TipRetries', 'graderetry'), ('TipPerfect', 'gradeperfect')):
+        smooth(f'UI/Grade{name}.png', ui.message(key), 'Button/START.png')
     smooth('UI/Key.png', ui.tile(24, 5, 3), 'Button/START.png')
     smooth('UI/Box.png', ui.tile(40, 9, 5), 'Button/START.png')
     for name, keys in (('IdGuide', ('idguide1', 'idguide2')), ('IdShort', ('idshort1',)), ('IdChecking', ('idcheck1',)), ('IdTaken', ('idtaken1', 'idtaken2')),
@@ -211,10 +223,13 @@ def do_panels():
     flat('Back/GameOVER.png', ui.panel('GAME OVER', 251, style=font.CRIMSON, ty=46))
     flat('Back/Clear.png', ui.panel('CLEAR', 241, size=7, ty=48))
     flat('Back/DifficultyBack.png', ui.difficulty_panel(), 'Back/SETTINGBACK.png')
+    flat('Back/ModeBack.png', ui.panel('SELECT MODE', 277, size=4, ty=26, meteors=2, star=(586, 44)), 'Back/SETTINGBACK.png')
     for i in (1, 2, 3):
         smooth(f'Back/Round{i}.png', ui.round_text(f'ROUND {i}', 4))
     smooth('Back/BOSS 1.png', ui.round_text('BOSS', 6, font.CRIMSON))
     smooth('Back/RoundClear.png', ui.round_text('ROUND CLEAR', 3, font.ICE), 'Button/START.png')
+    smooth('Back/Endless.png', ui.round_text('ENDLESS', 4, font.VIOLET), 'Button/START.png')
+    smooth('Back/WaveClear.png', ui.round_text('WAVE CLEAR', 3, font.ICE), 'Button/START.png')
     smooth('UI/BandFade.png', ui.band_fade(), 'Button/START.png')
     flat('Back/MainMenu.png', ui.menu_back())
 
@@ -225,7 +240,7 @@ def do_mobile():
     flat('Back/TallMenu.png', ui.tall_menu(), 'Back/SETTINGBACK.png')
     flat('Back/ManualTall.png', ui.tall_manual(), 'Back/SETTINGBACK.png')
     for text, size, style in (('SETTING', 6, font.FLAME), ('PAUSED', 7, font.FLAME), ('GAME OVER', 5, font.CRIMSON), ('CLEAR', 8, font.FLAME),
-                              ('DIFFICULTY', 5, font.FLAME), ('PRACTICE', 6, font.FLAME), ('MANUAL', 6, font.FLAME), ('RANKING', 6, font.FLAME), ('PLAYER ID', 5, font.FLAME)):
+                              ('DIFFICULTY', 5, font.FLAME), ('PRACTICE', 6, font.FLAME), ('MANUAL', 6, font.FLAME), ('RANKING', 6, font.FLAME), ('PLAYER ID', 5, font.FLAME), ('SELECT MODE', 4, font.FLAME)):
         smooth(f"UI/Title{text.title().replace(' ', '')}.png", ui.round_text(text, size, style), 'Button/START.png')
     for text in ui.SETTING_ROWS:
         smooth(f'UI/Label{text.title()}.png', ui.round_text(text, 3), 'Button/START.png')

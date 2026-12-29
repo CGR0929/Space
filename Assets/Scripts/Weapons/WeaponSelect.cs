@@ -23,6 +23,8 @@ public class WeaponSelect : MonoBehaviour
     public Image[] ribbons;
     public Sprite upgradeRibbon;
     public Sprite newRibbon;
+    [Tooltip("이미 가장 높은 등급이라 더 오르지 않을 때")]
+    public Sprite maxRibbon;
     [Tooltip("지금 무기 이름")]
     public TMP_Text currentText;
     [Tooltip("선택되지 않은 카드의 색")]
@@ -84,7 +86,7 @@ public class WeaponSelect : MonoBehaviour
         {
             int index = i;
             images[i] = cards[i].GetComponent<Image>();
-            ribbons[i].sprite = offered[i].upgrade ? upgradeRibbon : newRibbon;
+            ribbons[i].sprite = !offered[i].upgrade ? newRibbon : offered[i].mark > shooting.Mark ? upgradeRibbon : maxRibbon;
             ribbons[i].SetNativeSize();
             cards[i].onClick.AddListener(() => Pick(index));
         }

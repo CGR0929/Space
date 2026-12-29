@@ -1,10 +1,10 @@
-"""순위표 API (Vercel Python 함수, 표준 라이브러리만 사용).
+"""무한 모드 순위표 API (Vercel Python 함수, 표준 라이브러리만 사용).
 
-  GET  /api/scores?level=normal&id=KIM   그 난이도의 상위 순위와 KIM의 순위
-  GET  /api/scores?check=KIM             이미 순위에 있는 아이디인지
-  POST /api/scores                       {"id": "KIM", "level": "normal", "score": 12340, "stage": 4, "grade": ""}
+  GET  /api/endless?id=KIM      상위 순위와 KIM의 순위
+  GET  /api/endless?check=KIM   이미 순위에 있는 아이디인지
+  POST /api/endless             {"id": "KIM", "score": 12340, "wave": 7}
 
-점수는 Upstash Redis(REST)에 난이도별로 저장하고, 아이디마다 가장 높은 점수만 남긴다.
+점수는 Upstash Redis(REST)에 저장하고, 아이디마다 가장 높은 점수와 그때의 웨이브만 남긴다.
 저장소 주소와 비밀번호는 Vercel에서 Redis를 프로젝트에 연결하면 환경 변수로 들어온다. 코드에는 적지 않는다.
 아직 연결하지 않았으면 503을 돌려주고, 게임은 "준비 중"으로 표시한다.
 """
@@ -15,13 +15,14 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
-LEVELS = ('easy', 'normal', 'hard')
 ID = re.compile(r'[A-Z0-9]{2,10}')
-GRADES = ('', 'S', 'A', 'B', 'C', 'D')
 TOP = 20                 # 보여 줄 순위 수
-MAX_SCORE = 2_000_000    # 정상 플레이로는 나올 수 없는 점수는 받지 않음
+MAX_WAVE = 999
+PER_WAVE = 60_000        # 웨이브 하나에서 얻을 수 있는 점수보다 넉넉하게. 이보다 많으면 정상 플레이가 아니므로 받지 않음
 MAX_POSTS = 40           # 한 곳에서 10분 동안 올릴 수 있는 횟수
 PREFIX = 'space:v1:'
+BOARD = PREFIX + 'endless'
+WAVES = BOARD + ':wave'
 
 
 class NotReady(Exception):
@@ -55,64 +56,47 @@ def clean_id(value):
     return value
 
 
-def clean_level(value):
-    if value not in LEVELS:
-        raise BadRequest('bad level')
-    return value
+def entry(player, score, wave):
+    return {'id': player, 'score': int(float(score)), 'wave': int(wave or 0)}
 
 
-def board(level):
-    return PREFIX + level
-
-
-def info(level):
-    return PREFIX + level + ':info'
-
-
-def entry(player, score, detail):
-    """detail은 "도달한 곳|등급" (4 = 보스까지, 5 = 클리어)"""
-    stage, _, grade = (detail or '').partition('|')
-    return {'id': player, 'score': int(float(score)), 'stage': int(stage) if stage.isdigit() else 0, 'grade': grade}
-
-
-def standing(level, player):
+def standing(player):
     """그 아이디의 점수와 순위 (점수가 같으면 같은 순위). 기록이 없으면 None"""
-    score, total = redis(['ZSCORE', board(level), player], ['ZCARD', board(level)])
+    score, total = redis(['ZSCORE', BOARD, player], ['ZCARD', BOARD])
     if score is None:
         return None, total
-    above, detail = redis(['ZCOUNT', board(level), f'({score}', '+inf'], ['HGET', info(level), player])
-    return dict(entry(player, score, detail), place=above + 1), total
+    above, wave = redis(['ZCOUNT', BOARD, f'({score}', '+inf'], ['HGET', WAVES, player])
+    return dict(entry(player, score, wave), place=above + 1), total
 
 
-def ranking(level, player):
-    flat, = redis(['ZREVRANGE', board(level), 0, TOP - 1, 'WITHSCORES'])
+def ranking(player):
+    flat, = redis(['ZREVRANGE', BOARD, 0, TOP - 1, 'WITHSCORES'])
     ids, scores = flat[::2], flat[1::2]
-    details = redis(['HMGET', info(level), *ids])[0] if ids else []
-    top = [entry(i, s, d) for i, s, d in zip(ids, scores, details)]
+    waves = redis(['HMGET', WAVES, *ids])[0] if ids else []
+    top = [entry(*row) for row in zip(ids, scores, waves)]
     for k, e in enumerate(top):
         e['place'] = top[k - 1]['place'] if k and top[k - 1]['score'] == e['score'] else k + 1
-    me, total = standing(level, player) if player else (None, redis(['ZCARD', board(level)])[0])
-    return {'level': level, 'top': top, 'me': me, 'total': total}
+    me, total = standing(player) if player else (None, redis(['ZCARD', BOARD])[0])
+    return {'top': top, 'me': me, 'total': total}
 
 
 def submit(data, address):
-    player, level = clean_id(data.get('id')), clean_level(data.get('level'))
-    score, stage, grade = data.get('score'), data.get('stage', 0), data.get('grade', '')
-    if type(score) is not int or not 0 < score <= MAX_SCORE:
+    player, score, wave = clean_id(data.get('id')), data.get('score'), data.get('wave')
+    if type(wave) is not int or not 1 <= wave <= MAX_WAVE:
+        raise BadRequest('bad wave')
+    if type(score) is not int or not 0 < score <= PER_WAVE * wave:
         raise BadRequest('bad score')
-    if type(stage) is not int or not 0 <= stage <= 5 or grade not in GRADES:
-        raise BadRequest('bad detail')
 
     limit = PREFIX + 'posts:' + address
     count, _ = redis(['INCR', limit], ['EXPIRE', limit, 600, 'NX'])
     if count > MAX_POSTS:
         return 429, {'error': 'too many'}
 
-    changed, = redis(['ZADD', board(level), 'GT', 'CH', score, player])
+    changed, = redis(['ZADD', BOARD, 'GT', 'CH', score, player])
     if changed:
-        redis(['HSET', info(level), player, f'{stage}|{grade}'])
-    me, total = standing(level, player)
-    return 200, {'level': level, 'me': me, 'total': total, 'improved': bool(changed)}
+        redis(['HSET', WAVES, player, wave])
+    me, total = standing(player)
+    return 200, {'me': me, 'total': total, 'improved': bool(changed)}
 
 
 class handler(BaseHTTPRequestHandler):
@@ -150,10 +134,10 @@ class handler(BaseHTTPRequestHandler):
         def work():
             if 'check' in query:
                 player = clean_id(query['check'])
-                found = redis(*(['ZSCORE', board(level), player] for level in LEVELS))
-                return 200, {'id': player, 'taken': any(s is not None for s in found)}
+                found, = redis(['ZSCORE', BOARD, player])
+                return 200, {'id': player, 'taken': found is not None}
             player = clean_id(query['id']) if query.get('id') else None
-            return 200, ranking(clean_level(query.get('level')), player)
+            return 200, ranking(player)
         self.answer(work)
 
     def do_POST(self):

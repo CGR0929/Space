@@ -32,6 +32,12 @@ public class ScoreHud : MonoBehaviour
     private float multiplierScale = 1f;
     private float scoreScale = 1f;
 
+    // 글자를 새로 만드는 일은 무거워서, 값이 바뀌었을 때만 그리고 숫자가 구를 때도 1초에 25번까지만 바꿈
+    private const float WriteInterval = 0.04f;
+    private int writtenScore = -1, writtenBest = -1;
+    private bool writtenRecord;
+    private float nextWrite;
+
     private void OnEnable()
     {
         ScoreKeeper.Changed += OnScoreChanged;
@@ -83,9 +89,24 @@ public class ScoreHud : MonoBehaviour
 
     private void WriteScore()
     {
-        scoreText.SetText("{0:0}", Mathf.Round(shown));
-        bestText.SetText("BEST  {0:0}", Mathf.Max(ScoreKeeper.Best, Mathf.Round(shown)));
-        bestText.color = ScoreKeeper.IsNewRecord ? recordColor : bestColor;
+        int score = Mathf.RoundToInt(shown), best = Mathf.Max(ScoreKeeper.Best, score);
+        bool record = ScoreKeeper.IsNewRecord;
+        if (score != writtenScore) scoreText.SetText("{0}", score);
+        if (best != writtenBest) bestText.SetText("BEST  {0}", best);
+        if (record != writtenRecord || writtenBest < 0) bestText.color = record ? recordColor : bestColor;
+        writtenScore = score;
+        writtenBest = best;
+        writtenRecord = record;
+        nextWrite = Time.unscaledTime + WriteInterval;
+    }
+
+    /// <summary>1로 부드럽게 돌아가는 크기. 다 돌아가면 더는 건드리지 않음</summary>
+    private static void Settle(ref float scale, float k, RectTransform target)
+    {
+        if (scale == 1f) return;
+        scale = Mathf.Lerp(scale, 1f, k);
+        if (Mathf.Abs(scale - 1f) < 0.004f) scale = 1f;
+        target.localScale = Vector3.one * scale;
     }
 
     private void Update()
@@ -98,19 +119,17 @@ public class ScoreHud : MonoBehaviour
             // 차이가 클수록 빨리 굴러 올라감
             float gap = Mathf.Abs(ScoreKeeper.Score - shown);
             shown = Mathf.MoveTowards(shown, ScoreKeeper.Score, Mathf.Max(200f, gap * 6f) * dt);
-            WriteScore();
+            if (shown == ScoreKeeper.Score || Time.unscaledTime >= nextWrite) WriteScore();
         }
 
         bool visible = ScoreKeeper.Combo >= showFrom;
-        comboGroup.alpha = Mathf.MoveTowards(comboGroup.alpha, visible ? 1f : 0f, dt * (visible ? 8f : 4f));
-        comboTimer.fillAmount = ScoreKeeper.ComboRatio;
+        float alpha = Mathf.MoveTowards(comboGroup.alpha, visible ? 1f : 0f, dt * (visible ? 8f : 4f));
+        if (alpha != comboGroup.alpha) comboGroup.alpha = alpha;
+        if (alpha > 0f) comboTimer.fillAmount = Mathf.Round(ScoreKeeper.ComboRatio * 85f) / 85f;   // 막대가 2칸씩 줄어듦
 
         float settle = 1f - Mathf.Exp(-12f * dt);
-        comboScale = Mathf.Lerp(comboScale, 1f, settle);
-        multiplierScale = Mathf.Lerp(multiplierScale, 1f, settle);
-        scoreScale = Mathf.Lerp(scoreScale, 1f, settle);
-        comboText.rectTransform.localScale = Vector3.one * comboScale;
-        multiplierText.rectTransform.localScale = Vector3.one * multiplierScale;
-        scoreText.rectTransform.localScale = Vector3.one * scoreScale;
+        Settle(ref comboScale, settle, comboText.rectTransform);
+        Settle(ref multiplierScale, settle, multiplierText.rectTransform);
+        Settle(ref scoreScale, settle, scoreText.rectTransform);
     }
 }

@@ -24,7 +24,7 @@ public class HeavyEnemy : Enemy
     /// <summary>쏠 때가 되면 바로 쏘지 않고 포구를 먼저 빛냄</summary>
     protected override void Shoot()
     {
-        if (firePoints == null || firePoints.Length == 0 || firePoints[0] == null) return;
+        if (firePoints == null || firePoints.Length == 0 || firePoints[0] == null || BulletPatterns.Crowded) return;
         chargeTimer = chargeTime;
         Effects.Glow(firePoints[0].position, 1.5f, new Color(1f, 0.55f, 0.3f), chargeTime);
     }

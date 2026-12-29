@@ -81,13 +81,15 @@ public static class Difficulty
         }
     }
 
-    public static DifficultySettings Settings => table[(int)Current];
+    /// <summary>지금 게임의 수치 (무한 모드에서는 웨이브에 따라 계속 바뀜)</summary>
+    public static DifficultySettings Settings => Endless.Active ? Endless.Settings : table[(int)Current];
+    public static DifficultySettings For(DifficultyLevel level) => table[(int)level];
 
     /// <summary>화면에 표시할 이름</summary>
-    public static string Label => Current.ToString().ToUpperInvariant();
+    public static string Label => Endless.Active ? "ENDLESS" : Current.ToString().ToUpperInvariant();
 
     /// <summary>난이도를 나타내는 색 (선택 카드와 같은 색)</summary>
-    public static Color LabelColor => Current switch
+    public static Color LabelColor => Endless.Active ? new Color(0.76f, 0.58f, 1f) : Current switch
     {
         DifficultyLevel.Easy => new Color(0.37f, 0.88f, 0.95f),
         DifficultyLevel.Hard => new Color(1f, 0.33f, 0.27f),

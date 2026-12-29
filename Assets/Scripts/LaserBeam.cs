@@ -7,8 +7,8 @@ using UnityEngine;
 ///   발사: 총구에서 화면 위까지 뻗어 나가며 가늘었던 광선이 확 굵어짐
 ///   유지: 불길이 위로 흐르고 총구에서 불티가 튐
 ///   이탈: 가늘어지면서 광선 끝이 기체를 떠나 위로 빠져나감
-/// 발사하는 순간 화면의 적 총알이 모두 점수 조각으로 바뀌고, 쏘는 동안 기체는 무적이다 (위기 탈출용 폭탄).
-/// 광선이 실제로 닿은 곳의 적을 처치하고 적 총알을 지운다. 보스에게는 닿아 있는 동안 나눠서 피해를 준다.
+/// 쏘는 동안 기체는 무적이다. 광선이 실제로 닿은 곳의 적을 처치하고, 닿은 적 총알만 점수 조각으로 바꾼다
+/// (비껴간 탄은 그대로 남음). 보스에게는 닿아 있는 동안 나눠서 피해를 준다.
 /// </summary>
 public class LaserBeam : MonoBehaviour
 {
@@ -28,8 +28,8 @@ public class LaserBeam : MonoBehaviour
     public int bossMaxDamage = 30;
     [Tooltip("적에게 닿는 폭의 절반 (월드 단위)")]
     public float hitHalfWidth = 0.5f;
-    [Tooltip("적 총알을 지우는 폭의 절반 (월드 단위)")]
-    public float bulletClearHalfWidth = 0.8f;
+    [Tooltip("적 총알을 지우는 폭의 절반 (월드 단위). 눈에 보이는 광선의 폭과 같게. 탄의 반지름은 따로 더해짐")]
+    public float bulletClearHalfWidth = 0.55f;
 
     [Header("모양")]
     [Tooltip("광선을 그리는 사각형 (Space/LaserBeam 셰이더)")]
@@ -140,7 +140,6 @@ public class LaserBeam : MonoBehaviour
             CameraShake.Add(0.4f);
             Effects.Shockwave(transform.position, 3.2f, new Color(1f, 0.75f, 0.35f, 0.9f), 0.35f);
             Effects.Shockwave(transform.position, 14f, new Color(1f, 0.85f, 0.5f, 0.55f), 0.5f);
-            EnemyBulletController2D.ConvertAll();
         }
         else if (next == Stage.Release)
         {
@@ -239,9 +238,9 @@ public class LaserBeam : MonoBehaviour
         float from = Tail, to = Mathf.Min(Head, reach);
         if (to - from < 0.1f) return;
 
-        // 기체 바로 앞 총알까지 지우도록 조금 아래부터
-        float clearFrom = stage == Stage.Release ? origin.y + from : origin.y - 1f;
-        EnemyBulletController2D.DespawnInStrip(origin.x, bulletClearHalfWidth, clearFrom, origin.y + to);
+        // 총구의 빛에 닿은 탄부터 광선 끝까지
+        float clearFrom = origin.y + from - (stage == Stage.Release ? 0f : 0.25f);
+        EnemyBulletController2D.ConvertInStrip(origin.x, bulletClearHalfWidth, clearFrom, origin.y + to);
 
         Vector2 center = origin + Vector2.up * ((from + to) * 0.5f);
         Physics2D.OverlapBox(center, new Vector2(hitHalfWidth * 2f, to - from), 0f, hitFilter, hits);

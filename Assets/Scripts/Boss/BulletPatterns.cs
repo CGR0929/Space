@@ -39,6 +39,10 @@ public static class BulletPatterns
         return multiplier < 0.8f || count >= 7 ? Mathf.Max(1, count - 2) : count;
     }
 
+    /// <summary>탄이 이만큼 떠 있으면 일반 적은 쏘지 않고 쉼 (피할 틈이 남고, 폰에서도 끊기지 않게)</summary>
+    private const int CrowdedBullets = 260;
+    public static bool Crowded => EnemyBulletController2D.ActiveCount >= CrowdedBullets;
+
     /// <summary>기체 코앞이라 쏘면 안 되는 자리인지</summary>
     public static bool TooClose(Vector2 position)
     {

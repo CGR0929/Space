@@ -99,6 +99,7 @@ public class PlayerShooting : MonoBehaviour
     {
         // 첫 발사 때 끊기지 않도록 총알을 미리 만들어 둠
         Pool.Prewarm(BulletPrefab, 24);
+        Effects.Prewarm();
     }
 
     private GameObject BulletPrefab => (int)Weapon < weaponBullets.Length ? weaponBullets[(int)Weapon] : null;
@@ -111,6 +112,7 @@ public class PlayerShooting : MonoBehaviour
         Weapon = type;
         Mark = mark;
         nextFireTime = 0f;
+        Pool.Prewarm(BulletPrefab, 24);
         WeaponSwitched?.Invoke(type);
     }
 

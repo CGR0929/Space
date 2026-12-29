@@ -4,8 +4,10 @@ using UnityEngine;
 /// <summary>
 /// 적·보스 총알. 기본은 발사 방향(transform의 -right)으로 날아가고,
 /// Launch()로 방향과 속도를 직접 정할 수도 있다 (보스 탄막). 오브젝트 풀로 재사용된다.
+///
+/// 탄은 한 화면에 백 개가 넘게 나오므로 물리 충돌체를 쓰지 않는다.
+/// EnemyBulletRunner가 모든 탄을 한 번에 움직이면서 기체와의 거리만 재서 맞았는지 확인한다.
 /// </summary>
-[RequireComponent(typeof(Collider2D))]
 public class EnemyBulletController2D : MonoBehaviour
 {
     [Header("총알 속도 및 데미지")]
@@ -14,13 +16,25 @@ public class EnemyBulletController2D : MonoBehaviour
     public float lifetime = 5f;
     public int damage = 1;
 
-    // 화면에 있는 적 총알 목록 (보스 처치·페이즈 전환 때 한 번에 지우기 위함)
-    private static readonly List<EnemyBulletController2D> activeBullets = new List<EnemyBulletController2D>();
+    [Header("맞는 범위 (크기 배율을 곱하기 전)")]
+    [Tooltip("둥근 부분의 반지름")]
+    public float hitRadius = 0.33f;
+    [Tooltip("긴 탄: 가운데에서 앞뒤로 뻗은 길이 (둥근 탄은 0)")]
+    public float hitHalfLength;
+    [Tooltip("가운데가 그림 중심에서 앞으로 나온 거리")]
+    public float hitForward;
+
+    // 화면에 있는 적 총알 목록. 지울 때는 맨 뒤의 탄을 그 자리로 옮긴다
+    private static readonly List<EnemyBulletController2D> activeBullets = new List<EnemyBulletController2D>(256);
+    private int index;
 
     public static int ActiveCount => activeBullets.Count;
 
     private Vector2 velocity;
+    private Vector2 forward;
     public float CurrentSpeed => velocity.magnitude;
+    /// <summary>둥근 부분의 실제 반지름 (월드 단위)</summary>
+    public float WorldRadius => hitRadius * baseScale.x;
     private float despawnTime;
 
     // 물결탄: 진행 방향의 수직으로 흔들림
@@ -33,34 +47,52 @@ public class EnemyBulletController2D : MonoBehaviour
     private float curve;       // 날아가며 휘는 각도 (도/초)
     private float curveLeft;   // 앞으로 더 휠 시간
     private bool grazed;
+    private bool touching;     // 기체와 겹쳐 있는지 (무적일 때 겹친 탄은 무적이 풀려도 그대로 지나감)
 
+    private Transform body;
     private Vector3 baseScale;
+    private float depth;
 
     private const float CurveTime = 1.4f;
     // 나타날 때 크게 번졌다가 제 크기로 줄어드는 시간 (어디서 탄이 나오는지 눈에 띄게)
     private const float AppearTime = 0.12f;
     private const float AppearScale = 1.9f;
+    // 그려진 탄의 반지름은 맞는 범위보다 크다
+    private const float DrawnSize = 1.4f;
     /// <summary>탄이 이 거리(기체 중심 기준, 월드) 안을 스치면 점수</summary>
     public const float GrazeDistance = 0.62f;
 
-    private void Awake() => baseScale = transform.localScale;
+    private void Awake()
+    {
+        body = transform;
+        baseScale = body.localScale;
+    }
 
     private void OnEnable()
     {
+        index = activeBullets.Count;
         activeBullets.Add(this);
-        transform.localScale = baseScale * AppearScale;
-        velocity = -transform.right * (speed * Difficulty.Settings.bulletSpeed);
+        EnemyBulletRunner.Ensure();
+
+        body.localScale = baseScale * AppearScale;
+        forward = -body.right;
+        velocity = forward * (speed * Difficulty.Settings.bulletSpeed);
         despawnTime = Time.time + lifetime;
-        basePosition = transform.position;
+        Vector3 p = body.position;
+        basePosition = p;
+        depth = p.z;
         waveAmplitude = 0f;
         age = 0f;
         curve = 0f;
-        grazed = false;
+        grazed = touching = false;
     }
 
     private void OnDisable()
     {
-        activeBullets.Remove(this);
+        int last = activeBullets.Count - 1;
+        activeBullets[index] = activeBullets[last];
+        activeBullets[index].index = index;
+        activeBullets.RemoveAt(last);
     }
 
     /// <summary>방향과 속도를 지정해 발사 (난이도 배율이 곱해짐. 총알 그림도 진행 방향을 향하도록 회전)</summary>
@@ -68,7 +100,7 @@ public class EnemyBulletController2D : MonoBehaviour
     {
         direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.down;
         velocity = direction * (launchSpeed * Difficulty.Settings.bulletSpeed);
-        basePosition = transform.position;
+        basePosition = body.position;
 
         PointTo(direction);
     }
@@ -76,8 +108,9 @@ public class EnemyBulletController2D : MonoBehaviour
     /// <summary>총알 그림은 왼쪽(-right)이 앞쪽</summary>
     private void PointTo(Vector2 direction)
     {
+        forward = direction.normalized;
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 180f;
-        transform.rotation = Quaternion.Euler(0f, 0f, angle);
+        body.rotation = Quaternion.Euler(0f, 0f, angle);
     }
 
     /// <summary>처음 얼마 동안 휘면서 날아가게 (Launch 뒤에 호출, 도/초)</summary>
@@ -93,9 +126,10 @@ public class EnemyBulletController2D : MonoBehaviour
         waveAmplitude = amplitude;
         waveFrequency = frequency;
         wavePhase = phase;
-        Vector2 d = velocity.sqrMagnitude > 0.0001f ? velocity.normalized : Vector2.down;
-        waveAxis = new Vector2(-d.y, d.x);
+        waveAxis = new Vector2(-forward.y, forward.x);
     }
+
+    // ───────────── 한꺼번에 지우기 ─────────────
 
     /// <summary>화면에 남은 적 총알을 모두 회수 (withEffect면 자리마다 작은 불꽃)</summary>
     public static void DespawnAll(bool withEffect = false)
@@ -104,13 +138,12 @@ public class EnemyBulletController2D : MonoBehaviour
         {
             if (i >= activeBullets.Count) continue;
             EnemyBulletController2D bullet = activeBullets[i];
-            if (bullet == null) continue;
-            if (withEffect) Effects.Impact(bullet.transform.position, new Color(1f, 0.6f, 0.5f));
+            if (withEffect) Effects.Impact(bullet.body.position, new Color(1f, 0.6f, 0.5f));
             Pool.Despawn(bullet.gameObject);
         }
     }
 
-    /// <summary>화면의 적 총알을 모두 점수 조각으로 바꿈 (필살기·스펠카드 격파)</summary>
+    /// <summary>화면의 적 총알을 모두 점수 조각으로 바꿈 (스펠카드 격파, 보스 처치)</summary>
     public static int ConvertAll()
     {
         int count = 0;
@@ -118,8 +151,7 @@ public class EnemyBulletController2D : MonoBehaviour
         {
             if (i >= activeBullets.Count) continue;
             EnemyBulletController2D bullet = activeBullets[i];
-            if (bullet == null) continue;
-            Vector3 p = bullet.transform.position;
+            Vector3 p = bullet.body.position;
             if (!Playfield.IsOutside(p, 0.2f)) ScoreGem.FromBullet(p);
             Pool.Despawn(bullet.gameObject);
             count++;
@@ -127,32 +159,80 @@ public class EnemyBulletController2D : MonoBehaviour
         return count;
     }
 
-    /// <summary>세로 띠(가운데 x, 반폭, 아래 끝 y) 안의 적 총알을 회수 (레이저가 탄을 지움)</summary>
-    public static int DespawnInStrip(float centerX, float halfWidth, float minY, float maxY = float.PositiveInfinity)
+    /// <summary>세로 띠(가운데 x, 반폭, 아래·위 끝 y)에 닿은 적 총알만 점수 조각으로 바꿈 (필살기 레이저). 눈에 보이는 탄의 크기까지 따진다</summary>
+    public static int ConvertInStrip(float centerX, float halfWidth, float minY, float maxY)
     {
         int count = 0;
         for (int i = activeBullets.Count - 1; i >= 0; i--)
         {
             if (i >= activeBullets.Count) continue;
             EnemyBulletController2D bullet = activeBullets[i];
-            if (bullet == null) continue;
-            Vector3 p = bullet.transform.position;
-            if (Mathf.Abs(p.x - centerX) <= halfWidth && p.y >= minY && p.y <= maxY)
-            {
-                ScoreGem.FromBullet(p);
-                Pool.Despawn(bullet.gameObject);
-                count++;
-            }
+            Vector3 p = bullet.body.position;
+            float size = bullet.WorldRadius * DrawnSize + Mathf.Abs(bullet.forward.x) * bullet.hitHalfLength * bullet.baseScale.x;
+            if (Mathf.Abs(p.x - centerX) > halfWidth + size || p.y < minY || p.y > maxY) continue;
+            ScoreGem.FromBullet(p);
+            Pool.Despawn(bullet.gameObject);
+            count++;
         }
         return count;
     }
 
-    private void Update()
+    // ───────────── 움직이기 ─────────────
+
+    /// <summary>모든 탄을 한 프레임만큼 움직이고 기체에 맞았는지 확인 (EnemyBulletRunner가 매 프레임 호출)</summary>
+    public static void MoveAll(float dt)
     {
-        float dt = Time.deltaTime;
+        PlayerHealth player = PlayerHealth.Current;
+        bool hasPlayer = player != null;
+        Vector2 center = hasPlayer ? (Vector2)player.transform.position : default;
+        float radius = hasPlayer ? player.HitRadius : 0f;
+        bool safe = !hasPlayer || player.IsInvulnerable;
+        float now = Time.time;
+        Rect bounds = Playfield.Bounds;
+        const float margin = 1.5f;
+        float left = bounds.xMin - margin, right = bounds.xMax + margin, bottom = bounds.yMin - margin, top = bounds.yMax + margin;
+
+        // 뒤에서부터: 도중에 사라진 탄 자리에는 이미 움직인 탄이 들어온다
+        for (int i = activeBullets.Count - 1; i >= 0; i--)
+        {
+            if (i >= activeBullets.Count) continue;   // 맞아서 화면의 탄이 모두 지워진 경우
+            EnemyBulletController2D bullet = activeBullets[i];
+            Vector2 p = bullet.Move(dt);
+
+            if (now >= bullet.despawnTime || p.x < left || p.x > right || p.y < bottom || p.y > top)
+            {
+                Pool.Despawn(bullet.gameObject);
+                continue;
+            }
+            if (!hasPlayer) continue;
+
+            Vector2 toPlayer = center - p;
+            float distance = toPlayer.sqrMagnitude;
+            if (distance > 4f) continue;   // 멀리 있는 탄은 더 따질 필요 없음
+
+            if (!bullet.grazed && !safe && distance <= GrazeDistance * GrazeDistance)
+            {
+                // 아슬아슬하게 스쳐 지나가면 점수 (탄 하나에 한 번)
+                bullet.grazed = true;
+                ScoreKeeper.AddGraze(Vector2.Lerp(p, center, 0.4f));
+            }
+
+            bool was = bullet.touching;
+            bullet.touching = bullet.Touches(toPlayer, radius, dt);
+            if (!bullet.touching || was || safe) continue;
+
+            player.TakeDamage(bullet.damage);
+            Pool.Despawn(bullet.gameObject);
+            safe = player.IsInvulnerable || !player.IsAlive;
+        }
+    }
+
+    private Vector2 Move(float dt)
+    {
         if (age < AppearTime)
-            transform.localScale = baseScale * Mathf.Lerp(AppearScale, 1f, Ease.OutQuad(Mathf.Clamp01((age + dt) / AppearTime)));
+            body.localScale = baseScale * Mathf.Lerp(AppearScale, 1f, Ease.OutQuad(Mathf.Clamp01((age + dt) / AppearTime)));
         age += dt;
+
         if (curve != 0f)
         {
             velocity = Quaternion.Euler(0f, 0f, curve * dt) * velocity;
@@ -160,39 +240,28 @@ public class EnemyBulletController2D : MonoBehaviour
             curveLeft -= dt;
             if (curveLeft <= 0f) curve = 0f;
         }
+
         basePosition += velocity * dt;
         Vector2 p = basePosition;
         if (waveAmplitude > 0f)
             p += waveAxis * (Mathf.Sin((age * waveFrequency) * Mathf.PI * 2f + wavePhase) * waveAmplitude);
-        transform.position = new Vector3(p.x, p.y, transform.position.z);
-
-        if (!grazed) CheckGraze(p);
-        if (Time.time >= despawnTime || Playfield.IsOutside(transform.position, 1.5f))
-            Pool.Despawn(gameObject);
+        body.position = new Vector3(p.x, p.y, depth);
+        return p;
     }
 
-    /// <summary>아슬아슬하게 스쳐 지나가면 점수 (탄 하나에 한 번)</summary>
-    private void CheckGraze(Vector2 position)
+    /// <summary>기체 중심이 탄의 몸통(앞뒤로 긴 캡슐)에 닿았는지. 프레임이 끊겨도 건너뛰지 않게 이번에 지나온 길도 포함</summary>
+    private bool Touches(Vector2 toPlayer, float playerRadius, float dt)
     {
-        PlayerHealth player = PlayerHealth.Current;
-        if (player == null || player.IsInvulnerable) return;
-        Vector2 center = player.transform.position;
-        if ((position - center).sqrMagnitude > GrazeDistance * GrazeDistance) return;
-        grazed = true;
-        ScoreKeeper.AddGraze(Vector2.Lerp(position, center, 0.4f));
+        float scale = baseScale.x;
+        float ahead = Vector2.Dot(toPlayer, forward) - hitForward * scale;
+        float half = hitHalfLength * scale;
+        float back = half + velocity.magnitude * dt;
+        float side = Vector2.Dot(toPlayer, new Vector2(-forward.y, forward.x));
+        float along = ahead > half ? ahead - half : ahead < -back ? ahead + back : 0f;
+        float reach = hitRadius * scale + playerRadius;
+        return side * side + along * along <= reach * reach;
     }
 
-    private void OnTriggerEnter2D(Collider2D other)
-    {
-        if (!other.CompareTag("Player")) return;
-
-        if (other.TryGetComponent(out PlayerHealth player))
-        {
-            // 무적 중에는 탄이 그대로 지나감
-            if (player.IsInvulnerable) return;
-            player.TakeDamage(damage);
-        }
-
-        Pool.Despawn(gameObject);
-    }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => activeBullets.Clear();
 }

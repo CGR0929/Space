@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: fe874465fb035ea1ac091a795eae7a95
+guid: 5fc46451e71d541fa502c691ea9c52a5
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 3665353510871816165
-    second: TabNormal_0
+      213: 851933480729187334
+    second: Wave6_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: TabNormal_0
+      name: Wave6_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 528
-        height: 128
+        width: 152
+        height: 172
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: ac12688e1a3153adaa9e04a3b89423ec
-      internalID: 3665353510871816165
+      spriteID: 48c0b1aa4138576e95d6ac3ad40e024d
+      internalID: 851933480729187334
       vertices: []
       indices: 
       edges: []
@@ -135,7 +135,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      TabNormal_0: 3665353510871816165
+      Wave6_0: 851933480729187334
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

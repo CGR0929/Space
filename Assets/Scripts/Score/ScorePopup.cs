@@ -21,10 +21,13 @@ public class ScorePopup : MonoBehaviour
     private float time;
     private float size;
 
+    private static GameObject Prefab => prefab != null ? prefab : prefab = Resources.Load<GameObject>("FX/ScorePopup");
+
+    public static void Prewarm(int count) => Pool.Prewarm(Prefab, count);
+
     public static void Show(Vector3 position, int value, int multiplier)
     {
-        if (prefab == null) prefab = Resources.Load<GameObject>("FX/ScorePopup");
-        if (prefab == null) return;
+        if (Prefab == null) return;
         // 화면 가장자리에서도 잘리지 않게
         Vector2 p = Playfield.Clamp(position + Vector3.up * 0.35f, new Vector2(0.7f, 0.6f));
         GameObject go = Pool.Spawn(prefab, new Vector3(p.x, p.y, prefab.transform.position.z), Quaternion.identity);

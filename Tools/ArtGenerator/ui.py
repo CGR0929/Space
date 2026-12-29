@@ -47,6 +47,7 @@ THEME = {
     'orange': dict(line=hx('ffa51e'), line2=hx('8c4a08'), rim=hx('0a3040'), mid=hx('041420'), deep=hx('02060c'), dot=hx('ff4a1e'), text=font.FLAME),
     'ice': dict(line=hx('4fd8f4'), line2=hx('0e5a84'), rim=hx('0a3050'), mid=hx('041626'), deep=hx('020810'), dot=hx('4fd8f4'), text=font.ICE),
     'crimson': dict(line=hx('ff4a3c'), line2=hx('7e1018'), rim=hx('3a0a14'), mid=hx('1c050a'), deep=hx('0a0204'), dot=hx('ff8a5a'), text=font.CRIMSON),
+    'violet': dict(line=hx('b478ff'), line2=hx('4e2490'), rim=hx('22104a'), mid=hx('0e0624'), deep=hx('06030f'), dot=hx('c48cff'), text=font.VIOLET),
 }
 
 
@@ -644,6 +645,94 @@ def card(level):
         cv.paste(life, int(w / 2 - (hearts * 19 - 2) / 2 + i * 19), 149)
     ko(cv, desc[0], w / 2, 169, hx('f4f6ff'))
     ko(cv, desc[1], w / 2, 184, mix(th['line'], (255, 255, 255, 255), .25))
+    return cv
+
+
+# ───── 모드 카드 ─────
+def _story_scene(cv, x0, y0, w, h):
+    """보스 모함을 향해 날아가는 기체와 지나온 행성들"""
+    planet(cv, x0 + 30, y0 + h - 26, 17, ramp('04142c', '0a2c58', '104c8c', '1a78bc', '3cace0', 'a4e4fa'), 5, bands=1, glow_c=hx('0a3a70'))
+    planet(cv, x0 + 54, y0 + 26, 10, ramp('3a0c06', '7a1c0a', 'b8380c', 'ea5c12', 'ff9430', 'ffd07a'), 8, glow_c=hx('5a1a08'))
+    boss = Canvas(140, 140)
+    ships.FUNCS['boss'](Pen(boss, 70, 70, .34), 1.0)
+    boss.outline()
+    boss = turn(boss, 214)
+    cv.paste(boss, x0 + w - 44 - boss.w // 2, y0 + 36 - boss.h // 2)
+    # 행성을 지나 모함까지 이어지는 길
+    for k in range(13):
+        t = k / 12
+        px, py = x0 + 44 + t * (w - 126), y0 + h - 18 - t * 54 + math.sin(t * math.pi) * 12
+        c = mix(hx('ff7a12'), hx('ffe08a'), t)
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            cv.set(int(px) + dx, int(py) + dy, c)
+    s = Canvas(80, 90)
+    ships.FUNCS['player'](Pen(s, 40, 40, .62))
+    s.outline()
+    s = turn(s, 58)
+    cv.paste(s, x0 + w // 2 - 14 - s.w // 2, y0 + h - 30 - s.h // 2)
+
+
+def _endless_scene(cv, x0, y0, w, h):
+    """무한대 모양으로 도는 탄막과 그 아래의 기체"""
+    cx, cy = x0 + w / 2, y0 + 44
+    glow(cv, cx, cy, 70, hx('8a2cff'), .5, 1.6, steps=8)
+    n = 34
+    for k in range(n):
+        t = (k + .5) / n * math.tau
+        d = 1 + math.sin(t) ** 2
+        px, py = cx + 72 * math.cos(t) / d, cy + 74 * math.sin(t) * math.cos(t) / d
+        c = mix(hx('b478ff'), hx('5cc8ff'), (math.cos(t) + 1) / 2)
+        glow(cv, px, py, 7, c, .7, 1.5, steps=3)
+        for dy in range(-3, 4):
+            for dx in range(-3, 4):
+                r = math.hypot(dx, dy)
+                if r <= 3.2:
+                    cv.set(int(px) + dx, int(py) + dy, hx('ffffff') if r < 1.5 else mix(c, hx('ffffff'), .35) if r < 2.4 else c)
+    for sx, name, sc in ((-1, 'drone', .8), (1, 'drone', .8)):
+        s = Canvas(60, 60)
+        ships.FUNCS[name](Pen(s, 30, 30, sc))
+        s.outline()
+        if w > 180:
+            cv.paste(s.rot_cw().rot_cw(), int(cx + sx * 84) - 30, int(cy) - 48)
+    s = Canvas(80, 90)
+    ships.FUNCS['player'](Pen(s, 40, 40, .62))
+    s.outline()
+    s = s.crop(0, 0, 80, 72)
+    cv.paste(s, int(cx) - 40, y0 + h - 56)
+
+
+MODES = {'STORY': ('orange', _story_scene, 'modestory'), 'ENDLESS': ('violet', _endless_scene, 'modeendless')}
+
+
+def mode_card(name, wide=False):
+    """모드 선택 카드 (세로 화면에서는 그림 왼쪽, 글 오른쪽)"""
+    theme, scene, key = MODES[name]
+    th = THEME[theme]
+    w, h = (340, 150) if wide else (220, 204)
+    sw, sh = (156, 132) if wide else (202, 118)      # 그림 칸
+    cv = Canvas(w, h)
+    frame(cv, w, h, 14, th, rim=7)
+    pic = Canvas(w, h)
+    r = random.Random(sum(map(ord, name)))
+    for _ in range(60):
+        pic.set(9 + r.randrange(sw), 9 + r.randrange(sh), mix(r.choice(STAR_WARM if theme == 'orange' else STAR_COOL), th['deep'], r.uniform(.1, .7)))
+    scene(pic, 9, 9 + (sh - 118) // 2, sw, 118)
+    for y in range(9, 9 + sh):
+        for x in range(9, 9 + sw):
+            c = pic.get(x, y)
+            if c and octagon_inside(x, y, w, h, 14, 9):
+                cv.blend(x, y, c[:3] + (255,), c[3] / 255)
+    if wide:
+        for y in range(14, h - 14):
+            cv.blend(168, y, th['line'], min(1, (1 - abs(y - h / 2) / (h / 2 - 12)) * 1.6))
+        cx, y = 251, 26
+    else:
+        for x in range(16, w - 16):
+            cv.blend(x, 129, th['line'], min(1, (1 - abs(x - w / 2) / (w / 2 - 14)) * 1.6))
+        cx, y = w / 2, 137
+    font.draw(cv, name, cx, y, size=2, style=th['text'], glow_r=5, glow_a=.7)
+    ko(cv, key + '1', cx, y + 27, hx('f4f6ff'))
+    ko(cv, key + '2', cx, y + 43, mix(th['line'], (255, 255, 255, 255), .25))
     return cv
 
 

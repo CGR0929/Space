@@ -30,6 +30,26 @@ public class ScreenFader : MonoBehaviour
         instance.StartCoroutine(instance.Transition(sceneName, playfieldOnly, coverTime));
     }
 
+    /// <summary>씬은 그대로 두고 화면을 잠깐 덮은 사이에 whileDark를 실행한 뒤 연다. 다 덮였다가 열리기 시작하면 돌아온다</summary>
+    public static IEnumerator Cover(System.Action whileDark, bool playfieldOnly = false, float coverTime = 0.25f)
+    {
+        if (instance == null) Create();
+        while (instance.busy) yield return null;
+        instance.busy = true;
+        instance.cover.gameObject.SetActive(true);
+        yield return instance.Fade(0f, 1f, coverTime, playfieldOnly);
+        whileDark?.Invoke();
+        yield return null;
+        instance.busy = false;
+        instance.StartCoroutine(instance.Reveal(playfieldOnly));
+    }
+
+    private IEnumerator Reveal(bool playfieldOnly)
+    {
+        yield return Fade(1f, 0f, RevealTime, playfieldOnly);
+        if (!busy) cover.gameObject.SetActive(false);
+    }
+
     private static void Create()
     {
         var go = new GameObject("ScreenFader", typeof(Canvas), typeof(GraphicRaycaster), typeof(ScreenFader));
@@ -57,8 +77,7 @@ public class ScreenFader : MonoBehaviour
         yield return null;
 
         busy = false;
-        yield return Fade(1f, 0f, RevealTime, playfieldOnly);
-        if (!busy) cover.gameObject.SetActive(false);
+        yield return Reveal(playfieldOnly);
     }
 
     private IEnumerator Fade(float from, float to, float duration, bool playfieldOnly)

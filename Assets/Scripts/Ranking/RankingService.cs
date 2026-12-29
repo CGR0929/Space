@@ -1,19 +1,17 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
-using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 온라인 순위표와 주고받기 (서버 코드는 저장소의 Server/api/scores.py).
+/// 온라인 순위표와 주고받기 (서버 코드는 저장소의 Server/api/endless.py).
 /// 점수는 먼저 이 기기에 적어 두고 보낸다. 인터넷이 끊겨 못 보낸 점수는 다음에 순위표를 열거나 게임이 끝날 때 다시 보낸다.
-/// 연습 모드의 점수는 올리지 않고, 아이디 없이 한 게임의 점수는 끝난 뒤 순위표에서 아이디를 만들면 올린다.
+/// 무한 모드의 점수만 올린다. 아이디 없이 한 게임의 점수는 끝난 뒤 순위표에서 아이디를 만들면 올린다.
 /// </summary>
 public class RankingService : MonoBehaviour
 {
-    private const string ServerUrl = "https://spaceweb-kappa.vercel.app/api/scores";
+    private const string ServerUrl = "https://spaceweb-kappa.vercel.app/api/endless";
     private const int Timeout = 10;
 
     /// <summary>한 사람의 기록</summary>
@@ -22,10 +20,8 @@ public class RankingService : MonoBehaviour
     {
         public string id;
         public int score;
-        /// <summary>도달한 곳 (1~3 라운드, 4 보스, 5 클리어)</summary>
-        public int stage;
-        /// <summary>클리어 등급 S~D (클리어했을 때만)</summary>
-        public string grade;
+        /// <summary>도달한 웨이브</summary>
+        public int wave;
         /// <summary>순위 (0이면 기록 없음)</summary>
         public int place;
     }
@@ -33,7 +29,6 @@ public class RankingService : MonoBehaviour
     [Serializable]
     public class Board
     {
-        public string level;
         public Entry[] top;
         public Entry me;
         public int total;
@@ -45,10 +40,8 @@ public class RankingService : MonoBehaviour
     private class Pending
     {
         public string id;
-        public string level;
         public int score;
-        public int stage;
-        public string grade;
+        public int wave;
     }
 
     [Serializable]
@@ -78,8 +71,9 @@ public class RankingService : MonoBehaviour
     private static string url;
 
     private static RankingService instance;
-    // 아이디 없이 끝낸 마지막 게임 (난이도마다)
-    private static readonly Dictionary<DifficultyLevel, Pending> unnamed = new Dictionary<DifficultyLevel, Pending>();
+    private const string PendingKey = "RankPending_Endless";
+    // 아이디 없이 끝낸 게임 중 가장 높은 점수
+    private static Pending unnamed;
 
     private static RankingService Instance
     {
@@ -107,63 +101,45 @@ public class RankingService : MonoBehaviour
         return ServerUrl;
     }
 
-    private static string Key(DifficultyLevel level) => level.ToString().ToLowerInvariant();
-    private static string PendingKey(DifficultyLevel level) => "RankPending_" + level;
-
     // ───────────── 점수 올리기 ─────────────
 
-    /// <summary>이번 게임의 점수를 올림 (게임 오버·클리어·메뉴로 나갈 때). done에는 내 순위가 온다</summary>
-    public static void SubmitRun(bool cleared, Action<Result, Board> done = null)
+    /// <summary>무한 모드였으면 이번 게임의 점수를 올림 (게임 오버, 메뉴로 나갈 때). done에는 내 순위가 온다</summary>
+    public static void SubmitRun(Action<Result, Board> done = null)
     {
-        if (Practice.Active || ScoreKeeper.Score <= 0) return;
-
-        DifficultyLevel level = Difficulty.Current;
-        var run = new Pending
-        {
-            id = PlayerId.Current, level = Key(level), score = ScoreKeeper.Score,
-            stage = cleared ? 5 : StageNumber(SceneManager.GetActiveScene().name), grade = cleared ? ScoreKeeper.Rank : "",
-        };
+        if (!Endless.Active || ScoreKeeper.Score <= 0) return;
+        var run = new Pending { id = PlayerId.Current, score = ScoreKeeper.Score, wave = Endless.Wave };
         if (!PlayerId.HasId)
         {
-            unnamed[level] = run;
+            if (unnamed == null || unnamed.score < run.score) unnamed = run;
             return;
         }
-        Keep(level, run);
-        Instance.StartCoroutine(Send(level, done));
+        Keep(run);
+        Instance.StartCoroutine(Send(done));
     }
 
     /// <summary>보낼 점수로 적어 둠 (이미 적힌 같은 사람의 점수가 더 높으면 그대로)</summary>
-    private static void Keep(DifficultyLevel level, Pending run)
+    private static void Keep(Pending run)
     {
-        Pending waiting = LoadPending(level);
+        Pending waiting = LoadPending();
         if (waiting == null || waiting.id != run.id || waiting.score < run.score)
         {
-            PlayerPrefs.SetString(PendingKey(level), JsonUtility.ToJson(run));
+            PlayerPrefs.SetString(PendingKey, JsonUtility.ToJson(run));
             PlayerPrefs.Save();
         }
     }
 
-    private static int StageNumber(string scene) => scene switch
+    private static Pending LoadPending()
     {
-        "Stage1" => 1,
-        "Stage2" => 2,
-        "Stage3" => 3,
-        "BossStage" => 4,
-        _ => 0,
-    };
-
-    private static Pending LoadPending(DifficultyLevel level)
-    {
-        string json = PlayerPrefs.GetString(PendingKey(level), "");
+        string json = PlayerPrefs.GetString(PendingKey, "");
         if (json == "") return null;
         try { return JsonUtility.FromJson<Pending>(json); }
         catch (ArgumentException) { return null; }
     }
 
     /// <summary>적어 둔 점수가 있으면 보냄. 받았거나 받을 수 없는 점수면 지우고, 연결이 안 되면 남겨 둠</summary>
-    private static IEnumerator Send(DifficultyLevel level, Action<Result, Board> done)
+    private static IEnumerator Send(Action<Result, Board> done)
     {
-        string json = PlayerPrefs.GetString(PendingKey(level), "");
+        string json = PlayerPrefs.GetString(PendingKey, "");
         if (json == "") yield break;
 
         Result result = Result.Offline;
@@ -171,9 +147,9 @@ public class RankingService : MonoBehaviour
         yield return Request(json, "", (r, text) => { result = r; reply = text; });
 
         // 보내는 사이에 더 높은 점수가 적혔으면 그건 지우지 않음
-        if ((result == Result.Ok || result == Result.Refused) && PlayerPrefs.GetString(PendingKey(level), "") == json)
+        if ((result == Result.Ok || result == Result.Refused) && PlayerPrefs.GetString(PendingKey, "") == json)
         {
-            PlayerPrefs.DeleteKey(PendingKey(level));
+            PlayerPrefs.DeleteKey(PendingKey);
             PlayerPrefs.Save();
         }
         done?.Invoke(result, result == Result.Ok ? JsonUtility.FromJson<Board>(reply) : null);
@@ -181,19 +157,20 @@ public class RankingService : MonoBehaviour
 
     // ───────────── 읽기 ─────────────
 
-    /// <summary>난이도의 순위표를 가져옴 (못 보낸 점수가 있으면 먼저 보냄)</summary>
-    public static void Fetch(DifficultyLevel level, Action<Result, Board> done) => Instance.StartCoroutine(FetchRoutine(level, done));
+    /// <summary>순위표를 가져옴 (못 보낸 점수가 있으면 먼저 보냄)</summary>
+    public static void Fetch(Action<Result, Board> done) => Instance.StartCoroutine(FetchRoutine(done));
 
-    private static IEnumerator FetchRoutine(DifficultyLevel level, Action<Result, Board> done)
+    private static IEnumerator FetchRoutine(Action<Result, Board> done)
     {
-        if (PlayerId.HasId && unnamed.Remove(level, out Pending run))
+        if (PlayerId.HasId && unnamed != null)
         {
-            run.id = PlayerId.Current;
-            Keep(level, run);
+            unnamed.id = PlayerId.Current;
+            Keep(unnamed);
+            unnamed = null;
         }
-        yield return Send(level, null);
+        yield return Send(null);
 
-        string query = "?level=" + Key(level) + (PlayerId.HasId ? "&id=" + PlayerId.Current : "");
+        string query = PlayerId.HasId ? "?id=" + PlayerId.Current : "";
         yield return Request(null, query, (result, text) =>
         {
             Board board = result == Result.Ok ? JsonUtility.FromJson<Board>(text) : null;
@@ -237,6 +214,8 @@ public class RankingService : MonoBehaviour
     {
         url = null;
         instance = null;
-        unnamed.Clear();
+        unnamed = null;
+        // 난이도별 순위표가 있던 때에 못 보낸 점수는 더 쓰지 않음
+        foreach (string old in new[] { "Easy", "Normal", "Hard" }) PlayerPrefs.DeleteKey("RankPending_" + old);
     }
 }

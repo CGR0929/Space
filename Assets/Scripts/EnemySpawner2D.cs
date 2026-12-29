@@ -12,6 +12,8 @@ public class EnemyWave
     public float delay = 2.5f;
     [Tooltip("화면의 적을 모두 잡은 뒤에 나옴 (중간 보스)")]
     public bool waitClear;
+    /// <summary>체력 배율 (무한 모드에서 다시 나오는 중간 보스)</summary>
+    [System.NonSerialized] public float toughness = 1f;
 }
 
 /// <summary>
@@ -53,10 +55,32 @@ public class EnemySpawner2D : MonoBehaviour
         }
     }
 
+    /// <summary>적힌 무리가 모두 나왔는지</summary>
+    public bool Finished => waves == null || waveIndex >= waves.Length;
+
+    /// <summary>새 무리들을 처음부터 내보냄 (무한 모드의 웨이브)</summary>
+    public void Play(EnemyWave[] next, int alive)
+    {
+        waves = next;
+        maxAlive = alive;
+        waveIndex = spawnedInWave = 0;
+        timer = next.Length > 0 ? next[0].delay : 0f;
+    }
+
     private void Start()
     {
         if (waves != null && waves.Length > 0) timer = waves[0].delay;
         swarmSide = Random.value < 0.5f ? -1f : 1f;
+        if (waves == null) return;
+        foreach (EnemyWave wave in waves) Prewarm(wave.prefab);
+    }
+
+    /// <summary>그 적이 쏠 탄과 폭발을 미리 만들어 둠 (첫 사격 때 멈칫하지 않게)</summary>
+    public static void Prewarm(GameObject enemy)
+    {
+        if (enemy == null || !enemy.TryGetComponent(out Enemy e)) return;
+        Pool.Prewarm(e.bulletPrefab, 12);
+        Pool.Prewarm(e.explosionEffect, 2);
     }
 
     private void Update()
@@ -90,7 +114,12 @@ public class EnemySpawner2D : MonoBehaviour
         if (wave.prefab == null) return;
 
         lastX = PickX();
-        Instantiate(wave.prefab, new Vector3(lastX, Playfield.Top + spawnAbove, 0f), wave.prefab.transform.rotation);
+        GameObject go = Instantiate(wave.prefab, new Vector3(lastX, Playfield.Top + spawnAbove, 0f), wave.prefab.transform.rotation);
+        if (wave.toughness != 1f && go.TryGetComponent(out Enemy enemy))
+        {
+            enemy.maxHealth = Mathf.RoundToInt(enemy.maxHealth * wave.toughness);
+            enemy.scoreValue = Mathf.RoundToInt(enemy.scoreValue * wave.toughness / 100f) * 100;
+        }
     }
 
     /// <summary>편대: 같은 길을 시간차로 따라오도록 한 번에 만들고, 다음 편대는 반대쪽으로 휘게</summary>

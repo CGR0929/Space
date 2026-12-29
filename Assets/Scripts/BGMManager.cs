@@ -89,6 +89,14 @@ public class BGMManager : MonoBehaviour
         if (track != null) PlayMusic(track.clip, track.volume);
     }
 
+    /// <summary>라운드 음악을 차례대로 (무한 모드: 우주를 옮길 때마다 다음 곡, 끝까지 가면 처음부터)</summary>
+    public void PlayStage(int index)
+    {
+        if (stages == null || stages.Length == 0) return;
+        MusicTrack track = stages[index % stages.Length];
+        PlayMusic(track.clip, track.volume);
+    }
+
     private MusicTrack StageTrack()
     {
         if (stages == null || stages.Length == 0) return null;

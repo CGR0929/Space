@@ -63,11 +63,12 @@ public class GameOverManager : MonoBehaviour
         canvasGroup.alpha = 1f;
     }
 
-    /// <summary>다시 시작 (스토리는 건너뜀)</summary>
+    /// <summary>다시 시작 (스토리는 건너뜀. 무한 모드는 처음부터)</summary>
     public void Retry()
     {
         GameManager.isRetry = true;
-        ScoreKeeper.RestoreCheckpoint();
+        if (Endless.Active) Endless.Begin();   // 무한 모드는 언제나 1웨이브, 0점부터
+        else ScoreKeeper.RestoreCheckpoint();
         CursorManager.SetVisible(false);
         ScreenFader.LoadScene(SceneManager.GetActiveScene().name);
     }

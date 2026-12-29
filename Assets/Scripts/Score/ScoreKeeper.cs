@@ -2,11 +2,11 @@ using UnityEngine;
 
 /// <summary>
 /// 점수와 연속 처치(콤보). 라운드가 바뀌어도 이어지고, 다시 시작(Retry)하면 그 라운드를 시작할 때의 점수로 돌아간다.
-/// 최고 점수는 난이도별로 저장한다.
+/// 최고 점수는 난이도별로, 무한 모드는 따로 저장한다.
 ///   콤보: 적을 잡을 때마다 +1, 일정 시간 안에 다음 적을 못 잡거나 맞으면 0
 ///   배율: 콤보 5 → ×2, 12 → ×3, 25 → ×4
 ///   익스텐드: 정해진 점수를 넘을 때마다 하트를 하나 되찾음 (PlayerHealth가 처리)
-///   등급: 맞은 횟수·놓친 스펠카드·다시 시작한 횟수로 클리어 화면에서 S~D
+///   등급: 맞은 횟수·놓친 스펠카드·다시 시작한 횟수·스친 탄으로 클리어 화면에서 S~D (GradeReport)
 /// </summary>
 public static class ScoreKeeper
 {
@@ -32,6 +32,8 @@ public static class ScoreKeeper
 
     /// <summary>이 점수를 넘을 때마다 익스텐드</summary>
     public static readonly int[] ExtendScores = { 20000, 50000, 100000 };
+    /// <summary>그 뒤로는 이만큼 더 얻을 때마다</summary>
+    private const int ExtendEvery = 100000;
     /// <summary>익스텐드 점수에 닿을 때 호출</summary>
     public static event System.Action Extended;
 
@@ -53,13 +55,13 @@ public static class ScoreKeeper
     private static int stageStartGraze;
     private static float nextGrazeSound;
     private static int savedBest = -1;
-    private static DifficultyLevel savedBestLevel;
+    private static string savedBestKey;
 
     public static int Multiplier => MultiplierFor(Combo);
     /// <summary>콤보가 끊기기까지 남은 비율 (1 → 0)</summary>
     public static float ComboRatio => Combo > 0 ? Mathf.Clamp01(comboLeft / ComboTime) : 0f;
 
-    /// <summary>현재 난이도의 최고 점수 (지금 넘어섰으면 지금 점수)</summary>
+    /// <summary>현재 난이도(또는 무한 모드)의 최고 점수 (지금 넘어섰으면 지금 점수)</summary>
     public static int Best => Mathf.Max(SavedBest, Score);
     /// <summary>저장된 최고 점수를 넘었는지 (첫 기록은 제외하지 않음)</summary>
     public static bool IsNewRecord => !Practice.Active && Score > 0 && Score > SavedBest;
@@ -67,15 +69,8 @@ public static class ScoreKeeper
     /// <summary>이번 라운드에서 스친 횟수</summary>
     public static int StageGraze => Graze - stageStartGraze;
 
-    /// <summary>클리어 등급 (S, A, B, C, D)</summary>
-    public static string Rank
-    {
-        get
-        {
-            int points = 100 - 6 * Hits - 5 * (SpellsFaced - SpellsCaptured) - 12 * Retries + Mathf.Min(10, Graze / 40);
-            return points >= 90 ? "S" : points >= 74 ? "A" : points >= 56 ? "B" : points >= 38 ? "C" : "D";
-        }
-    }
+    /// <summary>클리어 등급과 그 이유</summary>
+    public static GradeReport Grade => new GradeReport(Hits, SpellsFaced - SpellsCaptured, Retries, Graze);
 
     public static int MultiplierFor(int combo)
     {
@@ -85,18 +80,21 @@ public static class ScoreKeeper
         return m;
     }
 
+    private const string EndlessKey = "BestScore_Endless";
     private static string BestKey(DifficultyLevel level) => "BestScore_" + level;
+    private static string CurrentKey => Endless.Active ? EndlessKey : BestKey(Difficulty.Current);
 
     public static int BestFor(DifficultyLevel level) => PlayerPrefs.GetInt(BestKey(level), 0);
+    public static int BestEndless => PlayerPrefs.GetInt(EndlessKey, 0);
 
     private static int SavedBest
     {
         get
         {
-            if (savedBest < 0 || savedBestLevel != Difficulty.Current)
+            if (savedBest < 0 || savedBestKey != CurrentKey)
             {
-                savedBestLevel = Difficulty.Current;
-                savedBest = BestFor(savedBestLevel);
+                savedBestKey = CurrentKey;
+                savedBest = PlayerPrefs.GetInt(savedBestKey, 0);
             }
             return savedBest;
         }
@@ -150,7 +148,8 @@ public static class ScoreKeeper
     public static void SaveBest()
     {
         if (!IsNewRecord) return;
-        PlayerPrefs.SetInt(BestKey(Difficulty.Current), Score);
+        PlayerPrefs.SetInt(CurrentKey, Score);
+        if (Endless.Active) Endless.SaveBestWave();
         PlayerPrefs.Save();
         // savedBest는 그대로 둠: 결과 화면이 "새 기록"을 표시할 수 있도록 다음 게임을 시작할 때 다시 읽는다
     }
@@ -212,6 +211,7 @@ public static class ScoreKeeper
         Changed?.Invoke();
         foreach (int line in ExtendScores)
             if (before < line && after >= line) Extended?.Invoke();
+        if (after / ExtendEvery > before / ExtendEvery && after >= ExtendEvery * 2) Extended?.Invoke();
     }
 
     /// <summary>플레이어가 맞음: 콤보가 끊김</summary>

@@ -26,6 +26,7 @@ public class HudFeel : MonoBehaviour
     private Coroutine iconPop;
     private float time;
     private float coinPunch;
+    private float readyAlpha, glowAlpha, coinAlpha;
 
     private void Start()
     {
@@ -39,10 +40,13 @@ public class HudFeel : MonoBehaviour
         }
 
         ready = energy != null && energy.hasEnergy;
-        if (readyLabel != null) readyLabel.alpha = ready ? 1f : 0f;
-        if (energyGlow != null) SetAlpha(energyGlow, 0f);
+        // 투명도는 CanvasRenderer로 바꿈: 글자와 그림을 매 프레임 새로 만들지 않아 가벼움
+        foreach (Graphic g in new Graphic[] { readyLabel, energyGlow, coinLabel })
+            if (g != null) g.color = new Color(g.color.r, g.color.g, g.color.b, 1f);
+        SetAlpha(readyLabel, readyAlpha = ready ? 1f : 0f);
+        SetAlpha(energyGlow, glowAlpha = 0f);
         if (energyFill != null) energyFill.fillAmount = 0f;
-        if (coinLabel != null) coinLabel.alpha = 0f;
+        SetAlpha(coinLabel, coinAlpha = 0f);
         ShowCoins();
     }
 
@@ -96,14 +100,16 @@ public class HudFeel : MonoBehaviour
         if (energyGlow != null)
         {
             float target = ready ? 0.45f + 0.25f * Mathf.Sin(time * 4f) : 0f;
-            SetAlpha(energyGlow, Mathf.MoveTowards(energyGlow.color.a, target, Time.unscaledDeltaTime * 3f));
-            energyGlow.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(time * 4f));
+            glowAlpha = Mathf.MoveTowards(glowAlpha, target, Time.unscaledDeltaTime * 3f);
+            SetAlpha(energyGlow, glowAlpha);
+            if (glowAlpha > 0f) energyGlow.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(time * 4f));
         }
 
         if (readyLabel != null)
         {
             float target = ready ? 0.65f + 0.35f * Mathf.Sin(time * 6f) : 0f;
-            readyLabel.alpha = Mathf.MoveTowards(readyLabel.alpha, target, Time.unscaledDeltaTime * 4f);
+            readyAlpha = Mathf.MoveTowards(readyAlpha, target, Time.unscaledDeltaTime * 4f);
+            SetAlpha(readyLabel, readyAlpha);
         }
 
         if (energyFill != null && energy != null)
@@ -114,9 +120,13 @@ public class HudFeel : MonoBehaviour
         }
         if (coinLabel != null)
         {
-            coinLabel.alpha = Mathf.MoveTowards(coinLabel.alpha, ready ? 0f : 1f, Time.unscaledDeltaTime * 4f);
-            coinPunch = Mathf.MoveTowards(coinPunch, 0f, Time.unscaledDeltaTime * 6f);
-            coinLabel.rectTransform.localScale = Vector3.one * (1f + 0.14f * coinPunch);
+            coinAlpha = Mathf.MoveTowards(coinAlpha, ready ? 0f : 1f, Time.unscaledDeltaTime * 4f);
+            SetAlpha(coinLabel, coinAlpha);
+            if (coinPunch > 0f)
+            {
+                coinPunch = Mathf.MoveTowards(coinPunch, 0f, Time.unscaledDeltaTime * 6f);
+                coinLabel.rectTransform.localScale = Vector3.one * (1f + 0.14f * coinPunch);
+            }
         }
 
         if (ready && energyIcon != null && iconPop == null)
@@ -132,8 +142,8 @@ public class HudFeel : MonoBehaviour
 
     private static void SetAlpha(Graphic g, float a)
     {
-        Color c = g.color;
-        c.a = a;
-        g.color = c;
+        if (g == null) return;
+        CanvasRenderer r = g.canvasRenderer;
+        if (r.GetAlpha() != a) r.SetAlpha(a);
     }
 }

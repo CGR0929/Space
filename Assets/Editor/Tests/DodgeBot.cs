@@ -58,13 +58,10 @@ public static class DodgeBot
         foreach (EnemyBulletController2D b in Object.FindObjectsByType<EnemyBulletController2D>())
         {
             Vector2 axis = -b.transform.right;
-            Vector2 size = b.GetComponent<SpriteRenderer>().sprite.bounds.size * (Vector2)b.transform.lossyScale;
-            var circle = b.GetComponent<CircleCollider2D>();
-            float radius = circle != null ? circle.bounds.extents.x : size.y * 0.45f;
             threats.Add(new Threat
             {
-                p = b.transform.position, v = axis * b.CurrentSpeed, axis = axis, radius = radius,
-                half = circle != null ? 0f : Mathf.Max(0f, size.x * 0.5f - radius),
+                p = b.transform.position, v = axis * b.CurrentSpeed, axis = axis, radius = b.WorldRadius,
+                half = b.hitHalfLength * b.WorldRadius / b.hitRadius,
             });
         }
         // 부딪히면 아픈 적: 최근 움직임대로 계속 온다고 보고, 돌진 조준선은 긴 막대로 봄

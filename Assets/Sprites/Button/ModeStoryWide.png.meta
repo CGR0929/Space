@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 0932664bf8d1561dbfcfc3f5784d68ea
+guid: 9d28e3b6a9e15ec38c042eae7d74e5eb
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 3522418154148828330
-    second: TabEasy_0
+      213: 1225076706693404289
+    second: ModeStoryWide_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: TabEasy_0
+      name: ModeStoryWide_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 528
-        height: 128
+        width: 1360
+        height: 600
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 7002835605dc53fc9c58255bb241c0b9
-      internalID: 3522418154148828330
+      spriteID: e0f2bf0a585258a19d417ba7a16d012f
+      internalID: 1225076706693404289
       vertices: []
       indices: 
       edges: []
@@ -135,7 +135,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      TabEasy_0: 3522418154148828330
+      ModeStoryWide_0: 1225076706693404289
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

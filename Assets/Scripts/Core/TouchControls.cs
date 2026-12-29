@@ -18,6 +18,8 @@ public class TouchControls : MonoBehaviour
         public int id;
         public Vector2 position;
         public bool onButton;
+        /// <summary>화면 해상도가 바뀌어 다음에 움직일 때부터 다시 재야 하는지</summary>
+        public bool rebase;
     }
 
     /// <summary>지금 터치로 하고 있는지 (키보드나 패드를 쓰면 꺼짐). 터치용 버튼과 안내 글을 보일지 정한다</summary>
@@ -40,6 +42,7 @@ public class TouchControls : MonoBehaviour
     private static readonly List<Finger> fingers = new List<Finger>();
     private static readonly List<int> touching = new List<int>();
     private static int lastEnded;
+    private static Vector2 screenSize;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
@@ -70,6 +73,18 @@ public class TouchControls : MonoBehaviour
     {
         ClearFrame();
         if (Active && OtherDeviceUsed()) SetActive(false);
+
+        // 그리는 해상도가 바뀌면 같은 자리의 좌표도 달라지므로, 누르고 있던 손가락 때문에 기체가 튀지 않게 함
+        if (screenSize != Playfield.ScreenSize)
+        {
+            screenSize = Playfield.ScreenSize;
+            for (int i = 0; i < fingers.Count; i++)
+            {
+                Finger f = fingers[i];
+                f.rebase = true;
+                fingers[i] = f;
+            }
+        }
 
         Touchscreen screen = Touchscreen.current;
         if (screen == null) fingers.Clear();
@@ -115,7 +130,8 @@ public class TouchControls : MonoBehaviour
 
         Finger finger = fingers[index];
         // 버튼이 아닌 곳을 가장 먼저 누른 손가락이 기체를 끔
-        if (!finger.onButton && fingers.FindIndex(f => !f.onButton) == index) Drag += position - finger.position;
+        if (finger.rebase) finger.rebase = position == finger.position;
+        else if (!finger.onButton && fingers.FindIndex(f => !f.onButton) == index) Drag += position - finger.position;
         finger.position = position;
         fingers[index] = finger;
     }

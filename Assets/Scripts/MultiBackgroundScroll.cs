@@ -51,6 +51,12 @@ public class MultiBackgroundScroll : MonoBehaviour
         }
     }
 
+    /// <summary>가장 뒤의 배경 그림을 바꿈 (무한 모드에서 우주를 옮길 때)</summary>
+    public void SetTexture(Texture texture)
+    {
+        if (backgrounds.Length > 0) backgrounds[0].texture = texture;
+    }
+
     private void Update()
     {
         for (int i = 0; i < baseST.Length; i++)

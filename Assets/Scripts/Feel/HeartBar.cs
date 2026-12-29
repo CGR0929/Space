@@ -75,8 +75,9 @@ public class HeartBar : MonoBehaviour
         time += Time.deltaTime;
         if (punches[0] == null)
         {
-            float beat = player.Hearts == 1 ? Mathf.Pow(Mathf.Abs(Mathf.Sin(time * 4.2f)), 6f) * 0.22f : 0f;
-            hearts[0].rectTransform.localScale = Vector3.one * (1f + beat);
+            float scale = player.Hearts == 1 ? 1f + Mathf.Pow(Mathf.Abs(Mathf.Sin(time * 4.2f)), 6f) * 0.22f : 1f;
+            RectTransform heart = hearts[0].rectTransform;
+            if (heart.localScale.x != scale) heart.localScale = Vector3.one * scale;
         }
     }
 }

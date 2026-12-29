@@ -54,6 +54,9 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     /// <summary>맞았지만 아직 필살기로 되돌릴 수 있는 순간인지</summary>
     public bool IsHitPending => pendingUntil > 0f;
 
+    /// <summary>탄에 맞는 원의 반지름 (월드 단위)</summary>
+    public float HitRadius { get; private set; }
+
     private int hearts;
     private float invincibleUntil;
     private float shieldUntil;
@@ -67,6 +70,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     {
         hearts = MaxHearts;
         shooting = GetComponent<PlayerShooting>();
+        HitRadius = TryGetComponent(out CircleCollider2D circle) ? circle.radius * transform.lossyScale.x : 0.1f;
     }
 
     private void OnEnable()

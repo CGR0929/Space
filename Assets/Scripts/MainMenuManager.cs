@@ -1,9 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// 메인 메뉴: START를 누르면 난이도 선택 화면이 열리고, 난이도를 고르면 게임이 시작된다.
-/// 아이디가 아직 없으면 START에서 먼저 물어보고(건너뛸 수 있음), RANKING은 온라인 순위표를 연다.
-/// PRACTICE는 라운드를 먼저 고르고 난이도를 고른다. 설정·설명서·난이도·연습 창은 Esc·B로도 닫힌다.
+/// 메인 메뉴: START를 누르면 모드(스토리·무한)를 고른다.
+///   스토리: 난이도를 고르면 오프닝부터 시작
+///   무한  : 난이도 없이 바로 시작. 순위표에 올릴 아이디가 아직 없으면 먼저 물어본다(건너뛸 수 있음)
+/// RANKING은 온라인 순위표를 열고, PRACTICE는 라운드를 먼저 고르고 난이도를 고른다. 열린 창은 Esc·B로도 닫힌다.
 /// </summary>
 public class MainMenuManager : MonoBehaviour
 {
@@ -13,6 +14,7 @@ public class MainMenuManager : MonoBehaviour
     [Header("패널 (Esc·B로 닫기)")]
     public GameObject settingsPanel;
     public ManualManager manualManager;
+    public GameObject modePanel;
     public GameObject difficultyPanel;
     public GameObject practicePanel;
 
@@ -23,6 +25,7 @@ public class MainMenuManager : MonoBehaviour
     {
         Time.timeScale = 1f;
         Practice.End();
+        Endless.End();
         CursorManager.SetVisible(true);
         Narrator.Stop();
         BGMManager.Instance?.PlayBGM(BGMType.MainMenu);
@@ -40,16 +43,42 @@ public class MainMenuManager : MonoBehaviour
             settingsPanel.SetActive(false);
         else if (difficultyPanel != null && difficultyPanel.activeSelf)
             CloseDifficulty();
+        else if (modePanel != null && modePanel.activeSelf)
+            CloseMode();
         else
             ClosePractice();
     }
 
-    /// <summary>START 버튼: (아이디가 없으면 먼저 정하고) 난이도 선택 화면 열기</summary>
+    /// <summary>START 버튼: 모드 선택 화면 열기</summary>
     public void OnStartButton()
     {
+        if (modePanel != null) modePanel.SetActive(true);
+        else ChooseStory();
+    }
+
+    public void CloseMode()
+    {
+        if (modePanel != null) modePanel.SetActive(false);
+    }
+
+    /// <summary>STORY 카드: 난이도 선택으로</summary>
+    public void ChooseStory()
+    {
         practiceRound = 0;
-        if (PlayerId.HasId || PlayerId.Skipped) OpenDifficulty();
-        else IdEntry.Open(canSkip: true, OpenDifficulty);
+        OpenDifficulty();
+    }
+
+    /// <summary>ENDLESS 카드: (아이디가 없으면 먼저 정하고) 바로 시작</summary>
+    public void ChooseEndless()
+    {
+        if (PlayerId.HasId || PlayerId.Skipped) StartEndless();
+        else IdEntry.Open(canSkip: true, StartEndless);
+    }
+
+    private void StartEndless()
+    {
+        GameManager.isRetry = false;
+        ScreenFader.LoadScene(Endless.Begin());
     }
 
     /// <summary>RANKING 버튼: 온라인 순위표 열기</summary>
