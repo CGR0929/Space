@@ -68,13 +68,21 @@ public class WeaponSpec
     public int soundEvery = 1;
     /// <summary>등급 I~IV의 특징</summary>
     public WeaponMark[] marks;
+    /// <summary>
+    /// 무한 모드에서 최고 등급일 때의 피해 배율. 거기서는 무기를 끝까지 키워 오래 쓰므로,
+    /// 다른 무기로 바꿔도 크게 약해지지 않게 무기 사이의 화력 차이를 줄인다
+    /// </summary>
+    public float[] endless = { 1f, 1f, 1f };
     /// <summary>총구 섬광·HUD 이름의 색</summary>
     public Color color;
+
+    /// <summary>한 번 쏠 때 나가는 총알 수 (양옆 보조포까지)</summary>
+    public int ShotsPerVolley(int level, int mark) => shots[level] + marks[mark - 1].shots + marks[mark - 1].sideShots * 2;
 }
 
 /// <summary>
 /// 무기 목록. 스테이지를 깰 때마다 쓰던 무기를 한 등급 올리거나 새 무기로 바꿀 수 있고(WeaponSelect),
-/// 저마다 공격력과 연사 속도의 장단점이 다르다.
+/// 저마다 공격력과 연사 속도의 장단점이 다르다. 최고 등급 뒤(무한 모드)에는 공격력이나 공격 속도를 계속 강화한다.
 /// </summary>
 public static class Weapons
 {
@@ -82,6 +90,10 @@ public static class Weapons
     public const int LevelCount = 3;
     /// <summary>무기 등급 수 (I~IV)</summary>
     public const int MarkCount = 4;
+    /// <summary>최고 등급에서 강화 카드를 고를 때마다 더해지는 공격력 또는 공격 속도 (처음 성능의 비율)</summary>
+    public const float BoostStep = 0.15f;
+    /// <summary>다른 무기로 바꿀 때 이어받는 강화의 비율</summary>
+    public const float BoostKept = 0.8f;
 
     private static readonly string[] numerals = { "I", "II", "III", "IV" };
     public static string Numeral(int mark) => numerals[Mathf.Clamp(mark, 1, MarkCount) - 1];
@@ -94,6 +106,7 @@ public static class Weapons
             type = WeaponType.Vulcan, label = "VULCAN", pattern = FirePattern.Parallel,
             interval = new[] { 0.16f, 0.16f, 0.16f }, damage = new[] { 0.5f, 0.45f, 0.42f }, shots = new[] { 2, 3, 4 },
             spread = new[] { 0f, 1.5f, 2f }, volume = 0.38f, color = new Color(0.82f, 0.9f, 1f),
+            endless = new[] { 1.55f, 1.55f, 1.7f },
             marks = new[]
             {
                 new WeaponMark(),
@@ -108,6 +121,7 @@ public static class Weapons
             type = WeaponType.Gatling, label = "GATLING", pattern = FirePattern.Alternate,
             interval = new[] { 0.045f, 0.04f, 0.04f }, damage = new[] { 0.32f, 0.37f, 0.24f }, shots = new[] { 1, 1, 2 },
             spread = new[] { 2.2f, 2.4f, 2.8f }, volume = 0.2f, soundEvery = 2, color = new Color(0.8f, 1f, 0.4f),
+            endless = new[] { 1.1f, 1.15f, 1.35f },
             marks = new[]
             {
                 new WeaponMark(),
@@ -152,6 +166,7 @@ public static class Weapons
             type = WeaponType.Homing, label = "HOMING", pattern = FirePattern.Missiles,
             interval = new[] { 0.36f, 0.34f, 0.34f }, damage = new[] { 0.95f, 1.2f, 0.85f }, shots = new[] { 2, 2, 4 },
             spread = new[] { 38f, 38f, 30f }, volume = 0.3f, color = new Color(1f, 0.55f, 0.85f),
+            endless = new[] { 1.45f, 1.5f, 1.85f },
             marks = new[]
             {
                 new WeaponMark(),
@@ -166,6 +181,7 @@ public static class Weapons
             type = WeaponType.Lance, label = "LANCE", pattern = FirePattern.Parallel,
             interval = new[] { 0.42f, 0.4f, 0.38f }, damage = new[] { 2.3f, 3f, 1.9f }, shots = new[] { 1, 1, 2 },
             spread = new[] { 0f, 0f, 0f }, spacing = 0.5f, volume = 0.4f, color = new Color(0.45f, 0.9f, 1f),
+            endless = new[] { 1.15f, 1.2f, 1.4f },
             marks = new[]
             {
                 new WeaponMark(),
@@ -186,12 +202,20 @@ public static class Weapons
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void BeginRun() => seen.Clear();
 
+    /// <summary>무한 모드의 무기 균형 배율 (등급이 오를수록 온전히 적용)</summary>
+    public static float EndlessPower(WeaponSpec spec, int mark, int level) =>
+        Endless.Active ? Mathf.Lerp(1f, spec.endless[level], (mark - 1f) / (MarkCount - 1f)) : 1f;
+
     /// <summary>
     /// 선택 카드로 보여줄 무기들. 가운데는 언제나 지금 무기의 다음 등급이고, 나머지는 새 무기(지금과 같은 등급)다.
-    /// 새 무기는 아직 안 나온 것부터 섞어서 고른다. 이미 최고 등급이면 가운데는 지금 무기 그대로.
+    /// 이미 최고 등급이면 왼쪽과 가운데는 지금 무기의 공격력·공격 속도 강화, 오른쪽만 새 무기다.
+    /// 새 무기는 아직 안 나온 것부터 섞어서 고르고, 지금까지의 강화를 대부분(BoostKept) 이어받는다.
     /// </summary>
-    public static List<WeaponOffer> Offer(WeaponType current, int mark, int count)
+    public static List<WeaponOffer> Offer(PlayerShooting gun, int count)
     {
+        WeaponType current = gun.Weapon;
+        int mark = gun.Mark;
+        bool best = mark >= MarkCount;
         seen.Add(current);
         var fresh = new List<WeaponType>();
         var rest = new List<WeaponType>();
@@ -205,16 +229,24 @@ public static class Weapons
         fresh.AddRange(rest);
 
         var offers = new List<WeaponOffer>();
+        int next = 0;
         for (int i = 0; i < count; i++)
         {
-            if (i == count / 2)
+            if (best && i <= count / 2)
             {
-                offers.Add(new WeaponOffer(current, Mathf.Min(mark + 1, MarkCount), true));
+                bool power = i < count / 2;
+                offers.Add(new WeaponOffer(current, mark, power ? OfferKind.Power : OfferKind.Speed,
+                    gun.PowerBoost + (power ? BoostStep : 0f), gun.SpeedBoost + (power ? 0f : BoostStep)));
                 continue;
             }
-            WeaponType type = fresh[offers.Count > count / 2 ? i - 1 : i];
+            if (i == count / 2)
+            {
+                offers.Add(new WeaponOffer(current, mark + 1, OfferKind.Upgrade, gun.PowerBoost, gun.SpeedBoost));
+                continue;
+            }
+            WeaponType type = fresh[next++];
             seen.Add(type);
-            offers.Add(new WeaponOffer(type, mark, false));
+            offers.Add(new WeaponOffer(type, mark, OfferKind.New, gun.PowerBoost * BoostKept, gun.SpeedBoost * BoostKept));
         }
         return offers;
     }
@@ -229,21 +261,30 @@ public static class Weapons
     }
 }
 
-/// <summary>선택 카드 한 장: 어떤 무기를 몇 등급으로</summary>
+/// <summary>선택 카드의 종류: 새 무기, 쓰던 무기의 다음 등급, 최고 등급 무기의 공격력·공격 속도 강화</summary>
+public enum OfferKind { New, Upgrade, Power, Speed }
+
+/// <summary>선택 카드 한 장: 어떤 무기를 몇 등급으로, 강화를 얼마나 갖고</summary>
 public readonly struct WeaponOffer
 {
     public readonly WeaponType type;
     /// <summary>골랐을 때의 등급 (1~4)</summary>
     public readonly int mark;
-    /// <summary>쓰던 무기의 업그레이드인지 (아니면 새 무기)</summary>
-    public readonly bool upgrade;
+    public readonly OfferKind kind;
+    /// <summary>골랐을 때의 공격력·공격 속도 강화 (0.15 = 15%)</summary>
+    public readonly float power, speed;
 
-    public WeaponOffer(WeaponType type, int mark, bool upgrade)
+    /// <summary>쓰던 무기를 키우는 카드인지 (아니면 새 무기)</summary>
+    public bool KeepsWeapon => kind != OfferKind.New;
+
+    public WeaponOffer(WeaponType type, int mark, OfferKind kind, float power = 0f, float speed = 0f)
     {
         this.type = type;
         this.mark = mark;
-        this.upgrade = upgrade;
+        this.kind = kind;
+        this.power = power;
+        this.speed = speed;
     }
 
-    public override string ToString() => $"{type} {Weapons.Numeral(mark)}{(upgrade ? " (upgrade)" : "")}";
+    public override string ToString() => $"{type} {Weapons.Numeral(mark)} {kind} +{power:P0}/+{speed:P0}";
 }

@@ -7,6 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 스테이지를 깰 때마다 뜨는 무기 선택 화면. 가운데 카드는 언제나 쓰던 무기의 다음 등급, 양옆은 새 무기 두 가지.
+/// 무기가 이미 최고 등급이면 공격력 강화·공격 속도 강화·새 무기가 나오고, 카드 아래에 고르면 갖게 될 강화를 적는다.
 /// Resources/WeaponSelect 프리팹을 그때그때 불러 쓰고, 다 고르면 지운다.
 /// </summary>
 public class WeaponSelect : MonoBehaviour
@@ -23,8 +24,13 @@ public class WeaponSelect : MonoBehaviour
     public Image[] ribbons;
     public Sprite upgradeRibbon;
     public Sprite newRibbon;
-    [Tooltip("이미 가장 높은 등급이라 더 오르지 않을 때")]
-    public Sprite maxRibbon;
+    [Tooltip("이미 가장 높은 등급이라 공격력이나 공격 속도를 올릴 때")]
+    public Sprite boostRibbon;
+    [Tooltip("공격력·공격 속도 강화 카드 (그리고 세로 화면용)")]
+    public Sprite powerCard, speedCard, widePowerCard, wideSpeedCard;
+    [Tooltip("카드 아래에 걸치는 판과 그 글: 고르면 갖게 될 강화 (cards와 같은 순서)")]
+    public GameObject[] plates;
+    public TMP_Text[] plateTexts;
     [Tooltip("지금 무기 이름")]
     public TMP_Text currentText;
     [Tooltip("선택되지 않은 카드의 색")]
@@ -73,28 +79,49 @@ public class WeaponSelect : MonoBehaviour
     private void ShowCards()
     {
         if (offered == null) return;
-        Sprite[] sprites = Playfield.IsPortrait ? wideCardSprites : cardSprites;
         for (int i = 0; i < images.Length; i++)
-            images[i].sprite = sprites[(int)offered[i].type * Weapons.MarkCount + offered[i].mark - 1];
+        {
+            images[i].sprite = CardSprite(offered[i], Playfield.IsPortrait);
+            // 세로 화면에서는 아래 카드의 표시와, 가로 화면에서는 카드의 설명 줄과 겹치지 않게
+            ((RectTransform)plates[i].transform).anchoredPosition = Vector2.up * (Playfield.IsPortrait ? 14f : -20f);
+        }
+    }
+
+    private Sprite CardSprite(WeaponOffer offer, bool wide) => offer.kind switch
+    {
+        OfferKind.Power => wide ? widePowerCard : powerCard,
+        OfferKind.Speed => wide ? wideSpeedCard : speedCard,
+        _ => (wide ? wideCardSprites : cardSprites)[(int)offer.type * Weapons.MarkCount + offer.mark - 1],
+    };
+
+    /// <summary>강화를 "POWER +30%  SPEED +15%"처럼 (없으면 빈 글). 이번에 오르는 쪽은 밝게</summary>
+    private static string BoostText(float power, float speed, OfferKind kind)
+    {
+        string Part(string label, float value, bool raised) =>
+            value < 0.005f ? "" : raised ? $"<color=#FFE27A>{label} +{value * 100f:F0}%</color>" : $"{label} +{value * 100f:F0}%";
+        string a = Part("POWER", power, kind == OfferKind.Power), b = Part("SPEED", speed, kind == OfferKind.Speed);
+        return a != "" && b != "" ? a + "  " + b : a + b;
     }
 
     private IEnumerator Run(PlayerShooting shooting)
     {
-        offered = Weapons.Offer(shooting.Weapon, shooting.Mark, cards.Length);
+        offered = Weapons.Offer(shooting, cards.Length);
         images = new Image[cards.Length];
         for (int i = 0; i < cards.Length; i++)
         {
             int index = i;
             images[i] = cards[i].GetComponent<Image>();
-            ribbons[i].sprite = !offered[i].upgrade ? newRibbon : offered[i].mark > shooting.Mark ? upgradeRibbon : maxRibbon;
+            ribbons[i].sprite = offered[i].kind == OfferKind.New ? newRibbon : offered[i].kind == OfferKind.Upgrade ? upgradeRibbon : boostRibbon;
             ribbons[i].SetNativeSize();
+            plateTexts[i].text = BoostText(offered[i].power, offered[i].speed, offered[i].kind);
+            plates[i].SetActive(plateTexts[i].text != "");
             cards[i].onClick.AddListener(() => Pick(index));
         }
         ShowCards();
         if (currentText != null)
         {
             WeaponSpec spec = shooting.Spec;
-            currentText.text = $"NOW  <color=#{ColorUtility.ToHtmlStringRGB(spec.color)}>{spec.label} {Weapons.Numeral(shooting.Mark)}</color>";
+            currentText.text = $"NOW  <color=#{ColorUtility.ToHtmlStringRGB(spec.color)}>{spec.label} {Weapons.Numeral(shooting.Mark)}</color> {shooting.BoostLabel}";
         }
 
         CursorManager.SetVisible(true);
@@ -105,11 +132,12 @@ public class WeaponSelect : MonoBehaviour
         while (!done) yield return null;
 
         CursorManager.SetVisible(false);
-        shooting.SetWeapon(offered[picked].type, offered[picked].mark);
+        WeaponOffer choice = offered[picked];
+        shooting.SetWeapon(choice.type, choice.mark, choice.power, choice.speed);
         yield return Disappear();
     }
 
-    /// <summary>카드 고르기 (0~2, 가운데가 쓰던 무기의 업그레이드)</summary>
+    /// <summary>카드 고르기 (0~2, 가운데는 언제나 쓰던 무기를 키우는 카드)</summary>
     public void Pick(int index)
     {
         if (!CanPick || index < 0 || index >= cards.Length) return;
@@ -133,6 +161,7 @@ public class WeaponSelect : MonoBehaviour
         {
             bool bright = i == (done ? picked : highlighted);
             images[i].color = ribbons[i].color = Color.Lerp(images[i].color, bright ? Color.white : dimColor, k);
+            plateTexts[i].alpha = Mathf.Lerp(plateTexts[i].alpha, bright ? 1f : 0.55f, k);
         }
     }
 

@@ -33,7 +33,7 @@ public class PlayerShooting : MonoBehaviour
     public event System.Action LaserFired;
     /// <summary>총 단계가 바뀔 때 호출 (이전, 현재)</summary>
     public event System.Action<int, int> WeaponChanged;
-    /// <summary>무기 종류나 등급이 바뀔 때 호출</summary>
+    /// <summary>무기 종류나 등급, 강화가 바뀔 때 호출</summary>
     public event System.Action<WeaponType> WeaponSwitched;
 
     public const int MaxWeaponLevel = Weapons.LevelCount;
@@ -44,6 +44,13 @@ public class PlayerShooting : MonoBehaviour
     /// <summary>무기 등급 (1~4 = I~IV)</summary>
     public int Mark { get; private set; } = 1;
     public WeaponSpec Spec => Weapons.Get(Weapon);
+    /// <summary>최고 등급에서 더한 공격력·공격 속도 강화 (0.15 = 15%). 무한 모드에서만 쌓이고 한 판이 끝나면 사라진다</summary>
+    public float PowerBoost { get; private set; }
+    public float SpeedBoost { get; private set; }
+    /// <summary>강화로 커진 화력 배율</summary>
+    public float BoostPower => (1f + PowerBoost) * (1f + SpeedBoost);
+    /// <summary>강화 배율을 무기 이름 옆에 적는 글 (TMP)</summary>
+    public string BoostLabel => BoostPower > 1.005f ? $"<size=62%><color=#FFE27A>x{BoostPower:0.0#}</color></size>" : "";
     public bool IsSpecialReady { get; private set; }
 
     // 이번 라운드를 시작할 때의 무기와 단계 (Retry하면 여기로)
@@ -53,11 +60,14 @@ public class PlayerShooting : MonoBehaviour
 
     // 끊긴 프레임 뒤에 한꺼번에 쏟아지지 않도록 한 프레임에 쏘는 횟수를 제한
     private const int MaxVolleysPerFrame = 4;
+    // 공격 속도를 아무리 올려도 1초에 이보다 많은 총알은 만들지 않음 (폰에서도 느려지지 않게). 넘는 만큼은 한 발을 더 세게
+    private const float MaxShotsPerSecond = 100f;
     // 저속 이동 중 탄이 퍼지는 정도
     private const float FocusSpread = 0.42f;
 
     private float nextFireTime;
     private int volleyCount;
+    private float shotPower = 1f;
     private PlayerSpecialEnergy energy;
     private LaserBeam laser;
     private PlayerController controller;
@@ -105,12 +115,14 @@ public class PlayerShooting : MonoBehaviour
     private GameObject BulletPrefab => (int)Weapon < weaponBullets.Length ? weaponBullets[(int)Weapon] : null;
 
     /// <summary>무기와 등급을 바꿈 (강화 단계는 그대로)</summary>
-    public void SetWeapon(WeaponType type, int mark = 1)
+    public void SetWeapon(WeaponType type, int mark = 1, float powerBoost = 0f, float speedBoost = 0f)
     {
         mark = Mathf.Clamp(mark, 1, Weapons.MarkCount);
-        if (Weapon == type && Mark == mark) return;
+        if (Weapon == type && Mark == mark && PowerBoost == powerBoost && SpeedBoost == speedBoost) return;
         Weapon = type;
         Mark = mark;
+        PowerBoost = powerBoost;
+        SpeedBoost = speedBoost;
         nextFireTime = 0f;
         Pool.Prewarm(BulletPrefab, 24);
         WeaponSwitched?.Invoke(type);
@@ -132,7 +144,9 @@ public class PlayerShooting : MonoBehaviour
 
         WeaponSpec spec = Spec;
         int level = WeaponLevel - 1;
-        float interval = spec.interval[level];
+        float wanted = spec.interval[level] / (1f + SpeedBoost);
+        float interval = Mathf.Max(wanted, spec.ShotsPerVolley(level, Mark) / MaxShotsPerSecond);
+        shotPower = Weapons.EndlessPower(spec, Mark, level) * (1f + PowerBoost) * (interval / wanted);
 
         // 발사 간격이 한 프레임보다 짧을 수 있어(개틀링) 밀린 만큼 이어서 쏨
         nextFireTime = Mathf.Max(nextFireTime, Time.time - interval * (MaxVolleysPerFrame - 1));
@@ -210,7 +224,7 @@ public class PlayerShooting : MonoBehaviour
         {
             WeaponMark mark = spec.marks[Mark - 1];
             float splash = spec.splash[level] + mark.splash;
-            bullet.Launch(spec.damage[level] * mark.power * power, splash, late, mark.pierce, mark.size, mark.fragments);
+            bullet.Launch(spec.damage[level] * mark.power * power * shotPower, splash, late, mark.pierce, mark.size, mark.fragments);
         }
     }
 

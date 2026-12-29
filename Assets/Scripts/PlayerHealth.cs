@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 /// 플레이어 목숨(하트). 탄에 맞으면 피해량과 상관없이 하트가 하나 줄고 잠깐 무적이 된다.
 /// 하트가 모두 없어지면 폭발 후 게임 오버. 하트 수는 난이도별로 정해져 있고(Difficulty) 그보다 늘어나지 않는다.
 /// 하트 아이템은 잃은 하트를 하나 되찾게 해 주며, 새 라운드는 하트를 모두 채우고 시작한다.
-/// 맞은 직후 아주 짧은 순간(lastChanceTime) 안에 필살기를 쓰면 하트를 잃지 않는다.
+/// 필살기가 준비된 채로 맞으면 눌러야 할 버튼이 기체 옆에 뜨고, 그 짧은 순간(lastChanceTime) 안에 쓰면 하트를 잃지 않는다.
 /// (에디터에서만: K키로 즉시 사망 테스트)
 /// </summary>
 public class PlayerHealth : MonoBehaviour, IDamageable
@@ -16,7 +16,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     [Tooltip("맞은 뒤 무적 시간 (초). 이 동안 기체가 깜빡이고 탄은 그대로 지나간다")]
     public float invincibleTime = 2f;
     [Tooltip("맞은 뒤 필살기로 하트를 지킬 수 있는 시간 (초). 필살기가 준비돼 있을 때만")]
-    public float lastChanceTime = 0.15f;
+    public float lastChanceTime = 0.3f;
     [Tooltip("필살기가 끝난 뒤에도 이어지는 무적 시간 (초)")]
     public float afterLaserShield = 0.6f;
 
@@ -148,7 +148,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (lastChanceTime > 0f && shooting != null && shooting.IsSpecialReady)
         {
             pendingUntil = Time.time + lastChanceTime;
-            Effects.Glow(transform.position, 1.8f, new Color(1f, 0.35f, 0.35f), lastChanceTime);
+            LastChancePrompt.Show(this);
             BGMManager.Instance?.PlaySFX(ProceduralSfx.LastChance, 0.5f);
             return;
         }

@@ -90,6 +90,10 @@ public static class PlayTests
     // 반씩 나눠서 (복사본 프로젝트에서 동시에 돌릴 때)
     public static void WeaponsA() => Begin("WeaponsA");
     public static void WeaponsB() => Begin("WeaponsB");
+    /// <summary>무한 모드의 20웨이브쯤 되는 적 무리를 무기마다 최고 등급으로 몇 번씩 쓸어 보고 걸린 시간을 잰다 (무기 균형 확인용)</summary>
+    public static void ClearA() => Begin("ClearA");
+    public static void ClearB() => Begin("ClearB");
+    public static void ClearC() => Begin("ClearC");
 
     /// <summary>자동 회피 봇으로 보스 페이즈별 피격 횟수 측정 (밸런스 비교용, 통과·실패 판정 없음)</summary>
     public static void Dodge() => Begin("DodgeEasy,DodgeNormal,DodgeHard");
@@ -139,7 +143,7 @@ public static class PlayTests
         string scenePath = next switch
         {
             "Menu" or "Practice" or "Ranking" or "PhoneMenu" => "Assets/Scenes/MainMenu.unity",
-            "Endless" or "PlayEndless" or "PhoneEndless" => "Assets/Scenes/Endless.unity",
+            "Endless" or "PlayEndless" or "PhoneEndless" or "ClearA" or "ClearB" or "ClearC" => "Assets/Scenes/Endless.unity",
             "Rounds" or "Enemies" or "MidBosses" => "Assets/Scenes/Stage2.unity",
             "Boss" or "PhoneBoss" or "Laser" or "Weapons" or "WeaponsA" or "WeaponsB" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
@@ -460,7 +464,7 @@ public static class PlayTests
         if (!vars.TryGetValue("pick", out object pick)) return;
         WeaponSelect select = WeaponSelect.Current;
         if (select == null || !select.CanPick) return;
-        vars["offers"] = string.Join(" / ", System.Linq.Enumerable.Select(select.Offered, o => $"{o.type} {o.mark}{(o.upgrade ? "*" : "")}"));
+        vars["offers"] = string.Join(" / ", System.Linq.Enumerable.Select(select.Offered, o => $"{o.type} {o.mark}{(o.KeepsWeapon ? "*" : "")}"));
         select.Pick((int)pick);
     }
 
@@ -518,6 +522,9 @@ public static class PlayTests
             case "Weapons": return WeaponsScenario(0, 6);
             case "WeaponsA": return WeaponsScenario(0, 3);
             case "WeaponsB": return WeaponsScenario(3, 6);
+            case "ClearA": return ClearScenario(0, 2);
+            case "ClearB": return ClearScenario(2, 4);
+            case "ClearC": return ClearScenario(4, 6);
             case "MidBosses": return MidBossScenario();
             case "Practice": return PracticeScenario();
             case "Ranking": return RankingScenario();
@@ -848,7 +855,14 @@ public static class PlayTests
             Check("the button finger does not steer", () => TouchControls.Dragging && !TouchControls.FocusHeld),
             Wait(0.5f),
             Capture("laser"),
-            S("laser ends", 4f, () => !Find<PlayerShooting>().IsLaserFiring),
+            S("laser ends", 4f, () => !Find<PlayerShooting>().IsLaserFiring && !Find<PlayerHealth>().IsInvulnerable),
+            S("a hit with a laser ready shows the lightning beside the ship", 1f, () => Find<PlayerHealth>().IsHitPending, () => { SetSpecial(true); HitPlayer(hold: 5f); }),
+            Wait(0.2f),
+            CheckPrompt("PromptTouch"),
+            Capture("last_chance"),
+            S("the special button saves the heart", 1f, () => Find<PlayerShooting>().IsLaserFiring && Find<PlayerHealth>().Hearts == Find<PlayerHealth>().MaxHearts && !Find<PlayerHealth>().IsHitPending,
+                () => Tap(TouchButton.Kind.Special, 12)),
+            S("that laser ends too", 4f, () => !Find<PlayerShooting>().IsLaserFiring),
             S("special button without lightning does nothing", 1f, () => StepTime > 0.3f && !Find<PlayerShooting>().IsLaserFiring, () => Tap(TouchButton.Kind.Special, 7)),
             S("enemies on", 1f, () => { MakePlayerTough(); Find<EnemySpawner2D>().enabled = true; SetSpecial(true); return true; }),
             S("fight", 6f, () => { SteerPlayerUnderEnemy(); return StepTime > 4.5f; }),
@@ -1133,6 +1147,27 @@ public static class PlayTests
         }
     }
 
+    /// <summary>탄에 맞힘. hold = 필살기로 하트를 지킬 수 있는 시간 (화면을 찍는 동안 끝나지 않게 늘릴 수 있음)</summary>
+    static void HitPlayer(float hold)
+    {
+        PlayerHealth player = Find<PlayerHealth>();
+        float normal = player.lastChanceTime;
+        player.lastChanceTime = hold;
+        player.TakeDamage(1);
+        player.lastChanceTime = normal;
+    }
+
+    /// <summary>맞은 직후 눌러야 할 버튼이 기체 옆, 플레이 영역 안에 떠 있는지</summary>
+    static Step CheckPrompt(string picture) => Check($"{picture} shows beside the ship", () =>
+    {
+        LastChancePrompt prompt = Find<LastChancePrompt>();
+        if (prompt == null) return false;
+        Bounds b = prompt.GetComponent<SpriteRenderer>().bounds;
+        Vector3 ship = Find<PlayerController>().transform.position;
+        return prompt.GetComponent<SpriteRenderer>().sprite.name.StartsWith(picture) && b.min.x > Playfield.Left && b.max.x < Playfield.Right &&
+            (b.min.x > ship.x + 0.4f || b.max.x < ship.x - 0.4f) && Mathf.Abs(b.center.y - ship.y) < 0.1f;
+    }, () => Find<LastChancePrompt>() is { } p ? $"{p.GetComponent<SpriteRenderer>().sprite.name} {p.GetComponent<SpriteRenderer>().bounds}" : "no prompt");
+
     static List<Step> Stage1Scenario() => new List<Step>
     {
         S("story starts", 10f, () => StoryIntroManager.IsPlaying),
@@ -1165,17 +1200,34 @@ public static class PlayTests
         CheckHearts("NORMAL starts with 3 hearts", 3),
         Check("a round starts with one laser ready", () => Find<PlayerShooting>().IsSpecialReady && Find<PlayerSpecialEnergy>().hasEnergy),
         // 맞은 직후 아주 짧은 틈에 필살기를 쓰면 하트를 지킴
+        Check("the moment to save the heart lasts 0.3 seconds", () => Mathf.Approximately(Find<PlayerHealth>().lastChanceTime, 0.3f), () => Find<PlayerHealth>().lastChanceTime.ToString()),
         S("a hit with a laser ready is held for a moment", 1f, () => Find<PlayerHealth>().IsHitPending && Find<PlayerHealth>().Hearts == 3,
-            () => Find<PlayerHealth>().TakeDamage(1)),
+            () => HitPlayer(hold: 5f)),
+        Wait(0.2f),
+        CheckPrompt("PromptKey"),
+        Capture("last_chance"),
         S("using the laser in that moment saves the heart", 2f, () => Find<PlayerShooting>().IsLaserFiring && !Find<PlayerHealth>().IsHitPending, () => Press(Key.Space)),
         Wait(0.35f),
         Capture("saved"),
+        Check("the prompt goes away after saving", () => Find<LastChancePrompt>() == null),
         S("laser ends with all hearts", 4f, () => !Find<PlayerShooting>().IsLaserFiring && Find<PlayerHealth>().Hearts == 3 && !Find<PlayerHealth>().IsInvulnerable),
-        S("without the laser the heart is lost", 2f, () => Find<PlayerHealth>().Hearts == 2 && !Find<PlayerHealth>().IsHitPending, () =>
+        S("moving with a gamepad", 1f, () => GameInput.UsingGamepad, () =>
         {
-            SetSpecial(true);
-            Find<PlayerHealth>().TakeDamage(1);
+            vars["pad"] = InputSystem.AddDevice<Gamepad>("TestPad");
+            InputSystem.QueueStateEvent((Gamepad)vars["pad"], new GamepadState { leftStick = new Vector2(1f, 0f) });
         }),
+        S("the prompt names the gamepad button", 1f, () => Find<PlayerHealth>().IsHitPending, () =>
+        {
+            InputSystem.QueueStateEvent((Gamepad)vars["pad"], new GamepadState());
+            SetSpecial(true);
+            HitPlayer(hold: 0.3f);
+            vars["hit"] = Time.time;
+        }),
+        CheckPrompt("PromptPad"),
+        S("without the laser the heart is lost", 2f, () => Find<PlayerHealth>().Hearts == 2 && !Find<PlayerHealth>().IsHitPending),
+        Check("after about 0.3 seconds", () => Time.time - (float)vars["hit"] is > 0.29f and < 0.45f, () => $"{Time.time - (float)vars["hit"]:F2}"),
+        S("the missed prompt fades away", 1f, () => Find<LastChancePrompt>() == null, () => InputSystem.RemoveDevice((Gamepad)vars["pad"])),
+        S("back to the keyboard", 1f, () => !GameInput.UsingGamepad, () => Press(Key.LeftArrow)),
         S("ready for the next checks", 4f, () => !Find<PlayerHealth>().IsInvulnerable, () =>
         {
             SetSpecial(false);
@@ -1392,8 +1444,8 @@ public static class PlayTests
         {
             IReadOnlyList<WeaponOffer> o = WeaponSelect.Current.Offered;
             vars["offer"] = $"{o[0].type} {o[0].mark}, {o[1].type} {o[1].mark}, {o[2].type} {o[2].mark}";
-            return o.Count == 3 && o[1].upgrade && o[1].type == WeaponType.Vulcan && o[1].mark == 2 &&
-                   !o[0].upgrade && !o[2].upgrade && o[0].type != o[2].type && o[0].type != WeaponType.Vulcan && o[2].type != WeaponType.Vulcan &&
+            return o.Count == 3 && o[1].kind == OfferKind.Upgrade && o[1].type == WeaponType.Vulcan && o[1].mark == 2 &&
+                   o[0].kind == OfferKind.New && o[2].kind == OfferKind.New && o[0].type != o[2].type && o[0].type != WeaponType.Vulcan && o[2].type != WeaponType.Vulcan &&
                    o[0].mark == 1 && o[2].mark == 1 && SelectedName() == "Card2" && Cursor.visible;
         }, () => $"{vars["offer"]}, selected {SelectedName()}"),
         Capture("weapon_select"),
@@ -1658,13 +1710,13 @@ public static class PlayTests
         };
         foreach (WeaponType type in (WeaponType[])Enum.GetValues(typeof(WeaponType)))
         {
-            // 등급 I은 강화 1~3단계, 등급 II~IV는 강화 2단계에서
-            for (int l = 1; l <= PlayerShooting.MaxWeaponLevel + 3; l++)
+            // 등급 I은 강화 1~3단계, 등급 II~IV는 강화 2단계에서, 마지막은 등급 IV 강화 3단계 (무한 모드의 기준)
+            for (int l = 1; l <= PlayerShooting.MaxWeaponLevel + 4; l++)
             {
                 if ((int)type < from || (int)type >= to) continue;
                 WeaponType weapon = type;
-                int mark = l <= 3 ? 1 : l - 2;
-                int gunLevel = l <= 3 ? l : 2;
+                int mark = l <= 3 ? 1 : Mathf.Min(l - 2, 4);
+                int gunLevel = l <= 3 ? l : l == 7 ? 3 : 2;
                 list.Add(S($"{weapon} {mark} level {gunLevel}", 12f, () =>
                 {
                     Boss boss = Find<Boss>();
@@ -1691,6 +1743,47 @@ public static class PlayTests
                     Time.timeScale = speed;
                 }));
             }
+        }
+        return list;
+    }
+
+    static List<Step> ClearScenario(int from, int to)
+    {
+        const int rounds = 6;
+        var list = new List<Step>
+        {
+            S("scene ready", 10f, () => Find<EndlessManager>() != null && Find<PlayerHealth>() != null),
+            WaitGameplayStart(),
+            S("stop the endless waves", 1f, () => { Find<EndlessManager>().StopAllCoroutines(); Find<ItemSpawner2D>().enabled = false; ClearEnemies(); Endless.SetWave(20); return true; }),
+        };
+        var level = typeof(PlayerShooting).GetMethod("SetWeaponLevel", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        for (int i = from * rounds; i < to * rounds; i++)
+        {
+            var weapon = (WeaponType)(i / rounds);
+            int round = i % rounds;
+            list.Add(S($"{weapon} round {round + 1}", 40f, () =>
+            {
+                SteerPlayerUnderEnemy();
+                if (!Find<EnemySpawner2D>().Finished || Enemy.AliveCount > 0) return false;
+                float time = Time.time - (float)vars["t0"];
+                float total = round == 0 ? time : (float)vars["total"] + time;
+                vars["total"] = total;
+                Time.timeScale = 1f;
+                if (round == rounds - 1) Log($"CLEAR {weapon}: {total / rounds:F1}s");
+                return true;
+            }, () =>
+            {
+                PlayerShooting gun = Find<PlayerShooting>();
+                gun.SetWeapon(weapon, global::Weapons.MarkCount);
+                level.Invoke(gun, new object[] { global::Weapons.LevelCount });
+                gun.transform.position = Playfield.FromNormalized(0.5f, 0.14f);
+                ShieldPlayer(999f);
+                UnityEngine.Random.InitState(100 + round);
+                EnemyWave Group(string prefab, int count) => new EnemyWave { prefab = LoadPrefab(prefab), count = count, interval = 0.1f, delay = 0.05f };
+                Find<EnemySpawner2D>().Play(new[] { Group("Enemy", 5), Group("EnemySwarm", 8), Group("Enemy2_0", 4), Group("EnemyHeavy", 2), Group("Enemy", 5) }, 14);
+                vars["t0"] = Time.time;
+                Time.timeScale = 4f;
+            }));
         }
         return list;
     }
@@ -2128,24 +2221,82 @@ public static class PlayTests
             Check("can shoot and be hurt again", () => Object.FindObjectsByType<PlayerBulletController2D>().Length > 0),
             S("waves up to 15", 90f, () => { vars["pick"] = 1; Time.timeScale = 3f; KillAll(); return Endless.Wave == 16; }),
             Check("three bosses were beaten and the weapon is at its best", () => Find<PlayerShooting>().Mark == 4, () => Find<PlayerShooting>().Mark.ToString()),
-            S("the choice at the best grade says MAX", 20f, () =>
+            S("at the best grade the choice offers boosts", 20f, () =>
             {
                 KillAll();
-                return WeaponSelect.Current != null && WeaponSelect.Current.CanPick && WeaponSelect.Current.ribbons[1].sprite == WeaponSelect.Current.maxRibbon;
+                return WeaponSelect.Current != null && WeaponSelect.Current.CanPick;
             }, () => vars.Remove("pick")),
-            S("back to normal speed", 4f, () => WeaponSelect.Current == null, () => { Time.timeScale = 1f; WeaponSelect.Current.Pick(1); }),
+            Check("power, speed and one new weapon", () =>
+            {
+                WeaponSelect s = WeaponSelect.Current;
+                var o = s.Offered;
+                return o[0].kind == OfferKind.Power && o[1].kind == OfferKind.Speed && o[0].type == WeaponType.Vulcan && o[1].type == WeaponType.Vulcan && o[2].kind == OfferKind.New && o[2].type != WeaponType.Vulcan && o[2].mark == 4
+                    && s.ribbons[0].sprite == s.boostRibbon && s.ribbons[1].sprite == s.boostRibbon && s.ribbons[2].sprite == s.newRibbon
+                    && s.plateTexts[0].text.Contains("POWER +15%") && s.plateTexts[1].text.Contains("SPEED +15%") && !s.plates[2].activeSelf;
+            }, () => string.Join(" / ", WeaponSelect.Current.Offered)),
+            S("normal speed to look at it", 3f, () => StepTime > 0.6f, () => { Time.timeScale = 1f; MeasureGun(); }),
+            Capture("endless_boost"),
+            S("take the power boost", 4f, () => WeaponSelect.Current == null, () => WeaponSelect.Current.Pick(0)),
+            Check("bullets hit 15% harder", () => GunGrew(1.15f, 1f), () => (string)vars["gun"]),
             S("wave 21", 10f, () => Endless.Wave == 21 && Run().RemainingEnemies > 0),
             Check("harder than HARD now", () => Endless.Settings.bulletSpeed > Difficulty.For(DifficultyLevel.Hard).bulletSpeed && Endless.Settings.fireInterval < Difficulty.For(DifficultyLevel.Hard).fireInterval),
             S("fight there", 9f, () => { SteerPlayerUnderEnemy(); return StepTime > 7f; }),
+            Check("the HUD shows the stronger gun", () => Find<WeaponHud>().nameText.text.Contains("VULCAN IV") && Find<WeaponHud>().nameText.text.Contains("x1.15"), () => Find<WeaponHud>().nameText.text),
             Capture("endless_wave21"),
+            ToBossChoice("the next choice", 24),
+            S("take the speed boost", 4f, () => WeaponSelect.Current == null, () => { Time.timeScale = 1f; MeasureGun(); WeaponSelect.Current.Pick(1); }),
+            Check("it fires 15% faster", () => GunGrew(1f, 1.15f), () => (string)vars["gun"]),
+            ToBossChoice("one more choice", 29),
+            Check("a new weapon keeps most of the boosts", () =>
+            {
+                WeaponOffer o = WeaponSelect.Current.Offered[2];
+                return o.kind == OfferKind.New && Mathf.Approximately(o.power, 0.15f * global::Weapons.BoostKept) && Mathf.Approximately(o.speed, 0.15f * global::Weapons.BoostKept) && WeaponSelect.Current.plateTexts[2].text.Contains("POWER +12%");
+            }, () => string.Join(" / ", WeaponSelect.Current.Offered)),
+            S("look at it", 3f, () => StepTime > 0.6f, () => { Time.timeScale = 1f; vars["new"] = WeaponSelect.Current.Offered[2].type; }),
+            Capture("endless_boost2"),
+            S("take the new weapon", 4f, () => WeaponSelect.Current == null, () => WeaponSelect.Current.Pick(2)),
+            Check("it is at the best grade with the boosts", () => Find<PlayerShooting>().Weapon == (WeaponType)vars["new"] && Find<PlayerShooting>().Mark == 4 && Mathf.Approximately(Find<PlayerShooting>().BoostPower, 1.12f * 1.12f),
+                () => $"{Find<PlayerShooting>().Weapon} {Find<PlayerShooting>().Mark} x{Find<PlayerShooting>().BoostPower:F3}"),
             S("game over", 6f, () => GameOverManager.IsShowing && StepTime > 3.5f, () => { vars.Remove("keepAlive"); Find<PlayerHealth>().Kill(); }),
             Check("best score and wave are saved", () => ScoreKeeper.BestEndless == ScoreKeeper.Score && Endless.BestWave == Endless.Wave && ScoreKeeper.BestFor(Difficulty.Current) == 0, () => $"{ScoreKeeper.BestEndless}, wave {Endless.BestWave}"),
             Capture("endless_gameover"),
             S("RETRY starts again from wave 1", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null && Endless.Wave == 1, () => Find<GameOverManager>().Retry()),
             WaitGameplayStart(),
-            Check("with nothing carried over", () => ScoreKeeper.Score < 1000 && Find<PlayerShooting>().Mark == 1 && Find<PlayerShooting>().WeaponLevel == 1, () => $"{ScoreKeeper.Score}, {Find<PlayerShooting>().Mark}"),
+            Check("with nothing carried over", () => ScoreKeeper.Score < 1000 && Find<PlayerShooting>().Mark == 1 && Find<PlayerShooting>().WeaponLevel == 1 && Find<PlayerShooting>().BoostPower == 1f, () => $"{ScoreKeeper.Score}, {Find<PlayerShooting>().Mark}"),
             S("back in the menu it is off", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && !Endless.Active && Find<BestScoreLabel>() == null, () => { Find<PauseManager>().PauseGame(); Find<PauseManager>().QuitToMainMenu(); }),
         };
+    }
+
+    /// <summary>무한 모드를 wave웨이브로 건너뛰고, 다음 보스를 잡아 무기 선택 화면까지 감</summary>
+    static Step ToBossChoice(string name, int wave) => S(name, 30f, () =>
+    {
+        KillAll();
+        return WeaponSelect.Current != null && WeaponSelect.Current.CanPick;
+    }, () => { vars.Remove("pick"); Time.timeScale = 3f; Endless.SetWave(wave); });
+
+    /// <summary>강화 단계를 3으로 맞춘 총의 한 발 피해와 발사 간격을 재서 적어 둠 (강화 전후 비교용)</summary>
+    static void MeasureGun() => vars["before"] = GunNow();
+
+    static Vector2 GunNow()
+    {
+        PlayerShooting gun = Find<PlayerShooting>();
+        const System.Reflection.BindingFlags inside = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        typeof(PlayerShooting).GetMethod("SetWeaponLevel", inside).Invoke(gun, new object[] { global::Weapons.LevelCount });
+        var next = typeof(PlayerShooting).GetField("nextFireTime", inside);
+        foreach (PlayerBulletController2D b in Object.FindObjectsByType<PlayerBulletController2D>()) Pool.Despawn(b.gameObject);
+        next.SetValue(gun, Time.time);
+        typeof(PlayerShooting).GetMethod("HandleNormalFire", inside).Invoke(gun, null);
+        float damage = 0f;
+        foreach (PlayerBulletController2D b in Object.FindObjectsByType<PlayerBulletController2D>()) damage = Mathf.Max(damage, b.damage);
+        return new Vector2(damage, (float)next.GetValue(gun) - Time.time);
+    }
+
+    /// <summary>MeasureGun 뒤로 한 발이 power배 세지고 speed배 빨라졌는지</summary>
+    static bool GunGrew(float power, float speed)
+    {
+        Vector2 before = (Vector2)vars["before"], now = GunNow();
+        vars["gun"] = $"damage {before.x:F3} -> {now.x:F3}, interval {before.y:F4} -> {now.y:F4}";
+        return Mathf.Abs(now.x / before.x - power) < 0.01f && Mathf.Abs(before.y / now.y - speed) < 0.02f;
     }
 
     /// <summary>폰으로 하는 무한 모드: 왼쪽 필살기 버튼, 위쪽 막대의 WAVE, 결과 화면</summary>
@@ -2164,6 +2315,14 @@ public static class PlayTests
         S("special with the left thumb", 2f, () => Find<PlayerShooting>().IsLaserFiring, () => { SetSpecial(true); Tap(TouchButton.Kind.Special, 6); }),
         Wait(0.5f),
         Capture("laser"),
+        S("a fully upgraded gun", 1f, () => true, () => Find<PlayerShooting>().SetWeapon(WeaponType.Gatling, 4, 0.3f, 0.15f)),
+        ToBossChoice("the boost choice", 24),
+        S("look at it", 3f, () => StepTime > 0.6f, () => Time.timeScale = 1f),
+        Capture("boost"),
+        S("tap the speed card", 5f, () => WeaponSelect.Current == null && Mathf.Approximately(Find<PlayerShooting>().SpeedBoost, 0.3f), () => TapButton("Card2")),
+        S("the next wave", 12f, () => !Find<EndlessManager>().Travelling && Find<EndlessManager>().RemainingEnemies > 0),
+        S("fight with it", 6f, () => { SteerPlayerUnderEnemy(); return StepTime > 4f; }),
+        Capture("boosted"),
         S("game over", 7f, () => GameOverManager.IsShowing && StepTime > 4f, () => { vars.Remove("keepAlive"); ScoreKeeper.AddBonus(25000); Find<PlayerHealth>().Kill(); }),
         Check("my place appears", () => Find<ResultPanel>().bestText.text.Contains("RANKING"), () => Find<ResultPanel>().bestText.text),
         Capture("gameover"),
@@ -2172,8 +2331,14 @@ public static class PlayTests
     };
 
     /// <summary>봇이 무한 모드를 죽지 않고 계속하며 웨이브마다 걸린 시간과 맞은 횟수를 잰다 (난이도 곡선 확인용)</summary>
+    /// <remarks>
+    /// PLAY_WEAPON: 그 무기로 시작 / PLAY_FROM: 그 웨이브부터 최고 등급 무기로 시작
+    /// PLAY_PICK: power·speed(한쪽만 강화), new(최고 등급 뒤에는 매번 새 무기로 바꿈), 없으면 번갈아 강화
+    /// </remarks>
     static List<Step> PlayEndlessScenario()
     {
+        string picks = Environment.GetEnvironmentVariable("PLAY_PICK") ?? "";
+        int from = int.Parse(Environment.GetEnvironmentVariable("PLAY_FROM") ?? "1");
         int last = int.Parse(Environment.GetEnvironmentVariable("PLAY_WAVES") ?? "25");
         return new List<Step>
         {
@@ -2187,7 +2352,9 @@ public static class PlayTests
                 vars["most"] = Mathf.Max((int)vars["most"], EnemyBulletController2D.ActiveCount);
                 if ((int)vars["wave"] != Endless.Wave)
                 {
-                    Log($"ENDLESS wave {vars["wave"]}: {Time.time - (float)vars["t1"]:F0}s, hits {vars["hits"]}, most bullets {vars["most"]}, left {Find<EndlessManager>().RemainingEnemies}, gun {player.GetComponent<PlayerShooting>().Weapon} {player.GetComponent<PlayerShooting>().Mark}/{player.GetComponent<PlayerShooting>().WeaponLevel}, score {ScoreKeeper.Score}, total {Time.time - (float)vars["t0"]:F0}s");
+                    PlayerShooting shooting = player.GetComponent<PlayerShooting>();
+                    if (shooting.Mark == global::Weapons.MarkCount) vars["pick"] = picks == "new" ? 2 : picks == "power" ? 0 : picks == "speed" ? 1 : shooting.PowerBoost <= shooting.SpeedBoost ? 0 : 1;
+                    Log($"ENDLESS wave {vars["wave"]}: {Time.time - (float)vars["t1"]:F0}s, hits {vars["hits"]}, most bullets {vars["most"]}, left {Find<EndlessManager>().RemainingEnemies}, gun {shooting.Weapon} {shooting.Mark}/{shooting.WeaponLevel} x{shooting.BoostPower:F2}, score {ScoreKeeper.Score}, total {Time.time - (float)vars["t0"]:F0}s");
                     vars["wave"] = Endless.Wave; vars["t1"] = Time.time; vars["hits"] = 0; vars["most"] = 0;
                     if (Endless.Wave % 4 == 0) TestCapture.Save($"endless_{Endless.Wave}");
                 }
@@ -2205,7 +2372,8 @@ public static class PlayTests
                 vars["pick"] = 1; vars["hits"] = 0; vars["most"] = 0; vars["wave"] = 1; vars["t0"] = vars["t1"] = Time.time; vars["special"] = 0f;
                 DodgeBot.Reset();
                 string gun = Environment.GetEnvironmentVariable("PLAY_WEAPON");
-                if (!string.IsNullOrEmpty(gun)) Find<PlayerShooting>().SetWeapon(Enum.Parse<WeaponType>(gun));
+                if (!string.IsNullOrEmpty(gun)) Find<PlayerShooting>().SetWeapon(Enum.Parse<WeaponType>(gun), from > 15 ? global::Weapons.MarkCount : 1);
+                if (from > 1) { Endless.SetWave(from - 1); vars["wave"] = from - 1; Find<PlayerShooting>().UpgradeWeapon(); }
                 Find<PlayerHealth>().Damaged += _ => vars["hits"] = (int)vars["hits"] + 1;
                 MakePlayerTough();
                 Time.timeScale = PlaySpeed;

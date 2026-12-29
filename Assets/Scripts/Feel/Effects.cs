@@ -67,6 +67,7 @@ public static class Effects
         Pool.Prewarm(Load(ref glow, "Glow"), 5);
         ScorePopup.Prewarm(6);
         ScoreGem.Prewarm(16);
+        LastChancePrompt.Prewarm();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         // 브라우저는 셰이더를 처음 쓰는 순간에 준비하느라 멈칫한다 (예: 첫 필살기). 화면이 어두울 때 미리 준비

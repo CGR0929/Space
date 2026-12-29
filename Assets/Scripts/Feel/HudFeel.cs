@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 양옆 패널 HUD 연출: 적을 잡으면 숫자가 튀고, 코인을 먹으면 필살기 게이지가 아래부터 차오르며,
-/// 필살기가 준비되면 아이콘이 튀어나와 맥동하며 READY 표시.
+/// 필살기가 준비되면 아이콘이 튀어나와 맥동하며 READY 표시. 맞은 직후 필살기로 하트를 지킬 수 있는 틈에는 아이콘이 크게 두근거린다.
 /// </summary>
 public class HudFeel : MonoBehaviour
 {
@@ -96,11 +96,12 @@ public class HudFeel : MonoBehaviour
     private void Update()
     {
         time += Time.unscaledDeltaTime;
+        bool urgent = ready && PlayerHealth.Current != null && PlayerHealth.Current.IsHitPending;
 
         if (energyGlow != null)
         {
             float target = ready ? 0.45f + 0.25f * Mathf.Sin(time * 4f) : 0f;
-            glowAlpha = Mathf.MoveTowards(glowAlpha, target, Time.unscaledDeltaTime * 3f);
+            glowAlpha = urgent ? 1f : Mathf.MoveTowards(glowAlpha, target, Time.unscaledDeltaTime * 3f);
             SetAlpha(energyGlow, glowAlpha);
             if (glowAlpha > 0f) energyGlow.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(time * 4f));
         }
@@ -130,7 +131,7 @@ public class HudFeel : MonoBehaviour
         }
 
         if (ready && energyIcon != null && iconPop == null)
-            energyIcon.localScale = Vector3.one * (1f + 0.05f * Mathf.Sin(time * 4f));
+            energyIcon.localScale = Vector3.one * (urgent ? 1.3f + 0.1f * Mathf.Sin(time * 45f) : 1f + 0.05f * Mathf.Sin(time * 4f));
     }
 
     private void LateUpdate()

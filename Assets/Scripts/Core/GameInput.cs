@@ -20,8 +20,11 @@ public static class GameInput
     private static InputAction move, special, focus, pause, back, advance, skip, navigate;
     private static bool ready;
 
+    /// <summary>마지막으로 움직일 때 게임패드를 썼는지 (화면에 띄울 버튼 이름을 고를 때)</summary>
+    public static bool UsingGamepad { get; private set; }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => ready = false;
+    private static void ResetStatics() => ready = UsingGamepad = false;
 
     private static void Ensure()
     {
@@ -83,6 +86,7 @@ public static class GameInput
         {
             Ensure();
             Vector2 value = move.ReadValue<Vector2>();
+            if (value != Vector2.zero && move.activeControl != null) UsingGamepad = move.activeControl.device is Gamepad;
             return value.sqrMagnitude > 1f ? value.normalized : value;
         }
     }

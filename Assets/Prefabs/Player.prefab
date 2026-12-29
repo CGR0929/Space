@@ -5119,7 +5119,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   invincibleTime: 2
-  lastChanceTime: 0.15
+  lastChanceTime: 0.3
   afterLaserShield: 0.6
   extendScore: 1000
   explosionEffectPrefab: {fileID: 8471294964113794203, guid: 5160c5f72c876be4a814a7d1501c27d3, type: 3}

@@ -146,6 +146,10 @@ def do_items():
     for name, cv in (('Hitbox', items.hitbox()), ('FocusRing', items.focus_ring()), ('Gem', items.coin()), ('Shard', items.shard()), ('BossMarker', items.marker()), ('ItemLine', items.item_line())):
         new_meta(SPR + f'FX/{name}.png', SPR + 'FX/OrbViolet.png')
         world(f'FX/{name}.png', cv, 1)
+    # 맞은 직후 기체 옆에 뜨는 버튼 (키보드·패드·터치)
+    for name, cv in (('PromptKey', ui.prompt('SPACE')), ('PromptPad', ui.prompt('A')), ('PromptTouch', ui.prompt_touch())):
+        new_meta(SPR + f'FX/{name}.png', SPR + 'FX/OrbViolet.png')
+        world(f'FX/{name}.png', cv, 1)
     smooth('InGame/Energy.png', it['Energy'])
     new_meta(SPR + 'InGame/Heart.png', SPR + 'InGame/Special.png')
     world('InGame/Heart.png', it['Heart'], .1212)
@@ -180,7 +184,12 @@ def do_ui():
             smooth(f'Button/Weapon{n.title()}{mark}Wide.png', ui.widen(c, ui.WEAPONS[n][0]), 'Button/START.png')
     smooth('Button/RibbonUpgrade.png', ui.ribbon('UPGRADE', 'orange'), 'Button/START.png')
     smooth('Button/RibbonNew.png', ui.ribbon('NEW', 'ice'), 'Button/START.png')
-    smooth('Button/RibbonMax.png', ui.ribbon('MAX', 'crimson'), 'Button/START.png')
+    smooth('Button/RibbonBoost.png', ui.ribbon('BOOST', 'orange'), 'Button/START.png')
+    smooth('Button/BoostPlate.png', ui.boost_plate(), 'Button/START.png')
+    for n, (theme, _) in ui.BOOSTS.items():
+        c = ui.boost_card(n)
+        smooth(f'Button/Boost{n.title()}.png', c, 'Button/START.png')
+        smooth(f'Button/Boost{n.title()}Wide.png', ui.widen(c, theme), 'Button/START.png')
     # 연습 모드: 메뉴 버튼과 라운드 고르기
     smooth('Button/PRACTICE.png', ui.button('PRACTICE', 148), 'Button/START.png')
     for n in (1, 2, 3):

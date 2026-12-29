@@ -390,9 +390,37 @@ def key(cv, x, y, w, h, label):
         font.draw(cv, label, x + w / 2, y + (h - 3 - 9) // 2, glow_r=2, glow_a=.4)
 
 
+def dot_tip(cv, x0, y0, w, h, box):
+    """맞는 자리: 기체 한가운데의 점을 가리키는 그림과 설명"""
+    frame(cv, w, h, 9, box, x0=x0, y0=y0, rim=5)
+    ship = ships.sprite('player', 0)
+    x0 += (w - 213) // 2                # 넓은 칸에서는 그림과 글을 함께 가운데로
+    cx, cy = x0 + 36, y0 + h // 2 + 4
+    cv.paste(ship, cx - ship.w // 2, cy - ship.h // 2)
+    mark = items.hitbox()
+    cv.paste(mark, cx - mark.w // 2, cy - mark.h // 2)
+    for a in range(0, 360, 6):          # 점을 둘러싼 고리
+        if a % 90 not in (0, 6, 84):
+            cv.set(int(cx + math.cos(math.radians(a)) * 11), int(cy + math.sin(math.radians(a)) * 11), hx('8af6ff'))
+    for k in range(4):
+        ko(cv, f'dot{k + 1}', x0 + 134, y0 + h // 2 - 27 + k * 14, hx('ffe2b8') if k < 2 else hx('bfe6ff'))
+
+
+def save_tip(cv, x0, y0, w, h, box, touch):
+    """맞은 직후의 기회: 누를 것과 지켜지는 하트, 설명"""
+    frame(cv, w, h, 9, box, x0=x0, y0=y0, rim=5)
+    x0 += (w - 213) // 2
+    cx, cy = x0 + 36, y0 + h // 2
+    pic, life = prompt_touch() if touch else prompt('SPACE', 1), items.heart(17)
+    cv.paste(pic, cx - pic.w // 2, cy - (28 if touch else 24))
+    cv.paste(life, cx + 4 if touch else cx - life.w // 2, cy + (9 if touch else 6))
+    for k in range(4):
+        ko(cv, f'save{k + 1}', x0 + 134, y0 + h // 2 - 27 + k * 14, hx('ffe2b8') if k < 2 else hx('bfe6ff'))
+
+
 def manual(touch=False):
-    """위: 조작 (이동·필살기·일시정지), 가운데: 아이템, 아래: 알아 두면 좋은 것 (한글). touch면 조작을 손가락 그림으로"""
-    C, I, T = 114, 56, 50          # 칸 높이: 조작, 아이템, 설명
+    """위: 조작 (이동·필살기·일시정지), 가운데: 아이템, 아래: 맞는 자리와 맞은 직후의 기회 (한글). touch면 조작을 손가락 그림으로"""
+    C, I, T = 106, 48, 66          # 칸 높이: 조작, 아이템, 설명
     H = C + I + T + 8
     cv = Canvas(440, H)
     th = THEME['orange']
@@ -400,45 +428,79 @@ def manual(touch=False):
     cols = ((74, 'MOVE'), (220, 'POWER'), (366, 'PAUSE'))
     for cx, t in cols:
         frame(cv, 138, C, 9, box, x0=cx - 69, rim=5)
-        font.draw(cv, t, cx, 9, size=2, glow_r=4, glow_a=.55)
+        font.draw(cv, t, cx, 7, size=2, glow_r=4, glow_a=.55)
         for x in range(cx - 48, cx + 49):
-            cv.blend(x, 31, th['line'], 1 - abs(x - cx) / 50)
+            cv.blend(x, 28, th['line'], 1 - abs(x - cx) / 50)
     if touch:
-        drag_icon(cv, 74, 54)
-        ko(cv, 'touchmove', 74, 82, hx('ffe2b8'))
-        ko(cv, 'touchslow', 74, 97, hx('bfe6ff'))
-        hand(cv, 224, 66)            # 번개 아이콘은 Power 오브젝트가 위에 놓임
-        ko(cv, 'touchlaser', 220, 97, hx('ffe2b8'))
-        pause_mark(cv, 366, 52)
-        hand(cv, 370, 62)
-        ko(cv, 'touchpause', 366, 97, hx('ffe2b8'))
+        drag_icon(cv, 74, 52)
+        ko(cv, 'touchmove', 74, 77, hx('ffe2b8'))
+        ko(cv, 'touchslow', 74, 90, hx('bfe6ff'))
+        hand(cv, 224, 63)            # 번개 아이콘은 Power 오브젝트가 위에 놓임
+        ko(cv, 'touchlaser', 220, 90, hx('ffe2b8'))
+        pause_mark(cv, 366, 48)
+        hand(cv, 370, 58)
+        ko(cv, 'touchpause', 366, 90, hx('ffe2b8'))
     else:
         # 이동: WASD + 방향키
         for lab, dx, dy in (('W', 0, 0), ('A', -20, 20), ('S', 0, 20), ('D', 20, 20)):
-            key(cv, 74 - 30 + dx - 10, 36 + dy, 19, 19, lab)
+            key(cv, 74 - 30 + dx - 10, 32 + dy, 19, 19, lab)
         for lab, dx, dy in (('^', 0, 0), ('<', -20, 20), ('v', 0, 20), ('>', 20, 20)):
-            key(cv, 74 + 31 + dx - 9, 36 + dy, 19, 19, lab)
-        key(cv, 74 - 58, 78, 50, 17, 'SHIFT')
-        font.draw(cv, 'SLOW', 74 + 27, 81, glow_r=2, glow_a=.4)
-        font.draw(cv, 'PAD L-STICK / LB', 74, 99, style=font.ICE, glow_r=2, glow_a=.35)
+            key(cv, 74 + 31 + dx - 9, 32 + dy, 19, 19, lab)
+        key(cv, 74 - 58, 73, 50, 17, 'SHIFT')
+        font.draw(cv, 'SLOW', 74 + 27, 76, glow_r=2, glow_a=.4)
+        font.draw(cv, 'PAD L-STICK / LB', 74, 92, style=font.ICE, glow_r=2, glow_a=.35)
         # 필살기 (번개 아이콘은 Power 오브젝트가 위에 놓임)
-        key(cv, 220 - 48, 74, 96, 19, 'SPACE')
-        font.draw(cv, 'PAD A', 220, 99, style=font.ICE, glow_r=2, glow_a=.35)
+        key(cv, 220 - 48, 71, 96, 19, 'SPACE')
+        font.draw(cv, 'PAD A', 220, 92, style=font.ICE, glow_r=2, glow_a=.35)
         # 일시정지
-        key(cv, 366 - 22, 52, 44, 24, 'ESC')
-        font.draw(cv, 'PAD START', 366, 99, style=font.ICE, glow_r=2, glow_a=.35)
-    # 아이템 줄
+        key(cv, 366 - 22, 48, 44, 24, 'ESC')
+        font.draw(cv, 'PAD START', 366, 92, style=font.ICE, glow_r=2, glow_a=.35)
+    # 아이템 줄: 그림과 이름, 그 아래 설명 한 줄
     y0 = C + 4
     frame(cv, 430, I, 9, box, x0=5, y0=y0, rim=5)
-    big = turn(items.coin(), 0, 1.3)
-    for cx, icon, t in ((64, items.capsule(), 'GUN UP'), (168, items.lightning(), 'LASER'), (272, items.heart_item(), 'LIFE +1'), (376, big, 'COIN')):
-        cv.paste(icon, cx - icon.w // 2, y0 + 22 - icon.h // 2)
-        font.draw(cv, t, cx, y0 + 41, glow_r=3, glow_a=.45)
+    item_names(cv, 5, 430, y0 + 18)
+    ko(cv, 'tip3', 220, y0 + 33, hx('ffe2b8'))
     # 설명 줄
     y0 += I + 4
-    frame(cv, 430, T, 9, box, x0=5, y0=y0, rim=5)
-    for k in range(3):
-        ko(cv, f'tip{k + 1}', 220, y0 + 5 + k * 14, hx('ffe2b8') if k != 1 else hx('bfe6ff'))
+    dot_tip(cv, 5, y0, 213, T, box)
+    save_tip(cv, 222, y0, 213, T, box, touch)
+    return cv
+
+
+def item_names(cv, x0, w, cy):
+    """아이템 그림과 이름을 한 줄에 고르게"""
+    row = ((items.capsule(), 'GUN UP'), (turn(items.lightning(), 0, .74), 'LASER'), (turn(items.heart_item(), 0, .86), 'LIFE +1'), (turn(items.coin(), 0, 1.3), 'COIN'))
+    sizes = [icon.w + 4 + font.width(t) for icon, t in row]
+    gap = (w - sum(sizes)) / (len(row) + 1)
+    x = x0 + gap
+    for (icon, t), size in zip(row, sizes):
+        cv.paste(icon, int(x), cy - icon.h // 2)
+        font.draw(cv, t, 0, cy - 5, glow_r=3, glow_a=.45, left=int(x) + icon.w + 4)
+        x += size + gap
+
+
+def prompt(label, size=2):
+    """맞은 직후 기체 옆에 뜨는 자판: 지금 눌러야 할 키"""
+    w, h = font.width(label + '!', size) + 6 + 5 * size, 9 * size + 6 + 4 * size
+    cv = Canvas(w + 2, h + 2)
+    for y in range(h + 2):
+        for x in range(w + 2):
+            if not octagon_inside(x, y, w + 2, h + 2, 1 + size):
+                continue
+            e = next((i for i in range(2 + size) if not octagon_inside(x, y, w + 2, h + 2, 1 + size, i + 1)), 9)
+            c = hx('05060e') if e == 0 else hx('fff0a8') if e <= size else hx('8c3a0a') if y >= h - 2 * size else mix(hx('3c1a0a'), hx('1c0a04'), y / h)
+            cv.set(x, y, c)
+    font.draw(cv, label + '!', (w + 2) / 2, 3 + size + (1 if size > 1 else 0), size=size, glow_r=0)
+    return cv
+
+
+def prompt_touch():
+    """맞은 직후 기체 옆에 뜨는 번개 버튼 (터치용)"""
+    core = items.energy().crop(1, 1, 43, 43)
+    cv = Canvas(58, 42)
+    cv.paste(core, 0, 0)
+    font.draw(cv, '!', 50, 8, size=3, glow_r=0)
+    cv.outline(hx('05060e'), True)
     return cv
 
 
@@ -527,45 +589,43 @@ def tall_menu():
 
 
 def tall_manual():
-    """세로 화면 설명서: 손가락 조작 4칸, 아이템 한 줄, 알아 두면 좋은 것"""
-    W, B, I, T = 340, 118, 62, 134
-    cv = Canvas(W, B * 2 + I + T + 18)
+    """세로 화면 설명서: 손가락 조작 4칸, 아이템 한 줄, 맞는 자리와 맞은 직후의 기회"""
+    W, B, I, T = 340, 108, 78, 66
+    cv = Canvas(W, B * 2 + I + T * 2 + 24)
     th = THEME['orange']
     box = dict(th, rim=hx('1c0a06'), mid=hx('100504'), deep=hx('080202'))
     for k, (title, key) in enumerate((('MOVE', 'touchmove'), ('SLOW', 'touchslow'), ('LASER', 'touchlaser'), ('PAUSE', 'touchpause'))):
         x0, y0 = k % 2 * 173, k // 2 * (B + 6)
         cx = x0 + 83
         frame(cv, 167, B, 9, box, x0=x0, y0=y0, rim=5)
-        font.draw(cv, title, cx, y0 + 9, size=2, glow_r=4, glow_a=.55)
+        font.draw(cv, title, cx, y0 + 7, size=2, glow_r=4, glow_a=.55)
         for x in range(cx - 60, cx + 61):
-            cv.blend(x, y0 + 31, th['line'], 1 - abs(x - cx) / 62)
+            cv.blend(x, y0 + 28, th['line'], 1 - abs(x - cx) / 62)
         if k == 0:
-            drag_icon(cv, cx, y0 + 64)
+            drag_icon(cv, cx, y0 + 59)
         elif k == 1:
-            hand(cv, cx - 18, y0 + 54)
-            hand(cv, cx + 18, y0 + 54)
+            hand(cv, cx - 18, y0 + 50)
+            hand(cv, cx + 18, y0 + 50)
             for x in (cx - 18, cx + 18):
-                glow(cv, x, y0 + 54, 11, hx('5cc8ff'), .8, 1.4, steps=4)
+                glow(cv, x, y0 + 50, 11, hx('5cc8ff'), .8, 1.4, steps=4)
         elif k == 2:
-            icon = turn(items.lightning(), 0, 1.5)
-            cv.paste(icon, cx - 4 - icon.w // 2, y0 + 58 - icon.h // 2)
-            hand(cv, cx + 10, y0 + 62)
+            icon = turn(items.lightning(), 0, 1.3)
+            cv.paste(icon, cx - 4 - icon.w // 2, y0 + 57 - icon.h // 2)
+            hand(cv, cx + 9, y0 + 58)
         else:
-            pause_mark(cv, cx, y0 + 56, 6, 26, 5)
-            hand(cv, cx + 8, y0 + 64)
-        ko(cv, key, cx, y0 + 99, hx('ffe2b8') if k != 1 else hx('bfe6ff'))
+            pause_mark(cv, cx, y0 + 51, 6, 26, 5)
+            hand(cv, cx + 8, y0 + 58)
+        ko(cv, key, cx, y0 + 90, hx('ffe2b8') if k != 1 else hx('bfe6ff'))
     y0 = B * 2 + 12
     frame(cv, W, I, 9, box, y0=y0, rim=5)
     big = turn(items.coin(), 0, 1.3)
     for cx, icon, t in ((46, items.capsule(), 'GUN UP'), (129, items.lightning(), 'LASER'), (212, items.heart_item(), 'LIFE +1'), (295, big, 'COIN')):
         cv.paste(icon, cx - icon.w // 2, y0 + 24 - icon.h // 2)
         font.draw(cv, t, cx, y0 + 45, glow_r=3, glow_a=.45)
+    ko(cv, 'tip3', W / 2, y0 + 60, hx('ffe2b8'))
     y0 += I + 6
-    frame(cv, W, T, 9, box, y0=y0, rim=5)
-    for k in range(3):
-        c = hx('ffe2b8') if k != 1 else hx('bfe6ff')
-        ko(cv, f'tip{k + 1}a', W / 2, y0 + 11 + k * 40, c)
-        ko(cv, f'tip{k + 1}b', W / 2, y0 + 27 + k * 40, c)
+    dot_tip(cv, 0, y0, W, T, box)
+    save_tip(cv, 0, y0 + T + 6, W, T, box, True)
     return cv
 
 
@@ -832,6 +892,59 @@ def weapon_card(name, mark=1):
                         c = hx('2a2e44') if e else hx('10121e')
                     cv.set(70 + k * 10 + xx, y + 1 + yy, c)
     ko(cv, name.lower() + (str(mark) if mark > 1 else ''), w / 2, 184, hx('f4f6ff'))
+    return cv
+
+
+BOOSTS = {'POWER': ('crimson', 'boostpower'), 'SPEED': ('ice', 'boostspeed')}
+
+
+def boost_card(name):
+    """가장 높은 등급에 오른 무기를 더 키우는 카드: 한 발이 굵어지는 공격력, 줄지어 쏟아지는 공격 속도"""
+    theme, key = BOOSTS[name]
+    th = THEME[theme]
+    w, h = 172, 204
+    cv = Canvas(w, h)
+    frame(cv, w, h, 14, th, rim=7)
+    r = random.Random(len(key) + ord(name[0]))
+    for _ in range(46):
+        cv.blend(r.randrange(8, w - 8), r.randrange(8, 112), r.choice(STAR_COOL if theme == 'ice' else STAR_WARM), r.uniform(.2, .8))
+    glow(cv, w / 2, 40, 66, th['line'], .55, 1.7, steps=8)
+    shot = items.shots()['Vulcan'].rot_cw().rot_cw().rot_cw()
+    field = Canvas(w, 114)
+    if name == 'POWER':
+        layout = [(0, 34, 3.4)]
+    else:
+        layout = [(dx, 8 + i * 10 + (abs(dx) > 5) * 5, 1) for dx in (-14, 0, 14) for i in range(6)]
+    for dx, y, size in layout:
+        s = turn(shot, 0, size)
+        field.paste(s, int(round(w / 2 + dx - s.w / 2)), int(round(y - s.h / 2)))
+    # 양옆에서 위로 솟는 화살표
+    for side in (-1, 1):
+        for i in range(3):
+            x0, y0 = w / 2 + side * 48, 26 + i * 19
+            for d in range(-11, 12):
+                for t in range(6):
+                    c = mix(th['line'], hx('ffffff'), .75 - i * .3) if t in (1, 2, 3) else mix(th['line'], th['deep'], .55)
+                    field.set(int(x0 + d), int(y0 + abs(d) * .8 + t), c)
+    cv.paste(field.crop(8, 8, w - 8, 113), 8, 8)
+    s = Canvas(80, 90)
+    ships.FUNCS['player'](Pen(s, 40, 40, .72))
+    s.outline()
+    cv.paste(s.crop(0, 0, 80, 52), w // 2 - 40, 62)
+    for x in range(16, w - 16):
+        for y in range(114, 121):
+            cv.set(x, y, th['deep'])
+        cv.blend(x, 117, th['line'], min(1, (1 - abs(x - w / 2) / (w / 2 - 14)) * 1.6))
+    font.draw(cv, name + ' UP', w / 2, 124, size=2, style=th['text'], glow_r=5, glow_a=.7)
+    font.draw(cv, '+15%', w / 2, 150, size=2, style=font.FLAME, glow_r=4, glow_a=.5)
+    ko(cv, key, w / 2, 177, hx('f4f6ff'))
+    return cv
+
+
+def boost_plate():
+    """카드 아래에 걸치는 판: 고르면 갖게 되는 강화를 글자로 적음 (글자는 게임에서)"""
+    cv = Canvas(150, 20)
+    frame(cv, 150, 20, 6, THEME['violet'], rim=2)
     return cv
 
 
