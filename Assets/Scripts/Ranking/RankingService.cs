@@ -29,6 +29,8 @@ public class RankingService : MonoBehaviour
         public int time;
         /// <summary>순위 (0이면 기록 없음)</summary>
         public int place;
+        /// <summary>내 줄인지 (욕설 아이디는 가려져 오므로 아이디로는 알 수 없음)</summary>
+        public bool mine;
     }
 
     [Serializable]
@@ -46,7 +48,7 @@ public class RankingService : MonoBehaviour
     private class Report
     {
         public string op;
-        public int season = int.Parse(Endless.Season);
+        public int season = Endless.SeasonNumber;
         public string run = "";
         /// <summary>몇 번째로 알리는지 (예전 것을 다시 보내 속이지 못하게)</summary>
         public int n;
@@ -290,10 +292,10 @@ public class RankingService : MonoBehaviour
 
     // ───────────── 읽기 ─────────────
 
-    /// <summary>순위표를 가져옴 (못 보낸 점수가 있으면 먼저 보냄)</summary>
-    public static void Fetch(Action<Result, Board> done) => Instance.StartCoroutine(FetchRoutine(done));
+    /// <summary>그 시즌의 순위표를 가져옴 (못 보낸 점수가 있으면 먼저 보냄)</summary>
+    public static void Fetch(int season, Action<Result, Board> done) => Instance.StartCoroutine(FetchRoutine(season, done));
 
-    private static IEnumerator FetchRoutine(Action<Result, Board> done)
+    private static IEnumerator FetchRoutine(int season, Action<Result, Board> done)
     {
         if (PlayerId.HasId && unnamed != null)
         {
@@ -303,7 +305,7 @@ public class RankingService : MonoBehaviour
         }
         yield return Send(null);
 
-        string query = "?season=" + Endless.Season + (PlayerId.HasId ? "&id=" + PlayerId.Current : "");
+        string query = "?season=" + season + (PlayerId.HasId ? "&id=" + PlayerId.Current : "");
         yield return Request(null, query, (result, text) =>
         {
             Board board = result == Result.Ok ? JsonUtility.FromJson<Board>(text) : null;

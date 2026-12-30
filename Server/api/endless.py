@@ -15,6 +15,8 @@
   - 게임과 나눠 가진 열쇠(KEY)로 서명한 것만 받는다. 저장소에는 열쇠를 올리지 않는다 (Tools/ranking_key.py).
 거절한 기록은 까닭과 함께 space:v1:flagged 목록에 남고, space:v1:banned 집합에 넣은 아이디는 올릴 수 없다.
 
+욕설이 들어간 아이디는 보여 줄 때만 별표로 가린다 (mask). 저장소에는 원래 아이디로 남는다.
+
 규칙이 크게 바뀌면 시즌을 올려 순위표를 새로 시작한다. 지난 시즌의 기록은 지우지 않고 볼 수만 있으며,
 season이 없는 요청(예전 버전의 게임)은 1시즌을 쓴다.
 
@@ -58,6 +60,18 @@ RUNS = PREFIX + 'run:'
 BOARDS = {1: PREFIX + 'endless', 2: PREFIX + 'endless:s2', 3: PREFIX + 'endless:s3'}
 
 
+# 가릴 말. 반복한 글자(FUUCK)와 숫자로 바꾼 글자(SH1T)도 찾는다
+HIDDEN = PREFIX + 'hidden'      # 목록에 없어도 가릴 아이디 (직접 넣음)
+# 아이디 어디에 있어도 가림
+BAD_ANYWHERE = ('FUCK FUCC SHIT(?!A) BITCH NIGGA NIGGER CUNT PUSSY PENIS VAGINA WHORE SLUT ASSHOLE BASTARD FAGGOT RETARD DILDO HITLER '
+                'SIBAL SHIBAL CIBAL SIPAL SSIBAR JOTBOB JOTBAP JOTGAT JOTNA JOTMAN BYUNGSIN BYEONGSIN BYENGSIN BUNGSIN '
+                'GAESEKI GAESEKKI GAESAEKI GAESAEKKI GAESAKI SAEKKI MICHINNOM MICHINNYEO MICHINNYUN JIRAL NEUGEUM '
+                'TLQKF QUDTLS WHWRKX WHWQKQ ROTORL WLFKF SMRMAK SEKS SEXX').split()
+# 다른 말 속에도 흔히 들어 있어 (SHINIGAMI, COCKPIT, GRASS), 앞뒤에 숫자만 있을 때 가림
+BAD_ALONE = 'NIGA NIGAS NIGER FUK FCK FCKU ASS TITS BOOB BOOBS COCK DICK RAPE RAPIST PORN SEX SEXY CUM FAG NAZI NAZIS KKK JAJI BOJI WKWL QHWL'.split()
+LOOKS_LIKE = str.maketrans('01345678', 'OIEASGTB')
+
+
 class NotReady(Exception):
     """저장소가 아직 연결되지 않음"""
 
@@ -87,6 +101,29 @@ def clean_id(value):
     if not ID.fullmatch(value):
         raise BadRequest('bad id')
     return value
+
+
+def loosely(word):
+    """같은 글자를 더 길게 이어 써도 맞는 정규식"""
+    letters, rest = re.fullmatch(r'([A-Z]+)(.*)', word).groups()
+    return ''.join(f'{m[1]}{{{len(m[0])},}}' for m in re.finditer(r'(.)\1*', letters)) + rest
+
+
+BAD = re.compile('|'.join(map(loosely, BAD_ANYWHERE)))
+BAD_WHOLE = re.compile(r'\d*(' + '|'.join(map(loosely, BAD_ALONE)) + r')\d*')
+
+
+def mask(player, hidden=()):
+    """욕설이 들어간 아이디에서 그 부분을 첫 글자만 남기고 별표로 가림"""
+    if player in hidden:
+        return player[0] + '*' * (len(player) - 1)
+    for text in (player, player.translate(LOOKS_LIKE)):
+        whole = BAD_WHOLE.fullmatch(text)
+        for start, end in [whole.span(1)] if whole else [m.span() for m in BAD.finditer(text)]:
+            # 숫자뿐인 아이디(455)는 글자로 읽지 않음
+            if re.search('[A-Z]', player[start:end]):
+                player = player[:start + 1] + '*' * (end - start - 1) + player[end:]
+    return player
 
 
 def board_of(season):
@@ -122,13 +159,20 @@ def standing(board, player):
 
 
 def ranking(board, player):
-    flat, = redis(['ZREVRANGE', board, 0, TOP - 1, 'WITHSCORES'])
+    flat, hidden = redis(['ZREVRANGE', board, 0, TOP - 1, 'WITHSCORES'], ['SMEMBERS', HIDDEN])
     ids, scores = flat[::2], flat[1::2]
     waves = redis(['HMGET', waves_of(board), *ids])[0] if ids else []
     top = [entry(*row) for row in zip(ids, scores, waves)]
     for k, e in enumerate(top):
         e['place'] = top[k - 1]['place'] if k and all(top[k - 1][name] == e[name] for name in ('score', 'time')) else k + 1
     me, total = standing(board, player) if player else (None, redis(['ZCARD', board])[0])
+    # 가린 뒤에도 게임이 내 줄을 알아볼 수 있게 표시해 둠
+    for e in top:
+        if e['id'] == player:
+            e['mine'] = True
+        e['id'] = mask(e['id'], hidden)
+    if me:
+        me['id'] = mask(player, hidden)
     return {'top': top, 'me': me, 'total': total}
 
 

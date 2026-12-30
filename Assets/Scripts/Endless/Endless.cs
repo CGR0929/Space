@@ -20,6 +20,7 @@ public static class Endless
 
     /// <summary>기록의 시즌. 점수를 서로 견줄 수 없을 만큼 규칙이 바뀌면 올려서 순위표와 최고 기록을 새로 시작함 (2: 능력 카드와 보조 무기, 3: 강해진 적과 새 능력)</summary>
     public const string Season = "3";
+    public static readonly int SeasonNumber = int.Parse(Season);
 
     private const string WaveKey = "BestWave_Endless" + Season;
 

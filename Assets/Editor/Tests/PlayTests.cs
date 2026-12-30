@@ -792,6 +792,11 @@ public static class PlayTests
         S("close both", 1f, () => { Find<ManualManager>().CloseManual(); Find<MainMenuManager>().settingsPanel.SetActive(false); return true; }),
         S("tap RANKING", 5f, () => RankingScreen.Current != null && RankingScreen.Current.Shown != null && StepTime > 1f, () => TapButton("RankingButton")),
         Capture("ranking"),
+        S("tap PAST SEASON", 5f, () => RankingScreen.Current.Season == 2 && RankingScreen.Current.Shown != null && StepTime > 1f, () => TapButton("SeasonButton")),
+        Capture("ranking_season2"),
+        S("tap it again", 5f, () => RankingScreen.Current.Season == 1 && RankingScreen.Current.Shown != null && StepTime > 1f, () => TapButton("SeasonButton")),
+        Capture("ranking_season1"),
+        S("tap THIS SEASON", 5f, () => RankingScreen.Current.Season == 3 && RankingScreen.Current.Shown != null && StepTime > 0.5f, () => TapButton("SeasonButton")),
         S("tap CHANGE ID", 3f, () => IdEntry.Current != null && StepTime > 0.5f, () => TapButton("ChangeIdButton")),
         S("tap S", 2f, () => IdEntry.Current.Typed == "S", () => TapButton("KeyS")),
         S("tap P", 2f, () => IdEntry.Current.Typed == "SP", () => TapButton("KeyP")),
@@ -2257,6 +2262,26 @@ public static class PlayTests
             Check("play times are shown", () => Shown().top[0].time == 754 && RankingScreen.Current.rows[0].timeText.text == "12:34" && RankingScreen.Current.rows[2].timeText.text == "1:02:05",
                 () => RankingScreen.Current.rows[0].timeText.text + " " + RankingScreen.Current.rows[2].timeText.text),
             Capture("ranking"),
+            Check("this season is written on the screen", () => RankingScreen.Current.Season == 3 && RankingScreen.Current.modeText.text.Contains("SEASON 3"), () => RankingScreen.Current.modeText.text),
+            S("up arrow from CHANGE ID reaches the season button", 2f, () => SelectedName() == "SeasonButton" && StepTime > 0.2f, () => { RankingScreen.Current.changeIdButton.Select(); Press(Key.UpArrow); }),
+            S("it goes back to season 2", 5f, () => Shown() != null && RankingScreen.Current.Season == 2 && StepTime > 1.2f, () => Press(Key.Enter)),
+            Check("old records are listed, swear words masked", () => Shown().total == 4 && RankingScreen.Current.rows[0].idText.text == "N***" && Shown().top[0].score == 12082830 && RankingScreen.Current.rows[0].detailText.text == "WAVE 345"
+                && RankingScreen.Current.rows[0].timeText.text == "" && RankingScreen.Current.rows[3].idText.text == "F***YOU" && RankingScreen.Current.bestText.text == "-" && RankingScreen.Current.modeText.text.Contains("SEASON 2"), () => JsonUtility.ToJson(Shown())),
+            Capture("ranking_season2"),
+            S("then season 1", 5f, () => Shown() != null && RankingScreen.Current.Season == 1 && StepTime > 1.2f, () => Press(Key.Enter)),
+            Check("the button now leads back", () => Shown().top[0].id == "OLDKING" && ((UnityEngine.UI.Image)RankingScreen.Current.seasonButton.targetGraphic).sprite == RankingScreen.Current.nowSprite),
+            Capture("ranking_season1"),
+            S("and this season again", 5f, () => Shown() != null && RankingScreen.Current.Season == 3 && Shown().top[0].id == "MINJUN" && StepTime > 1.2f, () => Press(Key.Enter)),
+            S("my masked ID in an old season", 5f, () => Shown() != null && RankingScreen.Current.Season == 2 && StepTime > 1.2f, () => { PlayerId.Current = "FUCKYOU"; RankingScreen.Current.seasonButton.onClick.Invoke(); }),
+            Check("is still marked as mine, once", () => Shown().top[3].mine && !Shown().top[0].mine && Shown().me.place == 4 && RankingScreen.Current.bestText.text == "119140" && RankingScreen.Current.bestWaveText.text == "WAVE 18"
+                && RankingScreen.Current.myRow.GetComponent<CanvasGroup>().alpha == 0f, () => JsonUtility.ToJson(Shown())),
+            Capture("ranking_season2_me"),
+            S("two quick presses end at this season", 5f, () => Shown() != null && RankingScreen.Current.Season == 3 && Shown().top[0].id == "MINJUN" && StepTime > 1.2f, () =>
+            {
+                PlayerId.Current = "KI7";
+                RankingScreen.Current.seasonButton.onClick.Invoke();
+                RankingScreen.Current.seasonButton.onClick.Invoke();
+            }),
             Load("no connection", "http://127.0.0.1:9/api/endless", () => RankingScreen.Current.message.sprite == RankingScreen.Current.offlineSprite),
             Capture("ranking_offline"),
             Load("storage is not connected yet", server.Replace("/api/", "/notready/"), () => RankingScreen.Current.message.sprite == RankingScreen.Current.notReadySprite),

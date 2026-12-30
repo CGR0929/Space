@@ -201,6 +201,8 @@ def do_ui():
     smooth('Button/OK.png', ui.button('OK', 132), 'Button/START.png')
     smooth('Button/SKIP.png', ui.button('SKIP', 132), 'Button/START.png')
     smooth('Button/ChangeId.png', ui.button('CHANGE ID', 160), 'Button/START.png')
+    smooth('Button/PastSeason.png', ui.button('PAST SEASON', 200), 'Button/START.png')
+    smooth('Button/ThisSeason.png', ui.button('THIS SEASON', 200), 'Button/START.png')
     # 모드 선택 (스토리·무한)
     for n in ui.MODES:
         smooth(f'Button/Mode{n.title()}.png', ui.mode_card(n), 'Button/START.png')

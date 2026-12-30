@@ -5,6 +5,11 @@
 점수가 높은 순서이고, 점수가 같으면 플레이 시간(일시정지와 카드 고르는 시간은 뺌)이 짧은 쪽이 위다.
 저장소에는 점수 뒤에 시간으로 만든 끝수를 붙여 적으므로 `184200.999246`처럼 보인다. (754초)
 
+지난 시즌의 기록은 지우지 않는다. 게임의 순위표에서 PAST SEASON을 누르면 볼 수 있고, 새로 올릴 수는 없다.
+(시즌마다 적는 곳: 1시즌 `space:v1:endless`, 2시즌 `space:v1:endless:s2`, 3시즌 `space:v1:endless:s3`)
+
+욕설이 들어간 아이디는 순위표에서 별표로 가려진다. 가릴 말은 `api/endless.py`의 `BAD_ANYWHERE`와 `BAD_ALONE`에 있다.
+
 ## 조작한 기록을 막는 방법
 
 게임은 각자의 기기에서 돌아가므로 게임이 보낸 점수를 그대로 믿지 않는다.
@@ -38,6 +43,9 @@ Vercel의 Storage에서 Redis를 열고, Upstash의 CLI 화면에 적는다. (�
 | --- | --- |
 | 거절했거나 눈여겨볼 기록 보기 | `LRANGE space:v1:flagged 0 20` |
 | 순위표에서 지우기 | `ZREM space:v1:endless:s3 KIM` |
+| 가려진 아이디의 원래 이름 보기 | `ZREVRANGE space:v1:endless:s3 0 19 WITHSCORES` |
+| 목록에 없는 욕설 아이디 가리기 | `SADD space:v1:hidden KIM` |
+| 가린 것 풀기 | `SREM space:v1:hidden KIM` |
 | 더 올리지 못하게 막기 | `SADD space:v1:banned KIM` |
 | 막은 것 풀기 | `SREM space:v1:banned KIM` |
 

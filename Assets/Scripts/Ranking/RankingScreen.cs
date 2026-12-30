@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 순위표 화면: 무한 모드의 상위 10명과 내 순위 (점수가 같으면 플레이 시간이 짧은 사람이 위). 메인 메뉴와 무한 모드 결과 화면에서 연다.
-/// 10위 밖이면 맨 아랫줄에 내 순위를 따로 보여 준다.
+/// 10위 밖이면 맨 아랫줄에 내 순위를 따로 보여 준다. 버튼을 누르면 지난 시즌의 순위를 하나씩 거슬러 본다 (볼 수만 있음).
 /// </summary>
 public class RankingScreen : OverlayScreen
 {
@@ -19,6 +19,13 @@ public class RankingScreen : OverlayScreen
     public Button changeIdButton;
     public Button backButton;
 
+    [Header("시즌")]
+    [Tooltip("모드와 지금 보고 있는 시즌")]
+    public TMP_Text modeText;
+    public Button seasonButton;
+    [Tooltip("지난 시즌 보기 / 이번 시즌으로 돌아가기")]
+    public Sprite pastSprite, nowSprite;
+
     [Header("안내 글 (그림)")]
     public Image message;
     public Sprite loadingSprite;
@@ -32,6 +39,10 @@ public class RankingScreen : OverlayScreen
     /// <summary>지금 보여 주는 순위 (불러오는 중이거나 실패했으면 null)</summary>
     public RankingService.Board Shown { get; private set; }
 
+    /// <summary>지금 보고 있는 시즌</summary>
+    public int Season { get; private set; } = Endless.SeasonNumber;
+
+    private bool ThisSeason => Season == Endless.SeasonNumber;
     private int request;
 
     public static void Open()
@@ -45,6 +56,7 @@ public class RankingScreen : OverlayScreen
         Current = this;
         changeIdButton.onClick.AddListener(() => IdEntry.Open(canSkip: false, Load));
         backButton.onClick.AddListener(Close);
+        seasonButton.onClick.AddListener(NextSeason);
         Playfield.LayoutChanged += FitMessage;
     }
 
@@ -62,21 +74,29 @@ public class RankingScreen : OverlayScreen
         if (OnTop && GameInput.BackPressed) Close();
     }
 
+    /// <summary>한 시즌 앞의 순위로. 첫 시즌까지 봤으면 이번 시즌으로 돌아옴</summary>
+    private void NextSeason()
+    {
+        Season = Season > 1 ? Season - 1 : Endless.SeasonNumber;
+        Load();
+    }
+
     public void Load()
     {
         Shown = null;
         idText.text = PlayerId.HasId ? PlayerId.Current : "-";
-        int best = ScoreKeeper.BestEndless;
-        bestText.text = best > 0 ? best.ToString() : "-";
-        int time = ScoreKeeper.BestEndlessTime;
-        bestWaveText.text = best <= 0 ? "" : "WAVE " + Endless.BestWave + (time > 0 ? "\n<color=#9ECCF2>" + PlayTime.Text(time) + "</color>" : "");
+        modeText.text = $"ENDLESS\n<size=70%><color={(ThisSeason ? "#9ECCF2" : "#FFB347")}>SEASON {Season}</color></size>";
+        ((Image)seasonButton.targetGraphic).sprite = Season > 1 ? pastSprite : nowSprite;
+        // 지난 시즌의 내 기록은 서버에 있는 것을 보여 줌
+        if (ThisSeason) ShowBest(ScoreKeeper.BestEndless, Endless.BestWave, ScoreKeeper.BestEndlessTime);
+        else ShowBest(0, 0, 0);
         foreach (RankRow row in rows) row.Clear();
         myRow.Clear();
         Say(loadingSprite);
 
         // 아이디를 바꿔 다시 불러오면 늦게 온 이전 답은 버림
         int mine = ++request;
-        RankingService.Fetch((result, board) =>
+        RankingService.Fetch(Season, (result, board) =>
         {
             if (this == null || mine != request) return;
             if (result != RankingService.Result.Ok)
@@ -93,15 +113,22 @@ public class RankingScreen : OverlayScreen
         Shown = board;
         int count = Mathf.Min(rows.Length, board.top != null ? board.top.Length : 0);
         Say(count == 0 ? emptySprite : null);
+        if (!ThisSeason && board.HasMe) ShowBest(board.me.score, board.me.wave, board.me.time);
 
         bool listed = false;
         for (int i = 0; i < count; i++)
         {
-            bool me = PlayerId.HasId && board.top[i].id == PlayerId.Current;
+            bool me = board.top[i].mine || PlayerId.HasId && board.top[i].id == PlayerId.Current;
             listed |= me;
             rows[i].Show(board.top[i], me, i * 0.035f);
         }
         if (!listed && board.HasMe) myRow.Show(board.me, true, count * 0.035f);
+    }
+
+    private void ShowBest(int score, int wave, int time)
+    {
+        bestText.text = score > 0 ? score.ToString() : "-";
+        bestWaveText.text = score <= 0 ? "" : "WAVE " + wave + (time > 0 ? "\n<color=#9ECCF2>" + PlayTime.Text(time) + "</color>" : "");
     }
 
     private void Say(Sprite sprite)

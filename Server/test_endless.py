@@ -52,6 +52,8 @@ class FakeRedis(BaseHTTPRequestHandler):
             return 0 if a[1] in h else h.update({a[1]: str(a[2])}) or 1
         if name == 'HGETALL':
             return [x for row in h.items() for x in row]
+        if name == 'SMEMBERS':
+            return sorted(self.sets.get(a[0], ()))
         if name == 'SISMEMBER':
             return int(a[1] in self.sets.get(a[0], ()))
         if name == 'LPUSH':
@@ -293,6 +295,22 @@ def tests(api):
     check('the old season can still be read', call(api + '?season=2')[1]['top'] == [{'id': 'OLDKING', 'score': 5000, 'wave': 0, 'time': 0, 'place': 1}])
     check('an id from any season counts as taken', call(api + '?check=OLDKING')[1]['taken'])
 
+    # ───── 욕설 아이디 가리기 ─────
+    masked = {'NIGA': 'N***', 'NIGGA77': 'N****77', 'N1GA': 'N***', 'FUCK': 'F***', 'FUUCKYOU': 'F****YOU', 'SH1T': 'S***', 'XXFUCKXX': 'XXF***XX',
+              'JOTBOB': 'J*****', 'SSIBAL': 'S*****', 'S1BAL2': 'S****2', 'TLQKF': 'T****', '12SEX34': '12S**34', 'ASS': 'A**', 'A55': 'A**'}
+    check('swear words are masked', {k: endless.mask(k) for k in masked} == masked, {k: endless.mask(k) for k in masked})
+    clean = ('CGR UGIZZANG PSW SOM OUO JCM FD 0929 BONGSIK MINJUN SPACE99 SHINIGAMI ONIGAWARA NIIGATA COCKPIT CLASSIC GRASS PASSION ESSEX MORISHITA '
+             'SHITAKE GRAPE DICKENS NAZIR CUMULUS 455 1818 80085 SIB SEKI JOTAKU ACE KIM7 PEACOCK').split()
+    check('ordinary ids are left alone', all(endless.mask(k) == k for k in clean), [k for k in clean if endless.mask(k) != k])
+    old = 'space:v1:endless:s2'
+    FakeRedis.zsets[old].update(FUCK=9000.0, SOM=7000.0)
+    FakeRedis.sets['space:v1:hidden'] = {'SOM'}
+    r = call(api + '?season=2&id=FUCK')[1]
+    check('the list hides them, and still marks my own row', [(e['id'], e.get('mine')) for e in r['top']] == [('F***', True), ('S**', None), ('OLDKING', None)] and r['me']['id'] == 'F***', r)
+    check('nobody else is told which row it is', not any('mine' in e for e in call(api + '?season=2&id=OLDKING')[1]['top'][:2]))
+    check('the storage keeps the real id', 'FUCK' in FakeRedis.zsets[old])
+    del FakeRedis.zsets[old]['FUCK'], FakeRedis.zsets[old]['SOM'], FakeRedis.sets['space:v1:hidden']
+
     FakeRedis.counters.clear()
     codes = [call(api, ok)[0] for _ in range(endless.MAX_POSTS + 1)]
     check('too many posts are refused', codes[-1] == 429 and set(codes[:-1]) == {200}, codes[-3:])
@@ -322,8 +340,10 @@ if __name__ == '__main__':
                                            ('JIHO', 61250, 12, 286), ('STAR7', 40980, 9, 214), ('LUNA', 22140, 6, 133), ('KIM', 14370, 5, 108), ('BLUE', 9020, 3, 71), ('TEN', 5210, 2, 44)):
             FakeRedis.zsets[board][name] = endless.ranked(score, seconds)
             FakeRedis.hashes[board + ':wave'][name] = str(wave)
-        for old in ('', ':s2'):                                                   # 지난 시즌: 게임에 보이면 안 됨
-            FakeRedis.zsets['space:v1:endless' + old] = {'OLDKING': 999000.0}
+        for old, rows in (('', (('OLDKING', 347140, 30), ('PSW', 71710, 15))),    # 지난 시즌: 시간이 없고, 욕설 아이디는 가려져야 함
+                          (':s2', (('NIGA', 12082830, 345), ('OLDKING', 7364100, 240), ('SOM', 920130, 60), ('FUCKYOU', 119140, 18)))):
+            FakeRedis.zsets['space:v1:endless' + old] = {name: float(score) for name, score, _ in rows}
+            FakeRedis.hashes['space:v1:endless' + old + ':wave'] = {name: str(wave) for name, _, wave in rows}
         print('ready', api + '/api/endless', flush=True)
         seen = 0
         while True:                                                               # 걸린 기록은 바로 보여 줌

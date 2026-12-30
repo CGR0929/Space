@@ -34,6 +34,8 @@ public class RankRow : MonoBehaviour
         idText.text = entry.id;
         detailText.text = entry.wave > 0 ? "WAVE " + entry.wave : "";
         timeText.text = entry.time > 0 ? PlayTime.Text(entry.time) : "";
+        // 플레이 시간을 재기 전 시즌이면 웨이브를 가운데에
+        detailText.rectTransform.anchorMin = new Vector2(detailText.rectTransform.anchorMin.x, entry.time > 0 ? 0.5f : 0.05f);
         scoreText.SetText("{0}", entry.score);
 
         Color medal = entry.place == 1 ? Gold : entry.place == 2 ? Silver : entry.place == 3 ? Bronze : Plain;
