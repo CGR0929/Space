@@ -13,16 +13,28 @@ public class PauseManager : MonoBehaviour
     public static bool IsPaused { get; private set; }
 
     private ManualManager manualManager;
+    private bool portrait;
 
     private void Start()
     {
         IsPaused = false;
         manualManager = FindAnyObjectByType<ManualManager>();
+        portrait = Playfield.IsPortrait;
+        Playfield.LayoutChanged += OnLayoutChanged;
     }
 
     private void OnDestroy()
     {
         IsPaused = false;
+        Playfield.LayoutChanged -= OnLayoutChanged;
+    }
+
+    /// <summary>폰을 돌리면 화면이 통째로 바뀌므로 잠깐 멈춤</summary>
+    private void OnLayoutChanged()
+    {
+        if (portrait == Playfield.IsPortrait) return;
+        portrait = Playfield.IsPortrait;
+        AutoPause();
     }
 
     private static bool CanPause =>

@@ -26,6 +26,9 @@ public class SwarmEnemy : Enemy
     private float side = 1f;
     private float centerX = float.NaN;
 
+    // 줄지어 오므로 되갚는 탄은 더 늦게, 적게
+    protected override int RevengeShots => IsElite ? Endless.EliteRevenge : Endless.Revenge - 2;
+
     /// <summary>화면 안에 들어오기 전인지 (자리를 잡지 않으므로 첫 등장 때만 true)</summary>
     public override bool IsEntering => transform.position.y > Playfield.Top - 0.3f;
 

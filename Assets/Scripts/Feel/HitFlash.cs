@@ -13,6 +13,9 @@ public class HitFlash : MonoBehaviour
     [Tooltip("맞았을 때 번쩍이는 세기 (0~1). 계속 맞는 보스는 낮게")]
     [Range(0f, 1f)] public float hitStrength = 1f;
 
+    // 화면을 크게 차지하는 적은 온몸이 하얘지면 눈이 아프므로 옅게 (그림 반지름이 이 범위일 때 1배 → BigShare배)
+    private const float SmallSize = 0.4f, BigSize = 0.85f, BigShare = 0.32f;
+
     private static readonly int AmountId = Shader.PropertyToID("_FlashAmount");
     private static readonly int ColorId = Shader.PropertyToID("_FlashColor");
     private static Material flashMaterial;
@@ -32,6 +35,8 @@ public class HitFlash : MonoBehaviour
 
         if (TryGetComponent(out Enemy enemy)) enemy.Damaged += OnDamaged;
         else if (TryGetComponent(out Boss boss)) boss.Damaged += OnDamaged;
+        Vector2 half = spriteRenderer.bounds.extents;
+        hitStrength = Mathf.Min(hitStrength, Mathf.Lerp(1f, BigShare, Mathf.InverseLerp(SmallSize, BigSize, Mathf.Max(half.x, half.y))));
 
         Apply(0f);
         enabled = false;

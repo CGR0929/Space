@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>게임 난이도</summary>
 public enum DifficultyLevel { Easy, Normal, Hard }
@@ -45,20 +46,20 @@ public static class Difficulty
         {
             hearts = 4, heartChance = 0.4f,
             bulletSpeed = 0.62f, fireInterval = 1.55f, enemyHealth = 0.7f, enemyMove = 0.8f, spawnInterval = 1.15f,
-            bossHealth = 0.9f, bulletCount = 0.7f, bossPause = 1.55f, itemInterval = 0.7f, coinsForSpecial = 25,
+            bossHealth = 0.78f, bulletCount = 0.7f, bossPause = 1.55f, itemInterval = 0.7f, coinsForSpecial = 25,
         },
         // 보통: 쉬움과 어려움의 가운데
         new DifficultySettings
         {
-            hearts = 3, heartChance = 0.35f,
-            bulletSpeed = 0.74f, fireInterval = 1.3f, enemyHealth = 0.85f, enemyMove = 0.92f, spawnInterval = 1.07f,
-            bossHealth = 0.95f, bulletCount = 0.8f, bossPause = 1.35f, itemInterval = 0.85f, coinsForSpecial = 30,
+            hearts = 3, heartChance = 0.45f,
+            bulletSpeed = 0.72f, fireInterval = 1.42f, enemyHealth = 0.82f, enemyMove = 0.9f, spawnInterval = 1.1f,
+            bossHealth = 0.8f, bulletCount = 0.76f, bossPause = 1.42f, itemInterval = 0.75f, coinsForSpecial = 28,
         },
         // 어려움: 탄이 가장 빠르고 촘촘하게, 적은 단단하게
         new DifficultySettings
         {
-            hearts = 2, heartChance = 0.35f,
-            bulletSpeed = 0.9f, fireInterval = 1.15f, enemyHealth = 1.1f, enemyMove = 1.15f, spawnInterval = 0.95f,
+            hearts = 2, heartChance = 0.45f,
+            bulletSpeed = 0.87f, fireInterval = 1.2f, enemyHealth = 1.1f, enemyMove = 1.15f, spawnInterval = 0.95f,
             bossHealth = 1.1f, bulletCount = 1f, bossPause = 1.2f, itemInterval = 0.95f, coinsForSpecial = 35,
         },
     };
@@ -84,6 +85,34 @@ public static class Difficulty
     /// <summary>지금 게임의 수치 (무한 모드에서는 웨이브에 따라 계속 바뀜)</summary>
     public static DifficultySettings Settings => Endless.Active ? Endless.Settings : table[(int)Current];
     public static DifficultySettings For(DifficultyLevel level) => table[(int)level];
+
+    /// <summary>
+    /// 스토리의 앞 스테이지를 쉽게: 사격 간격에 곱하는 값 (스테이지 1은 40%, 2는 25%, 3은 12% 느리게). 적의 체력은 그 절반쯤 줄어든다.
+    /// 어려움은 하트가 둘뿐이라 조금 더 봐줌 (탄이 빠르고 많은 것은 그대로)
+    /// </summary>
+    public static float StageEase
+    {
+        get
+        {
+            if (Endless.Active) return 1f;
+            float ease = SceneManager.GetActiveScene().name switch
+            {
+                "Stage1" => 0.4f,
+                "Stage2" => 0.25f,
+                "Stage3" => 0.12f,
+                _ => 0f,
+            };
+            return 1f + (Current == DifficultyLevel.Hard ? 1.6f : 1f) * ease;
+        }
+    }
+
+    /// <summary>마지막 보스가 쏘는 간격과 쉬는 시간에 곱하는 값: 앞 스테이지에 견줘 갑자기 막히지 않게</summary>
+    public static float BossEase => Current switch
+    {
+        DifficultyLevel.Easy => 1.2f,
+        DifficultyLevel.Hard => 1.12f,
+        _ => 1.3f,
+    };
 
     /// <summary>화면에 표시할 이름</summary>
     public static string Label => Endless.Active ? "ENDLESS" : Current.ToString().ToUpperInvariant();

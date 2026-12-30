@@ -5,7 +5,8 @@ using UnityEngine;
 
 /// <summary>
 /// 무한 모드 진행: 웨이브를 만들어 스포너에 넘기고, 다 잡거나 시간이 지나면 다음 웨이브를 부른다.
-/// 다섯 웨이브마다 중간 보스가 나오고, 넘기면 무기를 고른 뒤 다른 우주로 날아가 이어서 싸운다.
+/// 웨이브가 오르면 적이 몇 대 남았을 때 다음 웨이브가 겹쳐 온다.
+/// 다섯 웨이브마다 중간 보스가 나오고, 잡으면 무기와 보상 카드를 고른 뒤 다른 우주로 날아가 이어서 싸운다. 놓치면 보상이 없다.
 /// </summary>
 [DefaultExecutionOrder(-100)]
 public class EndlessManager : GameManager
@@ -31,6 +32,8 @@ public class EndlessManager : GameManager
     public Foe[] foes;
     [Tooltip("다섯 웨이브마다 차례로 나오는 중간 보스")]
     public GameObject[] bosses;
+    [Tooltip("보스와 함께 나오는 편대")]
+    public GameObject guard;
     [Tooltip("중간 보스가 한 바퀴 돌 때마다 더 단단해지는 비율")]
     public float bossGrowth = 0.45f;
     [Tooltip("적을 다 잡지 못해도 이 시간이 지나면 다음 웨이브가 옴 (초)")]
@@ -74,6 +77,8 @@ public class EndlessManager : GameManager
         SetSky(0);
         foreach (Foe foe in foes) EnemySpawner2D.Prewarm(foe.prefab);
         arsenal = player.gameObject.AddComponent<Arsenal>();
+        FairPlay.Watch(gameObject, player);
+        RankingService.BeginRun();
         StartCoroutine(Run());
     }
 
@@ -82,7 +87,7 @@ public class EndlessManager : GameManager
     private IEnumerator Run()
     {
         yield return null;
-        while (RoundIntroManager.IsPlaying) yield return null;
+        while (RoundIntroManager.IsPlaying || ControlGuide.IsShowing) yield return null;
 
         while (true)
         {
@@ -94,17 +99,21 @@ public class EndlessManager : GameManager
             BuildWave(Endless.Wave);
             totalEnemies += CountGroups();
             UpdateEnemyCountUI();
-            spawner.Play(groups.ToArray(), Mathf.Min(12, 6 + Endless.Wave / 4));
+            spawner.Play(groups.ToArray(), Mathf.Min(16, 6 + Endless.Wave / 3));
+            int fled = MidBoss.Escapes;
 
-            for (float time = 0f; !(spawner.Finished && RemainingEnemies == 0) && (boss || time < waveTime || !spawner.Finished); time += Time.deltaTime)
+            // 다음이 보스 웨이브면 다 잡아야 넘어가고, 아니면 조금 남았을 때 겹쳐서 옴
+            int left = boss || Endless.IsBossWave(Endless.Wave + 1) ? 0 : Endless.OverlapAt(Endless.Wave);
+            for (float time = 0f; !(spawner.Finished && RemainingEnemies <= left) && (boss || time < waveTime || !spawner.Finished); time += Time.deltaTime)
                 yield return null;
             if (!PlayerAlive) yield break;
 
             ScoreKeeper.AddBonus(waveBonus * Endless.Wave);
-            if (boss) yield return Travel();
+            if (boss) yield return Travel(MidBoss.Escapes == fled);
             else yield return new WaitForSeconds(RemainingEnemies == 0 ? waveGap : 0f);
             if (!PlayerAlive) yield break;
             Endless.SetWave(Endless.Wave + 1);
+            RankingService.Mark();
         }
     }
 
@@ -131,19 +140,26 @@ public class EndlessManager : GameManager
     private void BuildWave(int wave)
     {
         groups.Clear();
-        float pace = Mathf.Max(0.55f, 1f - wave * 0.02f);
+        float pace = Mathf.Max(0.5f, 1f - wave * 0.025f);
         if (Endless.IsBossWave(wave))
         {
+            // 처음 두 보스는 혼자, 그 뒤로는 편대를 거느리고, 20웨이브부터는 둘이 이어서 나옴
             int turn = wave / Endless.BossEvery - 1;
-            groups.Add(new EnemyWave
+            int guards = wave < 15 ? 0 : Mathf.Min(3, wave / 10);
+            for (int i = 0; i < (wave >= Endless.TwinBossWave ? 2 : 1); i++)
             {
-                prefab = bosses[turn % bosses.Length], count = 1, delay = 1.4f, waitClear = true,
-                toughness = 1f + bossGrowth * (turn / bosses.Length),
-            });
+                groups.Add(new EnemyWave
+                {
+                    prefab = bosses[(turn + i) % bosses.Length], count = 1, delay = i == 0 ? 1.4f : 0.8f, waitClear = true,
+                    // 보스는 시간 안에 못 잡으면 달아나므로 후반 체력 증가를 반만 받음
+                    toughness = (1f + bossGrowth * (turn / bosses.Length)) / Mathf.Sqrt(Endless.SurgeAt(wave)),
+                });
+                for (int g = 0; g < guards; g++) groups.Add(new EnemyWave { prefab = guard, count = 5, interval = 0.1f, delay = 5.5f });
+            }
             return;
         }
 
-        int count = Mathf.Min(6, 3 + wave / 6);
+        int count = Mathf.Min(7, 3 + wave / 5);
         for (int i = 0; i < count; i++)
         {
             Foe foe = PickFoe(wave);
@@ -151,8 +167,14 @@ public class EndlessManager : GameManager
             {
                 prefab = foe.prefab, interval = foe.interval * pace,
                 count = Mathf.Min(foe.maxCount, foe.count + Mathf.FloorToInt((wave - foe.fromWave) / Mathf.Max(0.5f, foe.growEvery))),
-                delay = i == 0 ? 0.6f : 2f * pace,
+                delay = i == 0 ? 0.5f : 1.8f * pace,
             });
+        }
+        // 정예를 무리마다 한 대씩 나눠 줌
+        for (int i = 0, elites = Endless.ElitesAt(wave); i < elites; i++)
+        {
+            EnemyWave group = groups[(i + wave) % groups.Count];
+            if (group.elites < group.count) group.elites++;
         }
     }
 
@@ -176,24 +198,35 @@ public class EndlessManager : GameManager
 
     // ───────────── 다음 우주로 ─────────────
 
-    /// <summary>보스를 넘긴 뒤: 하트 하나를 되찾고 무기를 고른 다음, 위로 날아가 새 배경에서 다시 시작</summary>
-    private IEnumerator Travel()
+    /// <summary>보스를 넘긴 뒤: 잡았으면 하트 하나를 되찾고 무기와 보상 카드를 고른 다음, 위로 날아가 새 배경에서 다시 시작</summary>
+    private IEnumerator Travel(bool beaten)
     {
         Travelling = true;
         IsStageCleared = true;
         EnemyBulletController2D.DespawnAll(withEffect: true);
         foreach (SpecialItem item in FindObjectsByType<SpecialItem>()) item.Collect(player.gameObject);
-        player.GainHeart();
 
-        string bonus = AddClearBonus();
-        BGMManager.Instance?.PlaySFX(ProceduralSfx.RoundClear, 0.6f);
-        Narrator.Say("clear", interrupt: true, cooldown: 20f);
-        if (banner != null && clearSprite != null) StartCoroutine(banner.Play(clearSprite, clearLineColor, clearHold, bonus));
-        yield return new WaitForSeconds(selectDelay);
+        if (beaten)
+        {
+            player.GainHeart();
+            string bonus = AddClearBonus();
+            // SPELL BREAK 글이 사라진 뒤에 WAVE CLEAR가 나오게
+            yield return SpellHud.WaitMessages();
+            BGMManager.Instance?.PlaySFX(ProceduralSfx.RoundClear, 0.6f);
+            Narrator.Say("clear", interrupt: true, cooldown: 20f);
+            if (banner != null && clearSprite != null) StartCoroutine(banner.Play(clearSprite, clearLineColor, clearHold, bonus));
+            yield return new WaitForSeconds(selectDelay);
 
-        yield return WeaponSelect.Choose(player.GetComponent<PlayerShooting>());
-        Abilities.AddReroll();
-        yield return arsenal.Reward();
+            yield return WeaponSelect.Choose(player.GetComponent<PlayerShooting>());
+            Abilities.AddReroll();
+            yield return arsenal.Reward();
+        }
+        else
+        {
+            // 놓친 보스는 아무것도 주지 않음
+            SpellHud.Message("BOSS ESCAPED", "NO REWARD", new Color(1f, 0.5f, 0.45f));
+            yield return SpellHud.WaitMessages(2.6f);
+        }
 
         PlayerFlight flight = player.GetComponent<PlayerFlight>();
         yield return flight.FlyOut();

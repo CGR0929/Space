@@ -61,6 +61,7 @@ public class RoundIntroManager : MonoBehaviour
         if (waitForTitle) yield return title;
 
         IsPlaying = false;
+        if (flight != null && !waitForTitle) ControlGuide.ShowOnce(flight.transform);
     }
 
     private IEnumerator ShowTitle()

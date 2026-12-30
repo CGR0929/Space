@@ -39,6 +39,7 @@ public class AbilityHud : MonoBehaviour
         Rect view = Playfield.Viewport;
         bar.anchorMin = new Vector2(view.xMin, view.yMin);
         bar.anchorMax = new Vector2(view.xMax, view.yMin);
+        bar.sizeDelta = new Vector2(0f, Playfield.IsPortrait ? 20f : 10f);
     }
 
     private void ShowBuild()

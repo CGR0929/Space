@@ -66,6 +66,13 @@ public static class AbilityText
         AbilityId.Crit => "CHANCE",
         AbilityId.Acid => "HP PER SEC",
         AbilityId.Shield => "RECHARGE",
+        AbilityId.Drift => "MOVING SPEED",
+        AbilityId.Chain => "BLAST",
+        AbilityId.Slow => "BULLET SPEED",
+        AbilityId.Nerve => "GRAZE POWER",
+        AbilityId.Berserk => "PER LOST LIFE",
+        AbilityId.Repair => "LIFE PER KILLS",
+        AbilityId.Finisher => "BELOW HP",
         _ => "RANGE",
     };
 
@@ -73,8 +80,9 @@ public static class AbilityText
     {
         AbilityId.Pierce => level.ToString(),
         AbilityId.Shield => $"{Abilities.At(id, level):F0}s",
-        AbilityId.Acid => $"-{Abilities.At(id, level) * 100f:0.#}%",
-        AbilityId.Crit or AbilityId.Split => $"{Abilities.At(id, level) * 100f:F0}%",
+        AbilityId.Repair => Abilities.At(id, level).ToString("F0"),
+        AbilityId.Acid or AbilityId.Slow => $"-{Abilities.At(id, level) * 100f:0.#}%",
+        AbilityId.Crit or AbilityId.Split or AbilityId.Chain or AbilityId.Finisher => $"{Abilities.At(id, level) * 100f:F0}%",
         _ => $"+{Abilities.At(id, level) * 100f:F0}%",
     };
 

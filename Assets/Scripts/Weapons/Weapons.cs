@@ -160,13 +160,13 @@ public static class Weapons
                 new WeaponMark { shots = 6, power = 1.2f, spread = 1.2f, pierce = true },
             },
         },
-        // 적을 따라감. 대신 약함
+        // 기체 앞쪽의 적을 따라감. 대신 약하고, 한자리에 가만히 있으면 따라가지 않음
         new WeaponSpec
         {
             type = WeaponType.Homing, label = "HOMING", pattern = FirePattern.Missiles,
-            interval = new[] { 0.36f, 0.34f, 0.34f }, damage = new[] { 0.95f, 1.2f, 0.85f }, shots = new[] { 2, 2, 4 },
+            interval = new[] { 0.36f, 0.34f, 0.34f }, damage = new[] { 0.78f, 0.98f, 0.7f }, shots = new[] { 2, 2, 4 },
             spread = new[] { 38f, 38f, 30f }, volume = 0.3f, color = new Color(1f, 0.55f, 0.85f),
-            endless = new[] { 1.45f, 1.5f, 1.85f },
+            endless = new[] { 1.35f, 1.4f, 1.6f },
             marks = new[]
             {
                 new WeaponMark(),

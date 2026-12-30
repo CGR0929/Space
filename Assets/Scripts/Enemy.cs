@@ -111,6 +111,41 @@ public class Enemy : MonoBehaviour, IDamageable
     private float xp;               // 쓰러뜨리면 얻는 경험치 (무한 모드)
     private float frozenUntil;
     private float acid, acidUntil, nextAcid;
+    private AbilityShot aura;
+
+    // 정예의 체력·사격 간격·크기 배율
+    private const float EliteHealth = 2.4f, EliteFire = 0.72f, EliteSize = 1.18f;
+
+    /// <summary>정예: 붉은 빛을 두른 더 크고 단단하고 자주 쏘는 적 (무한 모드). 쓰러뜨리면 코인과 점수를 두 배로 준다</summary>
+    public bool IsElite { get; private set; }
+
+    /// <summary>정예로 만듦 (스포너가 만들자마자 호출)</summary>
+    public void Promote()
+    {
+        IsElite = true;
+        maxHealth = Mathf.RoundToInt(maxHealth * EliteHealth);
+        fireRate *= EliteFire;
+        if (shotCount > 1) shotCount += attack == EnemyAttack.Ring ? 4 : 2;
+        scoreValue *= 2;
+        gems = gems * 2 + 1;
+        contactRadius *= EliteSize;
+        transform.localScale *= EliteSize;
+    }
+
+    private void TickAura()
+    {
+        if (aura == null) aura = AbilityShot.Spawn(AbilityArt.Instance.eliteAura, transform.position, -1);
+        aura.Age += Time.deltaTime;
+        aura.Position = transform.position;
+        aura.Turn(40f * Time.deltaTime);
+        aura.Size((Radius * 2f + 0.9f) / aura.SpriteSize.x * (1f + 0.06f * Mathf.Sin(aura.Age * 6f)));
+    }
+
+    private void DropAura()
+    {
+        if (aura != null) aura.Despawn();
+        aura = null;
+    }
 
     // 부식은 이 간격으로 깎고, 마지막으로 맞은 뒤 이만큼 이어짐 (초)
     private const float AcidStep = 0.5f, AcidTime = 2.5f;
@@ -127,25 +162,36 @@ public class Enemy : MonoBehaviour, IDamageable
     /// <summary>얼릴 수 있는지와 부식에 걸리는 정도 (중간 보스는 얼지 않고 덜 부식됨)</summary>
     protected virtual bool CanFreeze => true;
     protected virtual float AcidShare => 1f;
+    /// <summary>FINISHER가 듣는 정도와, 쓰러질 때 되갚아 쏘는지 (중간 보스는 덜 듣고, 쏘지 않음)</summary>
+    public virtual float FinishShare => 1f;
+    protected virtual int RevengeShots => IsElite ? Endless.EliteRevenge : Endless.Revenge;
 
     private void OnEnable() => active.Add(this);
-    private void OnDisable() => active.Remove(this);
+    private void OnDisable()
+    {
+        active.Remove(this);
+        DropAura();
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => active.Clear();
 
-    /// <summary>가장 가까운 표적: 화면 안에 있는 적, 없으면 보스 (유도탄용)</summary>
+    /// <summary>유도탄이 따라갈 표적: 기체 앞쪽(좌우 Arsenal.SightWidth 안)에서 가장 가까운 적, 없으면 보스. 한자리에 가만히 있으면 없음</summary>
     public static Transform Nearest(Vector2 from)
     {
+        if (Arsenal.IsIdle || PlayerHealth.Current == null) return null;
+        float ship = PlayerHealth.Current.transform.position.x;
         Transform best = null;
         float bestDistance = float.MaxValue;
         foreach (Enemy e in active)
         {
             if (!e.IsAlive || Playfield.IsOutside(e.transform.position, 0f)) continue;
-            float d = ((Vector2)e.transform.position - from).sqrMagnitude;
-            if (d < bestDistance) { bestDistance = d; best = e.transform; }
+            Vector2 p = e.transform.position;
+            float d = (p - from).sqrMagnitude;
+            if (d < bestDistance && Mathf.Abs(p.x - ship) < Arsenal.SightWidth + e.Radius * 0.5f) { bestDistance = d; best = e.transform; }
         }
-        if (best == null && Boss.Current != null && Boss.Current.IsAlive && Boss.Current.HasEntered()) best = Boss.Current.transform;
+        Boss boss = Boss.Current;
+        if (best == null && boss != null && boss.IsAlive && boss.HasEntered() && Mathf.Abs(boss.transform.position.x - ship) < Arsenal.SightWidth + 1f) best = boss.transform;
         return best;
     }
 
@@ -153,9 +199,10 @@ public class Enemy : MonoBehaviour, IDamageable
     {
         DifficultySettings difficulty = Difficulty.Settings;
         xp = Mathf.Min(maxHealth, MaxXp);   // 웨이브만큼 단단해지기 전의 체력
-        maxHealth = Difficulty.Scale(maxHealth, difficulty.enemyHealth);
+        // 앞 스테이지는 아직 무기가 약하므로 적도 조금 덜 단단함
+        maxHealth = Difficulty.Scale(maxHealth, difficulty.enemyHealth / Mathf.Sqrt(Difficulty.StageEase));
         moveSpeed *= difficulty.enemyMove;
-        fireRate *= difficulty.fireInterval;
+        fireRate *= difficulty.fireInterval * Difficulty.StageEase;
 
         currentHealth = maxHealth;
         if (TryGetComponent(out Collider2D hull)) Radius = Mathf.Max(0.3f, (hull.bounds.extents.x + hull.bounds.extents.y) * 0.5f);
@@ -177,6 +224,7 @@ public class Enemy : MonoBehaviour, IDamageable
         if (!IsAlive) return;
         if (!IsFrozen) Tick();
         if (contactRadius > 0f) CheckContact();
+        if (IsElite && IsAlive) TickAura();
     }
 
     /// <summary>매 프레임의 움직임과 공격 (종류별로 바꿔 씀)</summary>
@@ -285,7 +333,7 @@ public class Enemy : MonoBehaviour, IDamageable
     {
         if (bulletPrefab == null || BulletPatterns.Crowded) return;
         Vector2 origin = MuzzlePosition;
-        if (origin.y < Mathf.Lerp(Playfield.Bottom, Playfield.Top, LowestShot) || BulletPatterns.TooClose(origin)) return;
+        if (origin.y < Mathf.Lerp(Playfield.Bottom, Playfield.Top, LowestShot) || BulletPatterns.TooClose(origin, shotSpeed)) return;
         switch (attack)
         {
             case EnemyAttack.Aimed:
@@ -371,8 +419,20 @@ public class Enemy : MonoBehaviour, IDamageable
         ScoreKeeper.AddKill(scoreValue, position);
         Abilities.AddXp(xp);
         ScoreGem.Burst(position, gems);
+        Arsenal.OnKill(this);
+        TakeRevenge();
 
         Remove();
+    }
+
+    /// <summary>무한 모드의 뒤쪽 웨이브: 쓰러지면서 탄을 되갚아 쏨 (얼어 있으면 쏘지 못함). 정예는 사방으로 터짐</summary>
+    private void TakeRevenge()
+    {
+        int shots = Endless.Active ? RevengeShots : 0;
+        Vector2 origin = transform.position;
+        if (shots <= 0 || IsFrozen || bulletPrefab == null || BulletPatterns.Crowded || PlayerHealth.Current == null || Playfield.IsOutside(origin, 0f)) return;
+        if (IsElite) BulletPatterns.Ring(bulletPrefab, origin, shots, Random.Range(0f, 360f), 2.6f);
+        else BulletPatterns.Spread(bulletPrefab, origin, BulletPatterns.AngleTo(origin, PlayerHealth.Current.transform.position), shots, 12f * (shots - 1), 3.2f);
     }
 
     /// <summary>쓰러지지 않고 달아남 (점수 없이 라운드만 진행)</summary>
@@ -380,6 +440,7 @@ public class Enemy : MonoBehaviour, IDamageable
 
     private void Remove()
     {
+        DropAura();
         // 보스 스테이지의 잡몹은 스테이지 진행에 영향을 주지 않음
         if (BossGameManager.instance == null && GameManager.instance != null)
             GameManager.instance.OnEnemyKilled();

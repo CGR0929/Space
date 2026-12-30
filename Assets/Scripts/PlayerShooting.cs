@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 플레이어 사격: 지금 무기(Weapons)로 자동 연사, 총 강화(1~3단계), 필살기 레이저(Space·A).
-/// 무기와 등급(I~IV), 강화 단계는 다음 라운드로 이어지고, 맞으면 강화가 한 단계 내려간다.
+/// 무기와 등급(I~IV), 강화 단계는 다음 라운드로 이어지고, 두 번 맞을 때마다 강화가 한 단계 내려간다.
 /// 다시 시작하면 라운드를 시작할 때의 무기와 단계로 돌아간다.
 /// 저속 이동 중에는 탄이 가운데로 모여 한 점을 집중 공격한다.
 /// </summary>
@@ -65,6 +65,10 @@ public class PlayerShooting : MonoBehaviour
     // 저속 이동 중 탄이 퍼지는 정도
     private const float FocusSpread = 0.42f;
 
+    /// <summary>스토리 모드에서 이만큼 맞을 때마다 총이 한 단계 약해짐</summary>
+    public const int HitsPerDrop = 2;
+
+    private int hitsTaken;
     private float nextFireTime;
     private int volleyCount;
     private float shotPower = 1f;
@@ -85,7 +89,7 @@ public class PlayerShooting : MonoBehaviour
         if (TryGetComponent(out PlayerHealth health)) health.Damaged += _ =>
         {
             // 무한 모드에서는 맞아도 총이 약해지지 않음 (한 번 밀리면 되돌릴 수 없게 되므로)
-            if (!Endless.Active) SetWeaponLevel(WeaponLevel - 1);
+            if (!Endless.Active && ++hitsTaken % HitsPerDrop == 0) SetWeaponLevel(WeaponLevel - 1);
         };
     }
 

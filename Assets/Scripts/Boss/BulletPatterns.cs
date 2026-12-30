@@ -10,6 +10,8 @@ public static class BulletPatterns
 
     /// <summary>탄이 나오는 자리가 기체와 이보다 가까우면 쏘지 않음 (피할 수 없는 탄을 막음, 월드 단위)</summary>
     public const float SafeDistance = 1.1f;
+    /// <summary>기체를 향한 탄은 나온 뒤 적어도 이만큼은 지나야 닿음 (보고 피할 수 있는 시간, 초)</summary>
+    public const float SafeTime = 0.42f;
 
     public static Vector2 Direction(float degrees)
     {
@@ -43,17 +45,23 @@ public static class BulletPatterns
     private const int CrowdedBullets = 260;
     public static bool Crowded => EnemyBulletController2D.ActiveCount >= CrowdedBullets;
 
-    /// <summary>기체 코앞이라 쏘면 안 되는 자리인지</summary>
-    public static bool TooClose(Vector2 position)
+    /// <summary>기체 코앞이라 쏘면 안 되는 자리인지. 빠른 탄일수록(speed는 난이도 배율을 곱하기 전) 더 멀리서부터 쏘지 않음</summary>
+    public static bool TooClose(Vector2 position, float speed = 0f)
     {
         PlayerHealth player = PlayerHealth.Current;
-        return player != null && ((Vector2)player.transform.position - position).sqrMagnitude < SafeDistance * SafeDistance;
+        if (player == null) return false;
+        float safe = Mathf.Max(SafeDistance, speed * Difficulty.Settings.bulletSpeed * SafeTime + 0.35f);
+        return ((Vector2)player.transform.position - position).sqrMagnitude < safe * safe;
     }
+
+    /// <summary>그 방향으로 쏘면 기체에 너무 빨리 닿는지 (다른 쪽으로 나가는 탄은 코앞에서도 괜찮음)</summary>
+    private static bool TooSudden(Vector2 position, float degrees, float speed) =>
+        TooClose(position) || TooClose(position, speed) && Mathf.Abs(Mathf.DeltaAngle(degrees, AngleTo(position, PlayerHealth.Current.transform.position))) < 40f;
 
     /// <summary>총알 하나 발사 (기체 코앞이면 쏘지 않고 null)</summary>
     public static EnemyBulletController2D Fire(GameObject prefab, Vector2 position, float degrees, float speed)
     {
-        if (prefab == null || TooClose(position)) return null;
+        if (prefab == null || TooSudden(position, degrees, speed)) return null;
         GameObject go = Pool.Spawn(prefab, position, Quaternion.identity);
         if (go == null || !go.TryGetComponent(out EnemyBulletController2D bullet)) return null;
         bullet.Launch(Direction(degrees), speed);

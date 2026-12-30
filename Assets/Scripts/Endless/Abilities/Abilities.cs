@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-/// <summary>무한 모드에서 카드로 얻는 능력. 앞의 9개는 함께 싸우는 보조 무기, 뒤의 9개는 기체 능력 (그림 순서와 같음)</summary>
+/// <summary>무한 모드에서 카드로 얻는 능력. 앞의 12개는 함께 싸우는 보조 무기, 뒤의 16개는 기체 능력 (그림 순서와 같음)</summary>
 public enum AbilityId
 {
-    Drone, Saw, Boomerang, Rocket, Meteor, Mine, Thunder, Beam, Frost,
-    Power, Rapid, Multi, Pierce, Split, Crit, Acid, Shield, Magnet,
+    Drone, Saw, Boomerang, Rocket, Meteor, Mine, Thunder, Beam, Frost, Orbit, Flak, Hole,
+    Power, Rapid, Multi, Pierce, Split, Crit, Acid, Shield, Magnet, Drift, Chain, Slow, Nerve, Berserk, Repair, Finisher,
 }
 
 /// <summary>무기의 계열. 같은 계열을 모으면 그 계열의 피해가 커진다 (주무기도 셈)</summary>
@@ -38,8 +38,9 @@ public class AbilitySpec
     public AbilityId id;
     public string label;
     public AbilityFamily family;
-    /// <summary>짝: 보조 무기는 진화에 필요한 능력, 능력은 진화시켜 주는 보조 무기</summary>
+    /// <summary>짝: 보조 무기는 진화에 필요한 능력, 능력은 진화시켜 주는 보조 무기 (짝이 없는 능력은 자기 자신)</summary>
     public AbilityId partner;
+    public bool HasPartner => partner != id;
     /// <summary>진화한 뒤의 이름 (보조 무기만)</summary>
     public string evolvedLabel;
     public bool IsWeapon => family != AbilityFamily.None;
@@ -73,7 +74,7 @@ public readonly struct AbilityCard
 public static class Abilities
 {
     public const int WeaponSlots = 4, PassiveSlots = 6, MaxLevel = 5;
-    public const int Count = 18, WeaponCount = 9;
+    public const int Count = 28, WeaponCount = 12;
     /// <summary>주무기를 가리키는 번호 (피해 기록용, AbilityId 다음)</summary>
     public const int Gun = Count;
 
@@ -88,6 +89,9 @@ public static class Abilities
         Weapon(AbilityId.Thunder, "THUNDER", AbilityFamily.Energy, AbilityId.Crit, "TEMPEST"),
         Weapon(AbilityId.Beam, "SKY BEAM", AbilityFamily.Energy, AbilityId.Acid, "DEATH RAY"),
         Weapon(AbilityId.Frost, "FROST", AbilityFamily.Energy, AbilityId.Magnet, "ABSOLUTE 0"),
+        Weapon(AbilityId.Orbit, "RING BLADE", AbilityFamily.Tech, AbilityId.Drift, "HALO"),
+        Weapon(AbilityId.Flak, "FLAK", AbilityFamily.Blast, AbilityId.Chain, "INFERNO"),
+        Weapon(AbilityId.Hole, "BLACK HOLE", AbilityFamily.Energy, AbilityId.Slow, "SINGULARITY"),
         Passive(AbilityId.Power, "POWER", AbilityId.Meteor),
         Passive(AbilityId.Rapid, "RAPID", AbilityId.Boomerang),
         Passive(AbilityId.Multi, "MULTI SHOT", AbilityId.Drone),
@@ -97,6 +101,13 @@ public static class Abilities
         Passive(AbilityId.Acid, "ACID", AbilityId.Beam),
         Passive(AbilityId.Shield, "SHIELD", AbilityId.Mine),
         Passive(AbilityId.Magnet, "MAGNET", AbilityId.Frost),
+        Passive(AbilityId.Drift, "DRIFT", AbilityId.Orbit),
+        Passive(AbilityId.Chain, "CHAIN BLAST", AbilityId.Flak),
+        Passive(AbilityId.Slow, "SLOW FIELD", AbilityId.Hole),
+        Passive(AbilityId.Nerve, "NERVE", AbilityId.Nerve),
+        Passive(AbilityId.Berserk, "BERSERK", AbilityId.Berserk),
+        Passive(AbilityId.Repair, "REPAIR", AbilityId.Repair),
+        Passive(AbilityId.Finisher, "FINISHER", AbilityId.Finisher),
     };
 
     private static AbilitySpec Weapon(AbilityId id, string label, AbilityFamily family, AbilityId partner, string evolved) =>
@@ -168,8 +179,11 @@ public static class Abilities
 
     // ───────────── 경험치 ─────────────
 
+    /// <summary>이 레벨부터는 카드가 절반쯤만 자주 나오고, 대신 언제나 보라 이상이다 (싸움이 자꾸 끊기지 않게)</summary>
+    public const int VeteranLevel = 14;
+
     /// <summary>다음 레벨에 필요한 경험치</summary>
-    public static float Need(int level) => 11f + 6.5f * level;
+    public static float Need(int level) => (11f + 6.5f * level) * (level >= VeteranLevel ? 1.9f : 1f);
     public static float XpRatio => Mathf.Clamp01(Xp / Need(Level));
 
     /// <summary>적을 쓰러뜨림. value는 웨이브로 단단해지기 전의 체력 (웨이브가 지나도 같은 적은 같은 경험치)</summary>
@@ -223,8 +237,8 @@ public static class Abilities
         return n;
     }
 
-    /// <summary>같은 계열을 n개 모았을 때 더해지는 피해 (0.25 = 25%)</summary>
-    public static float SetBonus(int n) => n >= 4 ? 1f : n == 3 ? 0.6f : n == 2 ? 0.25f : 0f;
+    /// <summary>같은 계열을 n개 모았을 때 더해지는 피해 (0.2 = 20%)</summary>
+    public static float SetBonus(int n) => n >= 4 ? 0.7f : n == 3 ? 0.45f : n == 2 ? 0.2f : 0f;
 
     // ───────────── 힘 (스토리 모드에서는 모두 1배) ─────────────
 
@@ -240,15 +254,23 @@ public static class Abilities
         AbilityId.Acid => acidRate[level],          // 맞은 적이 1초마다 잃는 체력 (최대 체력의 비율)
         AbilityId.Shield => shieldTime[level],      // 다시 차는 시간 (초)
         AbilityId.Magnet => 0.55f * level,          // 끌어당기는 거리
+        AbilityId.Drift => 0.03f + 0.06f * level,   // 움직이는 동안의 공격 속도
+        AbilityId.Chain => 0.12f + 0.08f * level,   // 쓰러진 적이 터지는 피해 (그 적의 최대 체력의 비율)
+        AbilityId.Slow => 0.08f + 0.06f * level,    // 기체 둘레의 탄이 느려지는 비율
+        AbilityId.Nerve => 0.05f + 0.09f * level,   // 탄을 스쳐 끝까지 쌓았을 때의 피해
+        AbilityId.Berserk => 0.05f + 0.05f * level, // 잃은 하트 하나마다의 피해
+        AbilityId.Repair => repairKills[level],     // 하트 하나를 되찾는 데 필요한 처치 수
+        AbilityId.Finisher => 0.03f + 0.03f * level,// 체력이 이 비율 아래면 바로 쓰러짐
         _ => 0f,
     };
 
-    private static float Now(AbilityId id) => At(id, LevelOf(id));
+    private static float Now(AbilityId id) => Has(id) ? At(id, LevelOf(id)) : 0f;
 
     /// <summary>모든 무기의 피해 배율 (계열 제외)</summary>
-    public static float DamagePower => (1f + Now(AbilityId.Power)) * (1f + (Endless.Active ? overload : 0f));
+    public static float DamagePower => (1f + Now(AbilityId.Power)) * (1f + (Endless.Active ? overload : 0f))
+        * (1f + Now(AbilityId.Nerve) * Arsenal.NerveRatio) * (1f + Now(AbilityId.Berserk) * Arsenal.LostHearts);
     /// <summary>모든 무기의 공격 속도 배율</summary>
-    public static float Haste => (1f + Now(AbilityId.Rapid)) * (1f + (Endless.Active ? overclock : 0f));
+    public static float Haste => (1f + Now(AbilityId.Rapid)) * (1f + (Endless.Active ? overclock : 0f)) * (Arsenal.IsMoving ? 1f + Now(AbilityId.Drift) : 1f);
     /// <summary>그 계열 무기의 피해 배율</summary>
     public static float PowerOf(AbilityFamily family) => DamagePower * (1f + SetBonus(FamilyCount(family)));
 
@@ -275,11 +297,22 @@ public static class Abilities
     /// <summary>코인과 아이템을 끌어당기는 거리의 배율</summary>
     public static float MagnetReach => 1f + Now(AbilityId.Magnet);
 
+    /// <summary>쓰러진 적이 터지는 피해 (그 적의 최대 체력의 비율)</summary>
+    public static float ChainShare => Now(AbilityId.Chain);
+    /// <summary>기체에서 이 거리 안의 탄이 느려짐 (월드 단위)과 느려지는 비율</summary>
+    public const float SlowReach = 1.9f;
+    public static float SlowShare => Now(AbilityId.Slow);
+    /// <summary>하트 하나를 되찾는 데 필요한 처치 수 (0이면 없음)</summary>
+    public static int RepairKills => Mathf.RoundToInt(Now(AbilityId.Repair));
+    /// <summary>체력이 이 비율 아래로 내려간 적은 바로 쓰러짐</summary>
+    public static float FinishRatio => Now(AbilityId.Finisher);
+
     // 레벨 0(없음)~5의 값
     private static readonly float[] splitShare = { 0f, 0.25f, 0.35f, 0.45f, 0.55f, 0.7f };
     private static readonly float[] critChance = { 0f, 0.1f, 0.18f, 0.26f, 0.34f, 0.42f };
     private static readonly float[] acidRate = { 0f, 0.03f, 0.045f, 0.06f, 0.08f, 0.1f };
-    private static readonly float[] shieldTime = { 0f, 32f, 27f, 23f, 19f, 15f };
+    private static readonly float[] shieldTime = { 0f, 38f, 33f, 28f, 24f, 20f };
+    private static readonly float[] repairKills = { 0f, 130f, 110f, 95f, 80f, 65f };
 
     // ───────────── 카드 뽑기 ─────────────
 
@@ -312,7 +345,7 @@ public static class Abilities
             if (weapons.Count == 0 && !spec.IsWeapon) continue;
 
             float weight = level > 0 ? 1.6f : spec.IsWeapon ? 1.3f : 0.8f;
-            if (level == 0 && Has(spec.partner)) weight += 1.2f;
+            if (level == 0 && spec.HasPartner && Has(spec.partner)) weight += 1.2f;
             if (level == 0 && spec.IsWeapon && FamilyCount(spec.family) > 0) weight += 0.4f;
             int gain = Mathf.Min(RollGain(reward), MaxLevel - level);
             if (reward && gain < 2) weight *= 0.3f;
@@ -338,7 +371,7 @@ public static class Abilities
     {
         float luck = Mathf.Min(0.12f, Endless.Wave * 0.004f);
         float roll = Random.value;
-        if (reward) return roll < 0.25f + luck ? 3 : 2;
+        if (reward || Level > VeteranLevel) return roll < (reward ? 0.25f : 0.12f) + luck ? 3 : 2;
         return roll < 0.05f + luck * 0.5f ? 3 : roll < 0.27f + luck * 1.5f ? 2 : 1;
     }
 
@@ -384,7 +417,7 @@ public static class Abilities
         Changed?.Invoke();
     }
 
-    public const float OverloadStep = 0.08f, OverclockStep = 0.06f;
+    public const float OverloadStep = 0.05f, OverclockStep = 0.04f;
     /// <summary>점수 카드가 주는 점수</summary>
     public static int BountyValue(int gain) => 100 * Endless.Wave * gain;
 

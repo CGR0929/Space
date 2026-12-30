@@ -37,12 +37,16 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     /// <summary>하트 수가 바뀔 때 호출 (이전, 현재)</summary>
     public event System.Action<int, int> HeartsChanged;
 
-    public bool IsAlive => hearts > 0;
-    public int Hearts => hearts;
+    public bool IsAlive => Count > 0;
+    public int Hearts => Count;
     /// <summary>난이도별 최대 하트 수 (쉬움 4 / 보통 3 / 어려움 2)</summary>
     public int MaxHearts => Difficulty.Settings.hearts;
     /// <summary>하트를 잃은 상태인지 (하트 아이템은 이때만 나온다)</summary>
-    public bool CanGainHeart => IsAlive && hearts < MaxHearts;
+    public bool CanGainHeart => IsAlive && Count < MaxHearts;
+    /// <summary>지금까지 되찾은 하트 수</summary>
+    public int Healed { get; private set; }
+    /// <summary>앞으로 남은 무적 시간 (초)</summary>
+    public float ShieldLeft => Mathf.Max(invincibleUntil, shieldUntil) - Time.time;
     /// <summary>무적 시간의 남은 비율 (1 → 0, 깜빡임 연출용)</summary>
     public float InvincibleRatio => invincibleTime > 0f ? Mathf.Clamp01((invincibleUntil - Time.time) / invincibleTime) : 0f;
 
@@ -57,7 +61,17 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     /// <summary>탄에 맞는 원의 반지름 (월드 단위)</summary>
     public float HitRadius { get; private set; }
 
-    private int hearts;
+    // 하트 수는 섞어서 들고, 같은 수를 그냥도 적어 둔다. 메모리에서 찾아 고치면 그쪽을 건드리게 되어 들킨다
+    private SafeInt hearts;
+    private int plainHearts;
+    private int Count
+    {
+        get => hearts.Value;
+        set => hearts.Value = plainHearts = value;
+    }
+    /// <summary>하트 수를 밖에서 고치지 않았는지</summary>
+    public bool Untouched => plainHearts == hearts.Value;
+
     private float invincibleUntil;
     private float shieldUntil;
     private float pendingUntil;
@@ -68,7 +82,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     private void Awake()
     {
-        hearts = MaxHearts;
+        Count = MaxHearts;
         shooting = GetComponent<PlayerShooting>();
         HitRadius = TryGetComponent(out CircleCollider2D circle) ? circle.radius * transform.lossyScale.x : 0.1f;
     }
@@ -164,11 +178,11 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     private void LoseHeart()
     {
-        SetHearts(hearts - 1);
+        SetHearts(Count - 1);
         ScoreKeeper.OnPlayerHit();
         Damaged?.Invoke(1);
 
-        if (hearts <= 0)
+        if (Count <= 0)
         {
             Die();
             return;
@@ -178,7 +192,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         // 촘촘한 탄막 속에서 연달아 맞지 않도록 화면의 탄을 지워 숨 돌릴 틈을 줌
         EnemyBulletController2D.DespawnAll(withEffect: true);
         PlayHitEffects();
-        if (hearts == 1) Narrator.Say("danger", interrupt: true, cooldown: 12f);
+        if (Count == 1) Narrator.Say("danger", interrupt: true, cooldown: 12f);
     }
 
     /// <summary>잠깐 동안 피해를 받지 않게 함 (카드를 고르고 돌아온 직후)</summary>
@@ -188,7 +202,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     public bool GainHeart()
     {
         if (!CanGainHeart) return false;
-        SetHearts(hearts + 1);
+        SetHearts(Count + 1);
+        Healed++;
         return true;
     }
 
@@ -203,9 +218,9 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     private void SetHearts(int value)
     {
-        int previous = hearts;
-        hearts = Mathf.Clamp(value, 0, MaxHearts);
-        HeartsChanged?.Invoke(previous, hearts);
+        int previous = Count;
+        Count = Mathf.Clamp(value, 0, MaxHearts);
+        HeartsChanged?.Invoke(previous, Count);
     }
 
     private void PlayHitEffects()

@@ -80,6 +80,8 @@ public class PlayerBulletController2D : MonoBehaviour
         if (target == null) return;
 
         Vector2 d = target.position - transform.position;
+        // 지나친 적을 되돌아가 쫓지는 않음
+        if (d.y < -0.5f) { target = null; return; }
         float angle = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
         transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.Euler(0f, 0f, angle), turnRate * Time.deltaTime);
     }

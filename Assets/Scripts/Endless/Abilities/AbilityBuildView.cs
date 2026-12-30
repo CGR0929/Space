@@ -30,7 +30,12 @@ public class AbilityBuildView : MonoBehaviour
     {
         Fill(weapons, Abilities.Weapons);
         Fill(passives, Abilities.Passives);
-        if (sets != null) sets.text = AbilityText.Sets();
+        if (sets == null) return;
+        // 계열이 셋이면 한 줄에 다 안 들어갈 수 있으므로, 단어 중간에서 꺾이지 않게 글자를 줄임
+        sets.textWrappingMode = TextWrappingModes.NoWrap;
+        sets.enableAutoSizing = true;
+        if (sets.fontSizeMin > sets.fontSize * 0.5f || sets.fontSizeMax < sets.fontSize) { sets.fontSizeMax = sets.fontSize; sets.fontSizeMin = sets.fontSize * 0.5f; }
+        sets.text = AbilityText.Sets();
     }
 
     private static void Fill(Slot[] slots, IReadOnlyList<AbilityId> owned)

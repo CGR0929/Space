@@ -138,7 +138,7 @@ MonoBehaviour:
   lifetime: 2.6
   damage: 1
   pierce: 0
-  turnRate: 300
+  turnRate: 200
   impactColor: {r: 1, g: 0.6, b: 0.85, a: 1}
   fragmentPrefab: {fileID: 0}
 --- !u!61 &1849115561143806797

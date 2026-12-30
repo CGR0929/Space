@@ -104,7 +104,7 @@ public class Boss : MonoBehaviour, IDamageable, ILaserResistant
         entryTarget = new Vector3(target.x, target.y, transform.position.z);
         transform.position = new Vector3(target.x, Playfield.Top + spawnAbove, transform.position.z);
 
-        runner = new PatternRunner(bullets, () => (Vector2)transform.position + muzzleOffset, firePoints);
+        runner = new PatternRunner(bullets, () => (Vector2)transform.position + muzzleOffset, firePoints) { Ease = Difficulty.BossEase };
         runner.Prewarm(prewarmBullets);
         EnemyMarker.Follow(transform);
     }

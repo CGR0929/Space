@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 순위표 화면: 무한 모드의 상위 10명과 내 순위. 메인 메뉴와 무한 모드 결과 화면에서 연다.
+/// 순위표 화면: 무한 모드의 상위 10명과 내 순위 (점수가 같으면 플레이 시간이 짧은 사람이 위). 메인 메뉴와 무한 모드 결과 화면에서 연다.
 /// 10위 밖이면 맨 아랫줄에 내 순위를 따로 보여 준다.
 /// </summary>
 public class RankingScreen : OverlayScreen
@@ -13,7 +13,7 @@ public class RankingScreen : OverlayScreen
     [Tooltip("10위 밖일 때 내 줄")]
     public RankRow myRow;
     public TMP_Text idText;
-    [Tooltip("이 기기의 최고 점수와 웨이브")]
+    [Tooltip("이 기기의 최고 점수, 웨이브와 플레이 시간")]
     public TMP_Text bestText;
     public TMP_Text bestWaveText;
     public Button changeIdButton;
@@ -45,6 +45,7 @@ public class RankingScreen : OverlayScreen
         Current = this;
         changeIdButton.onClick.AddListener(() => IdEntry.Open(canSkip: false, Load));
         backButton.onClick.AddListener(Close);
+        Playfield.LayoutChanged += FitMessage;
     }
 
     private void Start() => Load();
@@ -52,6 +53,7 @@ public class RankingScreen : OverlayScreen
     protected override void OnDestroy()
     {
         base.OnDestroy();
+        Playfield.LayoutChanged -= FitMessage;
         if (Current == this) Current = null;
     }
 
@@ -66,7 +68,8 @@ public class RankingScreen : OverlayScreen
         idText.text = PlayerId.HasId ? PlayerId.Current : "-";
         int best = ScoreKeeper.BestEndless;
         bestText.text = best > 0 ? best.ToString() : "-";
-        bestWaveText.text = best > 0 ? "WAVE " + Endless.BestWave : "";
+        int time = ScoreKeeper.BestEndlessTime;
+        bestWaveText.text = best <= 0 ? "" : "WAVE " + Endless.BestWave + (time > 0 ? "\n<color=#9ECCF2>" + PlayTime.Text(time) + "</color>" : "");
         foreach (RankRow row in rows) row.Clear();
         myRow.Clear();
         Say(loadingSprite);
@@ -106,6 +109,12 @@ public class RankingScreen : OverlayScreen
         message.enabled = sprite != null;
         if (sprite == null) return;
         message.sprite = sprite;
-        message.rectTransform.sizeDelta = sprite.rect.size * (Playfield.IsPortrait ? 1.5f : 1f);
+        FitMessage();
+    }
+
+    /// <summary>폰을 세로로 들었을 때는 글을 더 크게 (돌릴 때마다 다시 맞춤)</summary>
+    private void FitMessage()
+    {
+        if (message.sprite != null) message.rectTransform.sizeDelta = message.sprite.rect.size * (Playfield.IsPortrait ? 1.5f : 1f);
     }
 }

@@ -41,7 +41,7 @@ public class PatternRunner
             foreach (BossPattern pattern in patterns)
             {
                 yield return Run(pattern, speedMultiplier);
-                yield return new WaitForSeconds(pattern.delayAfter * Difficulty.Settings.bossPause);
+                yield return new WaitForSeconds(pattern.delayAfter * Difficulty.Settings.bossPause * Ease);
             }
         }
     }
@@ -55,6 +55,9 @@ public class PatternRunner
         }
     }
 
+    /// <summary>쏘는 간격과 쉬는 시간에 곱하는 값 (클수록 느긋함)</summary>
+    public float Ease { get; set; } = 1f;
+
     /// <summary>패턴 하나를 repeat번 쏨</summary>
     public IEnumerator Run(BossPattern p, float speedMultiplier)
     {
@@ -66,7 +69,7 @@ public class PatternRunner
         int count = ScaledCount(p);
         // 나선은 팔 개수 대신 연사 간격으로 촘촘함을 조절
         bool spiral = p.type == BossPatternType.Spiral || p.type == BossPatternType.Flower;
-        float interval = spiral ? p.interval / Difficulty.Settings.bulletCount : p.interval;
+        float interval = (spiral ? p.interval / Difficulty.Settings.bulletCount : p.interval) * Ease;
         GameObject second = p.secondBullet >= 0 && p.secondBullet < bullets.Length ? bullets[p.secondBullet] : prefab;
         float gapX = PlayerPosition.x;
 

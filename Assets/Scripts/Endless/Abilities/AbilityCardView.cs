@@ -77,7 +77,7 @@ public class AbilityCardView : MonoBehaviour
         statText.text = AbilityText.Stat(card);
 
         // 짝: 무엇과 함께 있어야 진화하는지
-        partner.SetActive(card.kind == AbilityCardKind.Level);
+        partner.SetActive(card.kind == AbilityCardKind.Level && spec.HasPartner);
         if (partner.activeSelf)
         {
             bool owned = Abilities.Has(spec.partner);

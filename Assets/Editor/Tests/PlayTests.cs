@@ -23,8 +23,8 @@ public static class PlayTests
     const string KeyFailed = "PlayTests.Failed";
     const string KeyPref = "PlayTests.Difficulty";
     const string KeyPrefSaved = "PlayTests.DifficultySaved";
-    static readonly string[] BestKeys = { "BestScore_Easy", "BestScore_Normal", "BestScore_Hard", "BestScore_Endless2", "BestWave_Endless2" };
-    static readonly string[] TextKeys = { "PlayerId", "RankPending_Endless2" };
+    static readonly string[] BestKeys = { "BestScore_Easy", "BestScore_Normal", "BestScore_Hard", "BestScore_Endless3", "BestWave_Endless3", "GuideKeys", "GuideTouch" };
+    static readonly string[] TextKeys = { "PlayerId", "RankPending_Endless3" };
 
     class Step
     {
@@ -51,7 +51,9 @@ public static class PlayTests
     }
 
     // ───────────── 진입점 ─────────────
-    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Laser,Easy,Hard,Enemies,Weapons,MidBosses,Practice,Ranking,PhoneMenu,PhoneStage,PhoneBoss");
+    public static void All() => Begin("Menu,Stage1,Rounds,Boss,Laser,Easy,Hard,Enemies,Weapons,MidBosses,Practice,Ranking,Endless,AbilityCards,NewSkills,SkillBullets,Guide,Cheat,Autoplay,PhoneMenu,PhoneStage,PhoneBoss,PhoneEndless,PhoneAbility,PhoneGuide");
+    /// <summary>TESTS 환경 변수에 적은 것들만 (쉼표로)</summary>
+    public static void Some() => Begin(Environment.GetEnvironmentVariable("TESTS"));
     public static void Menu() => Begin("Menu");
     public static void Stage1() => Begin("Stage1");
     public static void Boss() => Begin("Boss");
@@ -151,7 +153,7 @@ public static class PlayTests
         string scenePath = next switch
         {
             "Menu" or "Practice" or "Ranking" or "PhoneMenu" => "Assets/Scenes/MainMenu.unity",
-            "Endless" or "PlayEndless" or "PhoneEndless" or "AbilityCards" or "PhoneAbility" or "SupportA" or "SupportB" or "SupportC" or "ClearA" or "ClearB" or "ClearC" => "Assets/Scenes/Endless.unity",
+            "Endless" or "PlayEndless" or "PhoneEndless" or "AbilityCards" or "PhoneAbility" or "SupportA" or "SupportB" or "SupportC" or "SupportD" or "NewSkills" or "SkillBullets" or "Cheat" or "Autoplay" or "PhoneGuide" or "ClearA" or "ClearB" or "ClearC" => "Assets/Scenes/Endless.unity",
             "Rounds" or "Enemies" or "MidBosses" => "Assets/Scenes/Stage2.unity",
             "Boss" or "PhoneBoss" or "Laser" or "Weapons" or "WeaponsA" or "WeaponsB" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
@@ -169,6 +171,8 @@ public static class PlayTests
         foreach (string key in TextKeys) PlayerPrefs.DeleteKey(key);
         // 아이디를 처음 정하는 흐름은 Ranking과 PhoneMenu에서만 확인
         if (next != "Ranking" && next != "PhoneMenu") PlayerPrefs.SetString("PlayerId", "TESTER");
+        // 첫 판 안내는 Guide와 PhoneGuide에서만 확인
+        if (!next.EndsWith("Guide")) { PlayerPrefs.SetInt("GuideKeys", 1); PlayerPrefs.SetInt("GuideTouch", 1); }
         EditorSceneManager.OpenScene(scenePath);
         EditorApplication.update -= Tick;
         EditorApplication.update += Tick;
@@ -355,7 +359,7 @@ public static class PlayTests
     {
         int n = 0;
         foreach (EnemyBulletController2D b in Object.FindObjectsByType<EnemyBulletController2D>())
-            if (b.name.StartsWith(namePrefix)) n++;
+            if (!b.Soft && b.name.StartsWith(namePrefix)) n++;
         return n;
     }
 
@@ -457,8 +461,8 @@ public static class PlayTests
     /// <summary>테스트 중 죽지 않도록, 마지막 하트가 되면 시작 하트 수로 되돌림 (피격·무적은 평소대로)</summary>
     static void MakePlayerTough() => vars["keepAlive"] = true;
 
-    static readonly System.Reflection.FieldInfo HeartsField =
-        typeof(PlayerHealth).GetField("hearts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    static readonly System.Reflection.PropertyInfo HeartsField =
+        typeof(PlayerHealth).GetProperty("Count", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 
     static readonly System.Reflection.FieldInfo InvincibleField =
         typeof(PlayerHealth).GetField("invincibleUntil", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
@@ -578,8 +582,8 @@ public static class PlayTests
             case "PhoneStage": return PhoneStageScenario();
             case "PhoneBoss": return PhoneBossScenario();
             case "Boss": return BossScenario();
-            case "Easy": return LevelScenario(DifficultyLevel.Easy, BossHp * 0.9f, 0.62f, 4);
-            case "Hard": return LevelScenario(DifficultyLevel.Hard, BossHp * 1.1f, 0.9f, 2);
+            case "Easy": return LevelScenario(DifficultyLevel.Easy, BossHp * 0.78f, 0.62f, 4);
+            case "Hard": return LevelScenario(DifficultyLevel.Hard, BossHp * 1.1f, 0.87f, 2);
             case "Rounds": return RoundsScenario();
             case "Laser": return LaserScenario();
             case "Enemies": return EnemiesScenario();
@@ -598,6 +602,13 @@ public static class PlayTests
             case "SupportA": return SupportScenario(0, 3);
             case "SupportB": return SupportScenario(3, 6);
             case "SupportC": return SupportScenario(6, 9);
+            case "SupportD": return SupportScenario(9, 12);
+            case "NewSkills": return NewSkillsScenario();
+            case "SkillBullets": return SkillBulletsScenario();
+            case "Cheat": return CheatScenario();
+            case "Autoplay": return AutoplayScenario();
+            case "Guide": return GuideScenario(false);
+            case "PhoneGuide": return GuideScenario(true);
             case "AbilityCards": return AbilityCardsScenario();
             case "PhoneAbility": return PhoneAbilityScenario();
             case "PlayEasy": case "PlayNormal": case "PlayHard": return PlayScenario();
@@ -651,8 +662,8 @@ public static class PlayTests
         {
             PlayerPrefs.SetInt("BestScore_Easy", 48200);
             PlayerPrefs.SetInt("BestScore_Normal", 12350);
-            PlayerPrefs.SetInt("BestScore_Endless2", 65430);
-            PlayerPrefs.SetInt("BestWave_Endless2", 12);
+            PlayerPrefs.SetInt("BestScore_Endless3", 65430);
+            PlayerPrefs.SetInt("BestWave_Endless3", 12);
             return true;
         }),
         S("down arrow selects RANKING", 3f, () => SelectedName() == "RankingButton", () => Press(Key.DownArrow)),
@@ -795,8 +806,8 @@ public static class PlayTests
         {
             PlayerPrefs.SetInt("BestScore_Easy", 48200);
             PlayerPrefs.SetInt("BestScore_Normal", 123500);
-            PlayerPrefs.SetInt("BestScore_Endless2", 165430);
-            PlayerPrefs.SetInt("BestWave_Endless2", 24);
+            PlayerPrefs.SetInt("BestScore_Endless3", 165430);
+            PlayerPrefs.SetInt("BestWave_Endless3", 24);
             Find<MainMenuManager>().ClosePractice();
             TapButton("StartButton");
         }),
@@ -1363,7 +1374,7 @@ public static class PlayTests
             float rate = DropRate(SpecialItem.ItemType.Heart);
             HeartsField.SetValue(Find<PlayerHealth>(), 3);
             vars["rate"] = rate;
-            return rate > 0.2f && rate < 0.4f;
+            return Mathf.Abs(rate - Difficulty.Settings.heartChance) < 0.1f;
         }, () => $"{vars["rate"]:P0}"),
         Check("lightning is very rare, and never drops while the special is ready", () =>
         {
@@ -1729,13 +1740,15 @@ public static class PlayTests
             HeavyEnemy heavy = Spawn<HeavyEnemy>("EnemyHeavy", 0.5f, 1.12f);
             heavy.bulletPrefab = heavy.ringBullet = null;
         }),
-        S("a hit lowers the weapon and breaks the combo", 2f, () => Find<PlayerShooting>().WeaponLevel == 2 && ScoreKeeper.Combo == 0, () =>
+        S("a hit breaks the combo", 2f, () => ScoreKeeper.Combo == 0 && StepTime > 0.5f, () =>
         {
             ClearEnemies();
             ScoreKeeper.AddKill(100, Vector3.zero);
-            vars["hearts"] = Find<PlayerHealth>().Hearts;
+            typeof(PlayerShooting).GetField("hitsTaken", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(Find<PlayerShooting>(), 0);
             Find<PlayerHealth>().TakeDamage(1);
         }),
+        Check("the first hit leaves the weapon alone", () => Find<PlayerShooting>().WeaponLevel == 3),
+        S("the second one lowers it", 2f, () => Find<PlayerShooting>().WeaponLevel == 2 && StepTime > 0.5f, () => { InvincibleField.SetValue(Find<PlayerHealth>(), 0f); Find<PlayerHealth>().TakeDamage(1); }),
         Check("HUD shows the score", () => Find<ScoreHud>().bestText.text.Contains("BEST"), () => Find<ScoreHud>().scoreText.text),
 
         // 다음 라운드로 이어지고, 게임 오버 때 최고 점수가 저장되고, 다시 시작하면 되돌아감
@@ -2168,7 +2181,7 @@ public static class PlayTests
         Capture("practice_play"),
         S("game over", 5f, () => GameOverManager.IsShowing, () => { ScoreKeeper.AddKill(100, Vector3.zero); Find<PlayerHealth>().Kill(); }),
         Check("best score is not saved in practice", () => ScoreKeeper.BestFor(Difficulty.Current) == 0),
-        Check("and nothing goes to the ranking", () => PlayerId.HasId && !PlayerPrefs.HasKey("RankPending_Endless2")),
+        Check("and nothing goes to the ranking", () => PlayerId.HasId && !PlayerPrefs.HasKey("RankPending_Endless3")),
         S("RETRY keeps the weapon without choosing again", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null && Find<PlayerShooting>().Mark == 2, () => Find<GameOverManager>().Retry()),
         WaitGameplayStart(),
         Check("still in practice", () => Practice.Active && WeaponSelect.Current == null),
@@ -2227,7 +2240,7 @@ public static class PlayTests
             Type(Key.Digit7, "KI7"),
             S("a free ID is accepted and the game starts", 15f, () => PlayerId.Current == "KI7" && SceneManager.GetActiveScene().name == "Endless" && Find<PlayerHealth>() != null, () => Press(Key.Enter)),
             WaitGameplayStart(),
-            S("quitting without points sends nothing", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f && !PlayerPrefs.HasKey("RankPending_Endless2"), () =>
+            S("quitting without points sends nothing", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f && !PlayerPrefs.HasKey("RankPending_Endless3"), () =>
             {
                 typeof(ScoreKeeper).GetProperty("Score").SetValue(null, 0);
                 Find<PauseManager>().PauseGame();
@@ -2241,6 +2254,8 @@ public static class PlayTests
             S("open the ranking", 5f, () => Shown() != null && StepTime > 1.2f, () => Main().OnRankingButton()),
             Check("top of the list", () => Shown().top[0].id == "MINJUN" && Shown().top[0].place == 1 && Shown().top[0].wave == 27 && Shown().total == 11 && !Shown().HasMe
                 && RankingScreen.Current.rows[0].idText.text == "MINJUN" && RankingScreen.Current.rows[0].detailText.text == "WAVE 27"),
+            Check("play times are shown", () => Shown().top[0].time == 754 && RankingScreen.Current.rows[0].timeText.text == "12:34" && RankingScreen.Current.rows[2].timeText.text == "1:02:05",
+                () => RankingScreen.Current.rows[0].timeText.text + " " + RankingScreen.Current.rows[2].timeText.text),
             Capture("ranking"),
             Load("no connection", "http://127.0.0.1:9/api/endless", () => RankingScreen.Current.message.sprite == RankingScreen.Current.offlineSprite),
             Capture("ranking_offline"),
@@ -2251,37 +2266,50 @@ public static class PlayTests
             S("play the story", 15f, () => SceneManager.GetActiveScene().name == "Stage1" && Find<PlayerHealth>() != null, () => { Main().StartGame(1); GameManager.isRetry = true; }),
             WaitGameplayStart(),
             S("game over in the story", 6f, () => GameOverManager.IsShowing && Find<ResultPanel>() != null && StepTime > 3f, () => { ScoreKeeper.AddBonus(150000 - ScoreKeeper.Score); Find<PlayerHealth>().Kill(); }),
-            Check("a story score is not ranked", () => !Find<ResultPanel>().bestText.text.Contains("RANKING") && !PlayerPrefs.HasKey("RankPending_Endless2") && !OnScreen("RankingButton")),
+            Check("a story score is not ranked", () => !Find<ResultPanel>().bestText.text.Contains("RANKING") && !PlayerPrefs.HasKey("RankPending_Endless3") && !OnScreen("RankingButton")),
             Capture("gameover_story"),
             S("back to the menu", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1f, () => { Time.timeScale = 1f; SceneManager.LoadScene("MainMenu"); }),
 
             PlayEndless("play endless"),
             WaitGameplayStart(),
+            S("play for a moment", 6f, () => PlayTime.Seconds >= 2),
             S("game over", 6f, () => GameOverManager.IsShowing && Find<ResultPanel>() != null, () => { ScoreKeeper.AddBonus(20000 - ScoreKeeper.Score); Find<PlayerHealth>().Kill(); }),
             S("my place appears", 6f, () => Find<ResultPanel>().bestText.text.Contains("RANKING  9 / 12") && StepTime > 2.5f),
             Check("the wave is shown", () => Find<ResultPanel>().detailText.text.Contains("WAVE  1"), () => Find<ResultPanel>().detailText.text),
+            Check("and the play time", () => PlayTime.Seconds > 0 && Find<ResultPanel>().detailText.text.Contains("TIME  " + PlayTime.Text(PlayTime.Seconds)), () => Find<ResultPanel>().detailText.text),
             Capture("gameover_place"),
-            Check("nothing is left to send", () => !PlayerPrefs.HasKey("RankPending_Endless2")),
+            Check("nothing is left to send", () => !PlayerPrefs.HasKey("RankPending_Endless3")),
             S("open the ranking from here", 5f, () => Shown() != null && StepTime > 1.2f, () => Find<ResultPanel>().OpenRanking()),
+            Check("my play time is listed", () => Shown().me.time == Mathf.Max(1, PlayTime.Seconds) && ScoreKeeper.BestEndlessTime == Shown().me.time, () => $"{Shown().me.time} {PlayTime.Seconds} {ScoreKeeper.BestEndlessTime}"),
             Check("my row is marked", () => Shown().me.place == 9 && Shown().me.wave == 1 && RankingScreen.Current.rows[8].idText.text == "KI7" && RankingScreen.Current.myRow.GetComponent<CanvasGroup>().alpha == 0f),
-            Check("my best is shown", () => RankingScreen.Current.bestText.text == ScoreKeeper.BestEndless.ToString() && RankingScreen.Current.bestWaveText.text == "WAVE 1" && ScoreKeeper.BestEndless >= 20000),
+            Check("my best is shown", () => RankingScreen.Current.bestText.text == ScoreKeeper.BestEndless.ToString() && RankingScreen.Current.bestWaveText.text.StartsWith("WAVE 1\n") && RankingScreen.Current.bestWaveText.text.Contains(PlayTime.Text(PlayTime.Seconds)) && ScoreKeeper.BestEndless >= 20000,
+                () => RankingScreen.Current.bestWaveText.text),
             Capture("ranking_me"),
             S("Esc goes back to game over", 3f, () => RankingScreen.Current == null && GameOverManager.IsShowing && StepTime > 0.3f, () => Press(Key.Escape)),
 
-            S("RETRY without a connection", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null, () => { RankingService.Url = "http://127.0.0.1:9/api/endless"; Find<GameOverManager>().Retry(); }),
+            S("RETRY", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null, () => Find<GameOverManager>().Retry()),
             WaitGameplayStart(),
             Check("RETRY starts from nothing", () => ScoreKeeper.Score < 2000 && Endless.Wave == 1 && Endless.Active, () => $"{ScoreKeeper.Score}, wave {Endless.Wave}"),
-            S("quit from the pause menu", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f, () =>
+            S("with a new ticket", 6f, () => RankingService.HasTicket),
+            S("quit from the pause menu while the connection is lost", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f, () =>
             {
+                RankingService.Url = "http://127.0.0.1:9/api/endless";
                 ScoreKeeper.AddBonus(45000 - ScoreKeeper.Score);
                 Find<PauseManager>().PauseGame();
                 Find<PauseManager>().QuitToMainMenu();
             }),
-            Check("the score waits on this device", () => PlayerPrefs.GetString("RankPending_Endless2").Contains($"\"score\":{ScoreKeeper.Score},") && ScoreKeeper.Score >= 45000, () => PlayerPrefs.GetString("RankPending_Endless2")),
+            Check("the score waits on this device", () => PlayerPrefs.GetString("RankPending_Endless3").Contains($"\"score\":{ScoreKeeper.Score},") && ScoreKeeper.Score >= 45000, () => PlayerPrefs.GetString("RankPending_Endless3")),
             S("connected again: opening the ranking sends it", 6f, () => Shown() != null && StepTime > 1.2f, () => { RankingService.Url = server; Main().OnRankingButton(); }),
-            Check("sent and listed", () => Shown().me.score == ScoreKeeper.Score && Shown().me.place == 7 && !PlayerPrefs.HasKey("RankPending_Endless2"), () => JsonUtility.ToJson(Shown().me)),
+            Check("sent and listed", () => Shown().me.score == ScoreKeeper.Score && Shown().me.place == 7 && !PlayerPrefs.HasKey("RankPending_Endless3"), () => JsonUtility.ToJson(Shown().me)),
 
-            PlayEndless("play without an ID", () => { RankingScreen.Current.Close(); PlayerId.Current = ""; }),
+            PlayEndless("start without a connection", () => { RankingScreen.Current.Close(); RankingService.Url = "http://127.0.0.1:9/api/endless"; }),
+            WaitGameplayStart(),
+            S("game over", 6f, () => GameOverManager.IsShowing && Find<ResultPanel>() != null && StepTime > 2.5f, () => { ScoreKeeper.AddBonus(90000); Find<PlayerHealth>().Kill(); }),
+            Check("a game without a ticket is not ranked, and says so", () => Find<ResultPanel>().bestText.text.Contains("OFFLINE  NOT RANKED") && !PlayerPrefs.HasKey("RankPending_Endless3"), () => Find<ResultPanel>().bestText.text),
+            Capture("gameover_offline"),
+            S("menu again", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f, () => { RankingService.Url = server; Find<GameOverManager>().GoToMainMenu(); }),
+
+            PlayEndless("play without an ID", () => PlayerId.Current = ""),
             WaitGameplayStart(),
             S("game over without an ID", 6f, () => GameOverManager.IsShowing && Find<ResultPanel>() != null, () => { ScoreKeeper.AddBonus(5000); Find<PlayerHealth>().Kill(); }),
             S("nothing is sent", 5f, () => Shown() != null && StepTime > 0.5f, () => Find<ResultPanel>().OpenRanking()),
@@ -2291,6 +2319,100 @@ public static class PlayTests
             Type(Key.Numpad9, "Z9"),
             S("sends the game just played", 6f, () => IdEntry.Current == null && Shown() != null, () => Press(Key.Enter)),
             Check("it is listed under the new ID", () => Shown().total == 13 && Shown().me.id == "Z9" && Shown().me.score == ScoreKeeper.Score, () => JsonUtility.ToJson(Shown().me)),
+        };
+    }
+
+    /// <summary>핵: 메모리의 점수·하트를 고치기, 끝나지 않는 무적, 작아진 기체 → 그 판의 기록은 어디에도 남지 않음</summary>
+    static List<Step> CheatScenario()
+    {
+        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static;
+        void Poke(object target, Type type, string field, object value) => type.GetField(field, hidden).SetValue(target, value);
+        var list = new List<Step>
+        {
+            S("scene ready", 10f, () => Find<EndlessManager>() != null && Find<PlayerHealth>() != null),
+            Check("a test server is set", () => RankingService.Url.StartsWith("http://127.0.0.1"), () => RankingService.Url),
+            Check("the build can sign", () => RankingKey.Ready),
+        };
+        void Try(string name, string reason, Action cheat)
+        {
+            list.Add(WaitGameplayStart());
+            list.Add(S("a ticket", 8f, () => RankingService.HasTicket));
+            list.Add(S("an honest game is not flagged", 6f, () => StepTime > 2f, () => vars["best"] = ScoreKeeper.BestEndless));
+            list.Add(Check("not flagged", () => !FairPlay.Flagged, () => FairPlay.Reason));
+            list.Add(S(name, 4f, () => FairPlay.Reason == reason, cheat));
+            list.Add(S("game over", 8f, () => GameOverManager.IsShowing && StepTime > 2.5f && Find<ResultPanel>().bestText.text.Contains("NOT RANKED"), () => { ScoreKeeper.AddBonus(70000); Find<PlayerHealth>().Kill(); }));
+            list.Add(Check("no best score, nothing waiting", () => ScoreKeeper.BestEndless == (int)vars["best"] && !PlayerPrefs.HasKey("RankPending_Endless3"), () => ScoreKeeper.BestEndless.ToString()));
+        }
+        void Again() => list.Add(S("again", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null, () => Find<GameOverManager>().Retry()));
+
+        Try("a changed score", "memory", () => Poke(null, typeof(ScoreKeeper), "plainScore", 999999));
+        list.Add(Capture("not_ranked"));
+        Again();
+        Try("a changed hidden score", "memory", () =>
+        {
+            object score = typeof(ScoreKeeper).GetField("score", hidden).GetValue(null);
+            Poke(score, typeof(SafeInt), "mixed", 123456);
+            Poke(null, typeof(ScoreKeeper), "score", score);
+        });
+        Again();
+        Try("frozen hearts", "memory", () => Poke(Find<PlayerHealth>(), typeof(PlayerHealth), "plainHearts", 99));
+        Again();
+        Try("endless invincibility", "shield", () => ShieldPlayer(9999f));
+        Again();
+        Try("a ship that cannot be hit", "hitbox", () => typeof(PlayerHealth).GetProperty("HitRadius").SetValue(Find<PlayerHealth>(), 0f));
+        Again();
+        Try("hits that do nothing", "no damage", () => FairPlay.AfterHit(Find<PlayerHealth>()));
+        Again();
+        list.Add(WaitGameplayStart());
+        list.Add(S("a ticket", 8f, () => RankingService.HasTicket));
+        list.Add(S("an honest game is still ranked", 8f, () => GameOverManager.IsShowing && StepTime > 2.5f && Find<ResultPanel>().bestText.text.Contains("RANKING  "), () => { ScoreKeeper.AddBonus(6000); Find<PlayerHealth>().Kill(); }));
+        return list;
+    }
+
+    /// <summary>탄의 목록을 읽어 피하는 프로그램만 걸리고, 화면에 보이는 탄만 보고 피하는 봇은 걸리지 않아야 함</summary>
+    static List<Step> AutoplayScenario()
+    {
+        void Play(bool readsMemory)
+        {
+            PlayerHealth health = Find<PlayerHealth>();
+            if (health == null) return;
+            if (AbilitySelect.Current != null && AbilitySelect.Current.CanPick) AbilitySelect.Current.Pick(0);
+            if (WeaponSelect.Current != null && WeaponSelect.Current.CanPick) WeaponSelect.Current.Pick(0);
+            Time.timeScale = Time.timeScale > 0.5f ? 4f : Time.timeScale;
+            DodgeBot.ReadsMemory = readsMemory;
+            DodgeBot.Tick(Find<PlayerController>());
+        }
+        string Seen() => $"listed {BulletDrift.ListedTouches}, other {BulletDrift.OtherTouches}, evidence {BulletDrift.Evidence:F1}, [{FairPlay.Reason}], wave {Endless.Wave}, {StepTime:F0}s";
+        float worst = 0f;
+        return new List<Step>
+        {
+            S("scene ready", 10f, () => Find<EndlessManager>() != null && Find<PlayerHealth>() != null),
+            WaitGameplayStart(),
+            S("a player who only sees the screen", 60f, () =>
+            {
+                Play(false);
+                worst = Mathf.Max(worst, BulletDrift.Evidence);
+                return BulletDrift.ListedTouches + BulletDrift.OtherTouches >= 70 || StepTime > 50f;
+            }, () => { DodgeBot.Reset(); MakePlayerTough(); }),
+            Check("is not flagged and touches both alike", () =>
+            {
+                Log(Seen() + $", worst {worst:F1}");
+                return !FairPlay.Flagged && worst < 9f && BulletDrift.ListedTouches > 12 && BulletDrift.OtherTouches > 12;
+            }, Seen),
+            S("unseen bullets never count as bullets", 10f, () =>
+            {
+                Play(false);
+                int soft = 0, real = 0;
+                foreach (EnemyBulletController2D b in Object.FindObjectsByType<EnemyBulletController2D>())
+                    if (!b.Soft) real++;
+                    else if (b.GetComponentInChildren<Renderer>().enabled) throw new Exception("an unseen bullet is drawn");
+                    else soft++;
+                return soft >= 3 && real == EnemyBulletController2D.ActiveCount;
+            }),
+            Capture("autoplay_unseen"),
+            S("a program that reads the bullet list is flagged", 70f, () => { Play(true); return FairPlay.Reason == "autoplay"; }),
+            Check("log", () => { Log(Seen()); Time.timeScale = 1f; DodgeBot.Reset(); return true; }),
+            S("not ranked", 8f, () => GameOverManager.IsShowing && StepTime > 2.5f && Find<ResultPanel>().bestText.text.Contains("NOT RANKED"), () => { vars.Remove("keepAlive"); Find<PlayerHealth>().Kill(); }),
         };
     }
 
@@ -2437,7 +2559,8 @@ public static class PlayTests
     /// <summary>적을 여러 마리 세워 두고 보조 무기 하나만으로 싸움 (주무기는 멈춤)</summary>
     static IEnumerable<Step> TryWeapon(AbilityId id)
     {
-        yield return S($"{id} alone fights", 14f, () => Time.time - (float)vars["start"] > 4f && Abilities.Dealt[(int)id] > 0f, () =>
+        // 가만히 있으면 보조 무기가 느려지므로 계속 적 아래로 움직임
+        yield return S($"{id} alone fights", 14f, () => { SteerPlayerUnderEnemy(); return Time.time - (float)vars["start"] > 4f && Abilities.Dealt[(int)id] > 0f; }, () =>
         {
             ForgetAbilities();
             Object.Destroy(Find<Arsenal>());
@@ -2448,7 +2571,7 @@ public static class PlayTests
             vars["start"] = Time.time;
         });
         yield return Capture($"weapon_{id}");
-        yield return S($"{id} evolves", 14f, () => Time.time - (float)vars["start"] > 4f && Abilities.Dealt[(int)id] > (float)vars["dealt"], () => { Evolve(id); vars["start"] = Time.time; vars["dealt"] = Abilities.Dealt[(int)id]; });
+        yield return S($"{id} evolves", 14f, () => { SteerPlayerUnderEnemy(); return Time.time - (float)vars["start"] > 4f && Abilities.Dealt[(int)id] > (float)vars["dealt"]; }, () => { Evolve(id); vars["start"] = Time.time; vars["dealt"] = Abilities.Dealt[(int)id]; });
         yield return Capture($"weapon_{id}_evolved");
     }
 
@@ -2476,7 +2599,7 @@ public static class PlayTests
                 Gain(AbilityId.Drone, 5); Gain(AbilityId.Multi, 2); Gain(AbilityId.Saw, 3); Gain(AbilityId.Pierce, 1); Gain(AbilityId.Rocket, 2); Gain(AbilityId.Crit, 4);
                 LevelUpNow();
             }),
-            Check("TECH set of three with the VULCAN", () => Abilities.GunFamily == AbilityFamily.Tech && Abilities.FamilyCount(AbilityFamily.Tech) == 3 && Mathf.Approximately(Abilities.PowerOf(AbilityFamily.Tech), 1.6f) && Abilities.PowerOf(AbilityFamily.Blast) == 1f,
+            Check("TECH set of three with the VULCAN", () => Abilities.GunFamily == AbilityFamily.Tech && Abilities.FamilyCount(AbilityFamily.Tech) == 3 && Mathf.Approximately(Abilities.PowerOf(AbilityFamily.Tech), 1.45f) && Abilities.PowerOf(AbilityFamily.Blast) == 1f,
                 () => $"{Abilities.GunFamily} {Abilities.FamilyCount(AbilityFamily.Tech)} {Abilities.PowerOf(AbilityFamily.Tech)}"),
             Check("an evolution is always offered", () => System.Linq.Enumerable.Any(AbilitySelect.Current.Offered, c => c.kind == AbilityCardKind.Evolve && c.id == AbilityId.Drone), () => string.Join(", ", AbilitySelect.Current.Offered)),
             Capture("cards_evolve"),
@@ -2540,6 +2663,232 @@ public static class PlayTests
         return list;
     }
 
+    /// <summary>능력 하나만 가진 상태로 바꿈 (적도 탄도 없이)</summary>
+    static void Only(AbilityId id, int level)
+    {
+        ClearEnemies();
+        ForgetAbilities();
+        Object.DestroyImmediate(Find<Arsenal>());
+        Find<PlayerController>().gameObject.AddComponent<Arsenal>();
+        if (level > 0) Gain(id, level);
+        Abilities.AddXp(-1e6f);
+    }
+
+    static float speedBefore;
+
+    /// <summary>가만히 있으면 꺼지는 자동 조준, 정예와 되갚는 탄, 도망친 보스, 새 능력 7가지</summary>
+    /// <summary>보조 무기는 탄을 하나도 지우지 않음 (진화해도), 플레이 시간은 싸우는 동안에만 흐름</summary>
+    static List<Step> SkillBulletsScenario()
+    {
+        var list = new List<Step>
+        {
+            S("scene ready", 10f, () => Find<EndlessManager>() != null && Find<Arsenal>() != null),
+            Check("no play time before the start", () => PlayTime.Seconds == 0, () => PlayTime.Milliseconds.ToString()),
+            WaitGameplayStart(),
+            S("an empty sky", 1f, () => true, () =>
+            {
+                Find<EndlessManager>().StopAllCoroutines();
+                Find<ItemSpawner2D>().enabled = false;
+                Find<PlayerShooting>().enabled = false;
+                vars["holdAbility"] = true;
+                ShieldPlayer(999f);
+                Find<PlayerController>().MoveTo(Playfield.FromNormalized(0.5f, 0.25f));
+            }),
+            Wait(1f),
+        };
+        for (int k = 0; k < Abilities.WeaponCount; k++)
+        {
+            var id = (AbilityId)k;
+            // 탄은 5초 뒤 저절로 사라지므로 그 전까지만
+            list.Add(S($"{id} evolved, among still bullets", 12f, () => StepTime > 4.6f, () =>
+            {
+                Only(id, 5);
+                Evolve(id);
+                EnemyBulletController2D.DespawnAll();
+                foreach (float x in new[] { 0.4f, 0.6f })
+                {
+                    Enemy e = Spawn<Enemy>("EnemyHeavy", x, 0.75f);
+                    e.bulletPrefab = null;
+                    e.maxHealth = 1000000;
+                }
+                var dot = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/DotBlue.prefab");
+                var still = new List<GameObject>();
+                for (int x = 0; x < 9; x++)
+                    for (int y = 0; y < 11; y++)
+                    {
+                        Vector3 p = Playfield.FromNormalized(0.06f + 0.11f * x, 0.05f + 0.09f * y);
+                        if (Vector2.Distance(p, Find<PlayerController>().transform.position) < 1f) continue;
+                        GameObject b = Pool.Spawn(dot, p, Quaternion.identity);
+                        b.GetComponent<EnemyBulletController2D>().Launch(Vector2.down, 0f);
+                        still.Add(b);
+                    }
+                vars["still"] = still;
+            }));
+            if (id == AbilityId.Saw || id == AbilityId.Hole) list.Add(Capture($"bullets_{id}"));
+            list.Add(Check("not one bullet is gone", () => ((List<GameObject>)vars["still"]).TrueForAll(b => b.activeInHierarchy), () => $"{((List<GameObject>)vars["still"]).FindAll(b => !b.activeInHierarchy).Count} of {((List<GameObject>)vars["still"]).Count} gone"));
+            list.Add(Check("while it fought", () => Abilities.Dealt[(int)id] > 0f));
+        }
+        list.AddRange(new[]
+        {
+            Check("play time ran while fighting", () => PlayTime.Seconds > 45, () => PlayTime.Text(PlayTime.Seconds)),
+            Check("and is on the screen", () => Find<PlayTimeLabel>().GetComponent<TMPro.TMP_Text>().text == "TIME " + PlayTime.Text(PlayTime.Seconds), () => Find<PlayTimeLabel>().GetComponent<TMPro.TMP_Text>().text),
+            S("it stops in the pause menu", 4f, () => StepTime > 1.5f, () => { Find<PauseManager>().PauseGame(); vars["played"] = PlayTime.Milliseconds; }),
+            Check("not a moment longer", () => PlayTime.Milliseconds == (int)vars["played"], () => $"{vars["played"]} -> {PlayTime.Milliseconds}"),
+            S("goes on", 3f, () => PlayTime.Milliseconds > (int)vars["played"] + 200, () => Find<PauseManager>().ResumeGame()),
+            S("it stops while cards are open", 6f, () => Find<Arsenal>().Choosing, () => { vars["holdAbility"] = true; LevelUpNow(); }),
+            S("wait", 4f, () => StepTime > 1.5f, () => vars["played"] = PlayTime.Milliseconds),
+            Check("not a moment longer", () => PlayTime.Milliseconds == (int)vars["played"], () => $"{vars["played"]} -> {PlayTime.Milliseconds}"),
+        });
+        return list;
+    }
+
+    static List<Step> NewSkillsScenario()
+    {
+        PlayerHealth Life() => Find<PlayerHealth>();
+        Enemy Foe(string prefab, float x, float y, int health)
+        {
+            Enemy e = Spawn<Enemy>(prefab, x, y);
+            e.bulletPrefab = null;
+            e.maxHealth = health;
+            return e;
+        }
+        void Put(float x, float y) => Find<PlayerController>().MoveTo(Playfield.FromNormalized(x, y));
+        return new List<Step>
+        {
+            S("scene ready", 10f, () => Find<EndlessManager>() != null && Find<Arsenal>() != null),
+            WaitGameplayStart(),
+            S("an empty sky", 1f, () => true, () =>
+            {
+                Find<EndlessManager>().StopAllCoroutines();
+                Find<ItemSpawner2D>().enabled = false;
+                Find<PlayerShooting>().enabled = false;
+                vars["holdAbility"] = true;
+                Endless.SetWave(3);
+                ShieldPlayer(999f);
+                Only(AbilityId.Drone, 5);
+                Put(0.5f, 0.2f);
+            }),
+            // 자동 조준
+            S("staying still turns automatic aim off", 4f, () => Arsenal.IsIdle && StepTime > 2f, () => vars["foe"] = Foe("EnemyHeavy", 0.5f, 0.75f, 5000)),
+            Capture("idle"),
+            S("support weapons slow down", 6f, () => StepTime > 3f, () => vars["dealt"] = Abilities.Dealt[(int)AbilityId.Drone]),
+            S("and wake up when the ship moves", 6f, () => { Put(0.5f + 0.1f * Mathf.Sin(Time.time * 4f), 0.2f); return StepTime > 3f; }, () => { vars["still"] = Abilities.Dealt[(int)AbilityId.Drone] - (float)vars["dealt"]; vars["dealt"] = Abilities.Dealt[(int)AbilityId.Drone]; }),
+            Check("moving does far more damage", () => Abilities.Dealt[(int)AbilityId.Drone] - (float)vars["dealt"] > 1.8f * (float)vars["still"], () => $"still {vars["still"]:F0}, moving {Abilities.Dealt[(int)AbilityId.Drone] - (float)vars["dealt"]:F0}"),
+            S("automatic aim ignores enemies far to the side", 3f, () => { Put(0.08f + 0.03f * Mathf.Sin(Time.time * 6f), 0.2f); return StepTime > 2.2f; }, () => { Only(AbilityId.Drone, 5); Foe("EnemyHeavy", 0.88f, 0.75f, 5000); }),
+            Check("none of them was hit", () => Abilities.Dealt[(int)AbilityId.Drone] == 0f, () => Abilities.Dealt[(int)AbilityId.Drone].ToString("F1")),
+            // 정예와 되갚는 탄
+            S("an elite is tougher and glows", 3f, () => StepTime > 1.2f, () =>
+            {
+                Only(AbilityId.Drone, 0);
+                Put(0.15f, 0.12f);
+                Endless.SetWave(20);
+                Enemy plain = Foe("Enemy2_0", 0.35f, 0.7f, 100), elite = Foe("Enemy2_0", 0.65f, 0.7f, 100);
+                elite.Promote();
+                vars["foe"] = elite; vars["plain"] = plain;
+            }),
+            Check("more health, bigger, worth more", () => ((Enemy)vars["foe"]).maxHealth > 2f * ((Enemy)vars["plain"]).maxHealth && ((Enemy)vars["foe"]).scoreValue == 2 * ((Enemy)vars["plain"]).scoreValue && ((Enemy)vars["foe"]).transform.localScale.x > ((Enemy)vars["plain"]).transform.localScale.x * 1.1f,
+                () => $"{((Enemy)vars["foe"]).maxHealth} vs {((Enemy)vars["plain"]).maxHealth}"),
+            Capture("elite"),
+            S("a beaten elite fires back all around", 2f, () => EnemyBulletController2D.ActiveCount >= 8, () => { EnemyBulletController2D.DespawnAll(); ((Enemy)vars["foe"]).bulletPrefab = LoadPrefab("Enemy2_0").GetComponent<Enemy>().bulletPrefab; ((Enemy)vars["foe"]).TakeDamage(99999); }),
+            Wait(0.25f),
+            Capture("revenge"),
+            // 능력
+            S("CHAIN BLAST: a dying enemy hurts its neighbour", 6f, () =>
+            {
+                var a = (Enemy)vars["later"]; var b = (Enemy)vars["foe"];
+                if (a && a.IsAlive && a.Targetable && b.Targetable) { b.transform.position = a.transform.position + Vector3.right; a.TakeDamage(99999); }
+                return Abilities.Dealt[(int)AbilityId.Chain] > 0f;
+            }, () =>
+            {
+                Only(AbilityId.Chain, 5);
+                Endless.SetWave(3);
+                Enemy a = Foe("Enemy", 0.45f, 0.7f, 200), b = Foe("Enemy", 0.56f, 0.7f, 200);
+                vars["foe"] = b; vars["later"] = a;
+            }),
+            Check("by its own share", () => { var b = (Enemy)vars["foe"]; return b.IsAlive && Mathf.Abs(b.Health / b.maxHealth - (1f - Abilities.ChainShare)) < 0.05f; }, () => $"{((Enemy)vars["foe"]).Health:F0} of {((Enemy)vars["foe"]).maxHealth}"),
+            S("FINISHER ends enemies that are almost gone", 6f, () =>
+            {
+                var a = (Enemy)vars["foe"];
+                if (!a || !a.IsAlive) return Abilities.Dealt[(int)AbilityId.Finisher] > 0f;
+                if (a.Targetable && a.Health > a.maxHealth * 0.99f) Arsenal.Strike(a, a.maxHealth * 0.85f, Abilities.Gun);   // 85%를 깎으면 나머지는 저절로
+                return false;
+            }, () =>
+            {
+                Only(AbilityId.Finisher, 5);
+                vars["foe"] = Foe("Enemy", 0.5f, 0.7f, 200);
+            }),
+            S("SLOW FIELD slows bullets near the ship", 3f, () => StepTime > 0.5f, () =>
+            {
+                Only(AbilityId.Slow, 5);
+                Put(0.5f, 0.3f);
+            }),
+            Capture("slow_field"),
+            Check("by its share", () => Mathf.Approximately(Abilities.SlowShare, 0.38f), () => Abilities.SlowShare.ToString()),
+            S("BERSERK grows with lost hearts", 1f, () => true, () => { Only(AbilityId.Berserk, 5); HeartsField.SetValue(Life(), 3); speedBefore = Abilities.DamagePower; HeartsField.SetValue(Life(), 1); }),
+            Check("30% for each heart", () => speedBefore == 1f && Mathf.Approximately(Abilities.DamagePower, 1.6f), () => $"{speedBefore} -> {Abilities.DamagePower}"),
+            S("REPAIR gives a heart back after enough kills", 4f, () => Life().Hearts == 2, () =>
+            {
+                Only(AbilityId.Repair, 5);
+                HeartsField.SetValue(Life(), 1);
+                Enemy a = Foe("Enemy", 0.5f, 0.7f, 10);
+                for (int i = 0; i < Abilities.RepairKills; i++) Arsenal.OnKill(a);
+            }),
+            Capture("repair"),
+            S("DRIFT is only for a moving ship", 4f, () => { if (StepTime < 1f) return false; speedBefore = Abilities.Haste; return true; }, () => { HeartsField.SetValue(Life(), 3); Only(AbilityId.Drift, 5); }),
+            S("moving", 3f, () => { Put(0.5f + 0.25f * Mathf.Sin(Time.time * 3f), 0.2f); return StepTime > 0.8f && Abilities.Haste > 1.3f; }),
+            Check("not while still", () => speedBefore == 1f, () => speedBefore.ToString()),
+            S("NERVE grows with grazing", 2f, () => StepTime > 0.2f, () => { Only(AbilityId.Nerve, 5); speedBefore = Abilities.DamagePower; }),
+            S("a dozen grazes", 2f, () => Abilities.DamagePower > 1.45f, () => typeof(ScoreKeeper).GetProperty("Graze").SetValue(null, ScoreKeeper.Graze + 12)),
+            S("and fades away", 9f, () => Abilities.DamagePower == 1f),
+            // 도망친 보스
+            S("a boss wave", 25f, () => Find<MidBoss>() != null && !Find<MidBoss>().IsEntering, () =>
+            {
+                Only(AbilityId.Drone, 1);
+                Object.DestroyImmediate(Find<Arsenal>());
+                Find<EndlessManager>().StopAllCoroutines();
+                typeof(GameManager).GetField("killedEnemies", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(GameManager.instance, GameManager.instance.totalEnemies);
+                Endless.SetWave(5);
+                Find<EndlessManager>().StartCoroutine("Run");
+            }),
+            S("it runs away when time is up", 8f, () => Find<EndlessManager>().Travelling, () => { vars["score"] = ScoreKeeper.Score; HeartsField.SetValue(Life(), 2); SetSpellTime(0.2f); }),
+            Wait(0.8f),
+            Capture("boss_escaped"),
+            S("no reward: straight to the next sky", 14f, () => { if (WeaponSelect.Current != null || AbilitySelect.Current != null) throw new Exception("a fled boss gave a reward"); return Endless.Wave == 6 && !Find<EndlessManager>().Travelling; }),
+            Check("and no heart", () => Life().Hearts == 2, () => Life().Hearts.ToString()),
+        };
+    }
+
+    /// <summary>첫 판의 조작 안내: 적이 기다리고, 움직여 보면 사라지고, 다시는 나오지 않음</summary>
+    static List<Step> GuideScenario(bool phone)
+    {
+        var list = new List<Step>();
+        if (phone)
+        {
+            list.Add(BecomePhone());
+            list.Add(S("touch", 1f, () => TouchControls.Active, () => Finger(1, new Vector2(500, 300))));
+            list.Add(S("lift", 1f, () => true, () => Lift(1, new Vector2(500, 300))));
+        }
+        list.Add(S("the guide shows on the first run", 40f, () => { if (StoryIntroManager.IsPlaying) Press(Key.Escape); return ControlGuide.IsShowing; }));
+        list.Add(Wait(1f));
+        list.Add(Check("for this device", () => Find<ControlGuide>().picture.sprite == (phone ? Find<ControlGuide>().touch : Find<ControlGuide>().keyboard)));
+        list.Add(Capture("guide"));
+        list.Add(S("enemies wait", 3f, () => StepTime > 1.5f));
+        list.Add(Check("none came", () => Enemy.AliveCount == 0 && PlayerPrefs.GetInt(phone ? "GuideTouch" : "GuideKeys", 0) == 1));
+        list.Add(S("moving around closes it", 4f, () => { Find<PlayerController>().transform.position += Vector3.right * (Mathf.Cos(Time.time * 3f) * 8f * Time.deltaTime); return !ControlGuide.IsShowing; }));
+        list.Add(S("then they come", 8f, () => Enemy.AliveCount > 0));
+        list.Add(S("the next run starts right away", 30f, () => Enemy.AliveCount > 0 && StepTime > 2f, () => { GameManager.isRetry = true; SceneManager.LoadScene(SceneManager.GetActiveScene().name); }));
+        list.Add(Check("without the guide", () => !ControlGuide.IsShowing));
+        if (phone)
+        {
+            // 폰을 돌리면 멈춤
+            list.Add(S("turning the phone pauses the game", 3f, () => PauseManager.IsPaused, () => { Playfield.ScreenSizeOverride = new Vector2Int(Playfield.ScreenSizeOverride.y, Playfield.ScreenSizeOverride.x); Playfield.RefreshLayout(); }));
+            list.Add(Wait(0.3f));
+            list.Add(Check("the wave banner does not cover the menu", () => Find<WaveBanner>().GetComponent<CanvasGroup>().alpha == 0f));
+            list.Add(Capture("turned"));
+        }
+        return list;
+    }
+
     /// <summary>폰 세로 화면의 카드와 무기 칸, 손가락으로 고르기</summary>
     static List<Step> PhoneAbilityScenario() => new List<Step>
     {
@@ -2551,7 +2900,8 @@ public static class PlayTests
         Capture("cards_first"),
         S("tap the second card", 5f, () => AbilitySelect.Current == null && Abilities.Weapons.Count == 1, () => TapButton("Card2")),
         S("time comes back", 3f, () => Time.timeScale == 1f),
-        S("a steering finger is not a tap", 4f, () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && StepTime > 2f, () => { Finger(5, new Vector2(540, 700)); LevelUpNow(); }),
+        S("a steering finger is not a tap", 4f, () => AbilitySelect.Current != null && StepTime > 2f, () => { Finger(5, new Vector2(540, 700)); LevelUpNow(); }),
+        Check("the cards wait until it is lifted", () => !AbilitySelect.Current.CanPick),
         S("lifting it picks nothing", 2f, () => StepTime > 0.6f, () => Lift(5, new Vector2(540, 700))),
         Check("still open", () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && Abilities.Weapons.Count == 1),
         S("pick one", 3f, () => AbilitySelect.Current == null, () => TapButton("Card1")),
@@ -2613,6 +2963,7 @@ public static class PlayTests
         Check("the special button is on the left", () => ButtonPosition(TouchButton.Kind.Special).x < Playfield.ScreenSize.x * 0.3f, () => ButtonPosition(TouchButton.Kind.Special).ToString()),
         S("fight", 9f, () => { SteerPlayerUnderEnemy(); return StepTime > 7f; }),
         Capture("fight"),
+        S("no card in the way", 6f, () => { if (AbilitySelect.Current != null && AbilitySelect.Current.CanPick) AbilitySelect.Current.Pick(1); return StepTime > 0.5f && AbilitySelect.Current == null && !Find<Arsenal>().Choosing && Abilities.Pending == 0 && Time.timeScale == 1f; }, () => Lift(1, new Vector2(500, 300))),
         S("special with the left thumb", 2f, () => Find<PlayerShooting>().IsLaserFiring, () => { SetSpecial(true); Tap(TouchButton.Kind.Special, 6); }),
         Wait(0.5f),
         Capture("laser"),
@@ -2857,8 +3208,8 @@ public static class PlayTests
         S("an S clear", 6f, () => Find<ResultPanel>().rankText.text == "S" && StepTime > 3.5f, () => ShowClear(0, 3, 3, 0, 212)),
         Check("S needs nothing more", () => !Find<GradePanel>().nextGroup.gameObject.activeSelf && Find<GradePanel>().tip.sprite == Find<GradePanel>().tipPerfect),
         Capture("clear_s"),
-        S("a C clear with retries", 6f, () => Find<ResultPanel>().rankText.text == "C" && StepTime > 3.5f, () => ShowClear(3, 1, 3, 3, 95)),
-        Check("the biggest loss is explained", () => Find<GradePanel>().tip.sprite == Find<GradePanel>().tipRetries && Find<GradePanel>().Shown.Total == 38 && Find<GradePanel>().nextText.text == "B   +18", () => $"{Find<GradePanel>().Shown.Total}, {Find<GradePanel>().nextText.text}"),
+        S("a C clear with retries", 6f, () => Find<ResultPanel>().rankText.text == "C" && StepTime > 3.5f, () => ShowClear(10, 1, 3, 6, 95)),
+        Check("the biggest loss is explained", () => Find<GradePanel>().tip.sprite == Find<GradePanel>().tipRetries && Find<GradePanel>().Shown.Total == 49 && Find<GradePanel>().nextText.text == "B   +7", () => $"{Find<GradePanel>().Shown.Total}, {Find<GradePanel>().nextText.text}"),
         Capture("clear_c"),
     };
 }

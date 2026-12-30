@@ -26,6 +26,7 @@ public class WaveBanner : MonoBehaviour
     public float portraitScale = 1.35f;
 
     private CanvasGroup group;
+    private float alpha;
 
     private void Awake()
     {
@@ -73,19 +74,22 @@ public class WaveBanner : MonoBehaviour
         x += width;
     }
 
+    // 멈춘 동안에는 일시정지 메뉴의 글자와 겹치지 않게 숨김
+    private void LateUpdate() => group.alpha = PauseManager.IsPaused ? 0f : alpha;
+
     private IEnumerator Play()
     {
         content.gameObject.SetActive(true);
         float size = Playfield.IsPortrait ? portraitScale : 1f;
         yield return Tween.Run(0.28f, t =>
         {
-            group.alpha = Ease.OutCubic(t);
+            alpha = Ease.OutCubic(t);
             content.localScale = Vector3.one * (size * Mathf.LerpUnclamped(1.7f, 1f, Ease.OutBack(t)));
         });
         yield return new WaitForSeconds(holdTime);
         yield return Tween.Run(0.3f, t =>
         {
-            group.alpha = 1f - Ease.InCubic(t);
+            alpha = 1f - Ease.InCubic(t);
             content.localScale = new Vector3(1f + 0.3f * t, 1f - 0.5f * t, 1f) * size;
         });
         content.gameObject.SetActive(false);

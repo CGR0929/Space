@@ -67,11 +67,13 @@ public class IdEntry : OverlayScreen
         backButton.onClick.AddListener(Close);
         Typed = PlayerId.Current;
         Say(guideSprite, Calm);
+        Playfield.LayoutChanged += FitMessage;
     }
 
     protected override void OnDestroy()
     {
         base.OnDestroy();
+        Playfield.LayoutChanged -= FitMessage;
         if (Current == this) Current = null;
     }
 
@@ -145,7 +147,13 @@ public class IdEntry : OverlayScreen
     {
         message.sprite = sprite;
         message.color = color;
-        message.rectTransform.sizeDelta = sprite.rect.size * (Playfield.IsPortrait ? 1.5f : 1f);
+        FitMessage();
+    }
+
+    /// <summary>폰을 세로로 들었을 때는 글을 더 크게 (돌릴 때마다 다시 맞춤)</summary>
+    private void FitMessage()
+    {
+        if (message.sprite != null) message.rectTransform.sizeDelta = message.sprite.rect.size * (Playfield.IsPortrait ? 1.5f : 1f);
     }
 
     private void Update()

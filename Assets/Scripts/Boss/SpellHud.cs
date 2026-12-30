@@ -45,6 +45,7 @@ public class SpellHud : MonoBehaviour
     private int writtenSecond = -1, writtenBonus = -1;
     private float nextBonus;
     private bool showingMessage;
+    private bool rushed;    // 다른 글자가 기다리고 있어 빨리 지나가야 하는지
     private readonly Queue<(string title, string sub, Color color)> messages = new Queue<(string, string, Color)>();
 
     private static SpellHud Instance
@@ -96,6 +97,17 @@ public class SpellHud : MonoBehaviour
         if (!hud.showingMessage) hud.StartCoroutine(hud.ShowMessages());
     }
 
+    /// <summary>알림 글이 다 사라질 때까지 기다림 (가운데에 큰 글자를 띄우기 전에). 기다리는 동안에는 알림이 더 빨리 지나감</summary>
+    public static IEnumerator WaitMessages(float longest = 2f)
+    {
+        for (float t = 0f; t < longest && instance != null && instance.showingMessage; t += Time.deltaTime)
+        {
+            instance.rushed = true;
+            yield return null;
+        }
+        if (instance != null) instance.rushed = false;
+    }
+
     /// <summary>이름이 가운데에서 크게 나타났다가 제자리로 올라감</summary>
     private IEnumerator Introduce()
     {
@@ -127,7 +139,7 @@ public class SpellHud : MonoBehaviour
                 message.alpha = t;
                 root.localScale = Vector3.one * Mathf.LerpUnclamped(1.5f, 1f, Ease.OutBack(t));
             });
-            yield return new WaitForSeconds(0.95f);
+            for (float t = 0f; t < (rushed ? 0.6f : 0.95f); t += Time.deltaTime) yield return null;
             yield return Tween.Run(0.25f, t => message.alpha = 1f - t);
         }
         showingMessage = false;

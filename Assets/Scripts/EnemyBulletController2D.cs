@@ -28,7 +28,17 @@ public class EnemyBulletController2D : MonoBehaviour
     private static readonly List<EnemyBulletController2D> activeBullets = new List<EnemyBulletController2D>(256);
     private int index;
 
-    public static int ActiveCount => activeBullets.Count;
+    public static int ActiveCount => activeBullets.Count - softCount;
+
+    // 그려지지 않고 맞지도 않는 탄 (BulletDrift)
+    private static int softCount;
+    private static GameObject likePrefab;
+    private static float likeDepth;
+    private bool soft;
+    private Renderer[] drawn;
+    public bool Soft => soft;
+    /// <summary>몇 번째로 꺼내 쓰는 것인지 (풀에서 다시 나온 다른 탄과 구별)</summary>
+    public int Life { get; private set; }
 
     private Vector2 velocity;
     private Vector2 forward;
@@ -85,10 +95,12 @@ public class EnemyBulletController2D : MonoBehaviour
         age = 0f;
         curve = 0f;
         grazed = touching = false;
+        Life++;
     }
 
     private void OnDisable()
     {
+        if (soft) SetSoft(false);
         int last = activeBullets.Count - 1;
         activeBullets[index] = activeBullets[last];
         activeBullets[index].index = index;
@@ -103,6 +115,31 @@ public class EnemyBulletController2D : MonoBehaviour
         basePosition = body.position;
 
         PointTo(direction);
+    }
+
+    /// <summary>날아다니는 탄과 같은 종류로, 보이지도 맞지도 않는 탄을 하나 흘려보냄 (난이도 배율 없이 그대로의 속도)</summary>
+    public static EnemyBulletController2D SpawnSoft(Vector2 position, Vector2 velocity)
+    {
+        // 화면에 탄이 없을 때는 마지막에 날아다니던 종류로
+        if (ActiveCount > 0)
+        {
+            EnemyBulletController2D like = activeBullets[Random.Range(0, activeBullets.Count)];
+            if (like.TryGetComponent(out PooledObject pooled) && pooled.Prefab != null) (likePrefab, likeDepth) = (pooled.Prefab, like.depth);
+        }
+        if (likePrefab == null) return null;
+        EnemyBulletController2D bullet = Pool.Spawn(likePrefab, new Vector3(position.x, position.y, likeDepth), Quaternion.identity).GetComponent<EnemyBulletController2D>();
+        bullet.SetSoft(true);
+        bullet.velocity = velocity;
+        bullet.PointTo(velocity);
+        return bullet;
+    }
+
+    private void SetSoft(bool value)
+    {
+        soft = value;
+        softCount += value ? 1 : -1;
+        drawn ??= GetComponentsInChildren<Renderer>(true);
+        foreach (Renderer r in drawn) r.enabled = !value;
     }
 
     /// <summary>총알 그림은 왼쪽(-right)이 앞쪽</summary>
@@ -138,7 +175,7 @@ public class EnemyBulletController2D : MonoBehaviour
         {
             if (i >= activeBullets.Count) continue;
             EnemyBulletController2D bullet = activeBullets[i];
-            if (withEffect) Effects.Impact(bullet.body.position, new Color(1f, 0.6f, 0.5f));
+            if (withEffect && !bullet.soft) Effects.Impact(bullet.body.position, new Color(1f, 0.6f, 0.5f));
             Pool.Despawn(bullet.gameObject);
         }
     }
@@ -152,9 +189,10 @@ public class EnemyBulletController2D : MonoBehaviour
             if (i >= activeBullets.Count) continue;
             EnemyBulletController2D bullet = activeBullets[i];
             Vector3 p = bullet.body.position;
-            if (!Playfield.IsOutside(p, 0.2f)) ScoreGem.FromBullet(p);
+            bool real = !bullet.soft;
+            if (real && !Playfield.IsOutside(p, 0.2f)) ScoreGem.FromBullet(p);
             Pool.Despawn(bullet.gameObject);
-            count++;
+            if (real) count++;
         }
         return count;
     }
@@ -167,29 +205,13 @@ public class EnemyBulletController2D : MonoBehaviour
         {
             if (i >= activeBullets.Count) continue;
             EnemyBulletController2D bullet = activeBullets[i];
+            if (bullet.soft) continue;
             Vector3 p = bullet.body.position;
             float size = bullet.WorldRadius * DrawnSize + Mathf.Abs(bullet.forward.x) * bullet.hitHalfLength * bullet.baseScale.x;
             if (Mathf.Abs(p.x - centerX) > halfWidth + size || p.y < minY || p.y > maxY) continue;
             ScoreGem.FromBullet(p);
             Pool.Despawn(bullet.gameObject);
             count++;
-        }
-        return count;
-    }
-
-    /// <summary>둥근 범위에 닿은 적 총알을 지움 (진화한 톱날·서리 파동). 점수 조각은 나오지 않는다</summary>
-    public static int EraseInCircle(Vector2 center, float radius)
-    {
-        int count = 0;
-        for (int i = activeBullets.Count - 1; i >= 0; i--)
-        {
-            if (i >= activeBullets.Count) continue;
-            EnemyBulletController2D bullet = activeBullets[i];
-            Vector2 p = bullet.body.position;
-            float reach = radius + bullet.WorldRadius;
-            if ((p - center).sqrMagnitude > reach * reach) continue;
-            if (count++ < 12) Effects.Impact(p, new Color(0.7f, 0.95f, 1f));
-            Pool.Despawn(bullet.gameObject);
         }
         return count;
     }
@@ -205,6 +227,7 @@ public class EnemyBulletController2D : MonoBehaviour
         float radius = hasPlayer ? player.HitRadius : 0f;
         bool safe = !hasPlayer || player.IsInvulnerable;
         float now = Time.time;
+        float slow = hasPlayer ? Abilities.SlowShare : 0f;
         Rect bounds = Playfield.Bounds;
         const float margin = 1.5f;
         float left = bounds.xMin - margin, right = bounds.xMax + margin, bottom = bounds.yMin - margin, top = bounds.yMax + margin;
@@ -214,14 +237,16 @@ public class EnemyBulletController2D : MonoBehaviour
         {
             if (i >= activeBullets.Count) continue;   // 맞아서 화면의 탄이 모두 지워진 경우
             EnemyBulletController2D bullet = activeBullets[i];
-            Vector2 p = bullet.Move(dt);
+            // SLOW FIELD: 기체 둘레에서는 탄의 시간이 느리게 감
+            float step = slow > 0f && !bullet.soft && (bullet.basePosition - center).sqrMagnitude < Abilities.SlowReach * Abilities.SlowReach ? dt * (1f - slow) : dt;
+            Vector2 p = bullet.Move(step);
 
             if (now >= bullet.despawnTime || p.x < left || p.x > right || p.y < bottom || p.y > top)
             {
                 Pool.Despawn(bullet.gameObject);
                 continue;
             }
-            if (!hasPlayer) continue;
+            if (!hasPlayer || bullet.soft) continue;
 
             Vector2 toPlayer = center - p;
             float distance = toPlayer.sqrMagnitude;
@@ -235,10 +260,11 @@ public class EnemyBulletController2D : MonoBehaviour
             }
 
             bool was = bullet.touching;
-            bullet.touching = bullet.Touches(toPlayer, radius, dt);
+            bullet.touching = bullet.Touches(toPlayer, radius, step);
             if (!bullet.touching || was || safe) continue;
 
             player.TakeDamage(bullet.damage);
+            FairPlay.AfterHit(player);
             Pool.Despawn(bullet.gameObject);
             safe = player.IsInvulnerable || !player.IsAlive;
         }
@@ -280,5 +306,10 @@ public class EnemyBulletController2D : MonoBehaviour
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => activeBullets.Clear();
+    private static void ResetStatics()
+    {
+        activeBullets.Clear();
+        softCount = 0;
+        likePrefab = null;
+    }
 }

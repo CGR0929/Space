@@ -17,6 +17,9 @@ public static class DodgeBot
     static readonly Dictionary<Enemy, Vector3> lastPositions = new Dictionary<Enemy, Vector3>();
     static float lastCollect;
 
+    /// <summary>메모리를 읽는 자동 플레이 프로그램처럼 그려지지 않는 탄(BulletDrift)까지 보고 피할지</summary>
+    public static bool ReadsMemory;
+
     struct Threat { public Vector2 p, v, axis; public float half, radius; }
 
     static readonly List<Threat> threats = new List<Threat>();
@@ -24,7 +27,7 @@ public static class DodgeBot
     static float nextDecision;
     static int lastFrame;
 
-    public static void Reset() { move = Vector2.zero; nextDecision = 0f; Goal = null; lastPositions.Clear(); }
+    public static void Reset() { move = Vector2.zero; nextDecision = 0f; Goal = null; ReadsMemory = false; lastPositions.Clear(); }
 
     /// <summary>한 프레임 움직임 (같은 프레임에 여러 번 불러도 한 번만)</summary>
     public static void Tick(PlayerController player)
@@ -57,6 +60,7 @@ public static class DodgeBot
         threats.Clear();
         foreach (EnemyBulletController2D b in Object.FindObjectsByType<EnemyBulletController2D>())
         {
+            if (b.Soft && !ReadsMemory) continue;
             Vector2 axis = -b.transform.right;
             threats.Add(new Threat
             {

@@ -4,6 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 주무기와 함께 알아서 싸우는 보조 무기 하나. 공격 간격마다 Fire를 부르고, 날아가는 것은 Move에서 움직인다.
 /// 힘은 레벨(1~5)과 진화로 정해지고, 여기에 공격력·계열 세트·공격 속도 능력이 곱해진다.
+/// 적의 탄은 지우지 않는다. 저절로 도는 무기가 탄을 지우면 피할 일이 없어져 탄막 게임이 되지 않는다.
 /// </summary>
 public abstract class SupportWeapon
 {
@@ -25,6 +26,9 @@ public abstract class SupportWeapon
             AbilityId.Mine => new MineWeapon(),
             AbilityId.Thunder => new ThunderWeapon(),
             AbilityId.Beam => new BeamWeapon(),
+            AbilityId.Orbit => new OrbitWeapon(),
+            AbilityId.Flak => new FlakWeapon(),
+            AbilityId.Hole => new HoleWeapon(),
             _ => new FrostWeapon(),
         };
         w.Id = id;
@@ -49,10 +53,13 @@ public abstract class SupportWeapon
     protected abstract void Fire();
     protected virtual void Move(float dt) { }
 
+    /// <summary>쏠 때가 됐는지: 조준하는 무기는 기체 앞쪽에 적이 있어야 쏨</summary>
+    protected virtual bool HasTarget => Targets.AnyInSight;
+
     public void Tick(float dt, bool fighting)
     {
-        timer -= dt * Abilities.Haste;
-        if (timer <= 0f && fighting && Targets.Any)
+        timer -= dt * Abilities.Haste * (Arsenal.IsIdle ? Arsenal.IdleHaste : 1f);
+        if (timer <= 0f && fighting && HasTarget)
         {
             timer = Cooldown;
             Fire();
@@ -144,7 +151,7 @@ public class DroneWeapon : SupportWeapon
     {
         foreach (AbilityShot drone in drones)
         {
-            Enemy target = Targets.Nearest(drone.Position);
+            Enemy target = Targets.NearestInSight(drone.Position);
             if (target == null) return;
             Vector2 way = ((Vector2)target.transform.position - drone.Position).normalized;
             AbilityShot s = Spawn(Evolved ? AbilityArt.Instance.evolvedDroneShot : AbilityArt.Instance.droneShot, drone.Position + way * 0.3f, 1);
@@ -164,6 +171,7 @@ public class DroneWeapon : SupportWeapon
             Vector2 seat = Ship + seats[i] + Vector2.up * (0.08f * Mathf.Sin(d.Age * 3f + i * 1.7f));
             Vector2 p = Vector2.Distance(d.Position, seat) > 5f ? seat : Vector2.Lerp(d.Position, seat, 1f - Mathf.Exp(-11f * dt));
             d.Position = p;
+            d.Color = Arsenal.IsIdle ? new Color(0.45f, 0.45f, 0.55f) : Color.white;
         }
         for (int i = shots.Count - 1; i >= 0; i--)
         {
@@ -188,7 +196,7 @@ public class DroneWeapon : SupportWeapon
     }
 }
 
-/// <summary>톱날: 벽에 튕기며 적을 갈아 버림. 진화하면 닿은 적의 탄도 지움</summary>
+/// <summary>톱날: 벽에 튕기며 적을 갈아 버림. 진화하면 더 많은 톱날이 화면을 휩씀</summary>
 public class SawWeapon : SupportWeapon
 {
     private static readonly int[] count = { 1, 1, 2, 2, 3, 4 };
@@ -225,14 +233,13 @@ public class SawWeapon : SupportWeapon
             if (p.y < field.yMin + 0.4f && v.y < 0f || p.y > field.yMax - 0.4f && v.y > 0f) { v.y = -v.y; bounced = true; }
             if (bounced)
             {
-                // 튕길 때마다 적 쪽으로 꺾여서 헛돌지 않게
-                Enemy next = Targets.Random();
-                if (next != null) v = Vector2.Lerp(v.normalized, ((Vector2)next.transform.position - p).normalized, 0.75f).normalized * Speed;
+                // 튕길 때마다 적 쪽으로 조금 꺾여서 헛돌지 않게
+                Enemy next = Targets.RandomInSight();
+                if (next != null) v = Vector2.Lerp(v.normalized, ((Vector2)next.transform.position - p).normalized, 0.5f).normalized * Speed;
             }
             s.Velocity = v;
             s.Position = p;
             s.Turn(-720f * dt);
-            if (Evolved) EnemyBulletController2D.EraseInCircle(p, Reach + 0.1f);
             if (s.Age > Life) { Effects.Impact(p); Drop(i); }
         }
     }
@@ -250,7 +257,7 @@ public class BoomerangWeapon : SupportWeapon
 
     protected override void Fire()
     {
-        Enemy target = Targets.Nearest(Ship);
+        Enemy target = Targets.NearestInSight(Ship);
         Vector2 aim = target != null ? ((Vector2)target.transform.position - Ship).normalized : Vector2.up;
         // 표적을 지나서 돌아올 만큼 멀리 던짐
         float far = Mathf.Clamp(target != null ? Vector2.Distance(target.transform.position, Ship) + 1.8f : 0f, 6f, 13f);
@@ -310,7 +317,7 @@ public class RocketWeapon : SupportWeapon
             AbilityShot s = Spawn(Art, Ship + new Vector2(side * 0.4f, 0f));
             s.Velocity = Quaternion.Euler(0f, 0f, -side * (35f + 18f * (i / 2))) * Vector2.up * 4f;
             s.Point(s.Velocity);
-            s.Target = i == 0 ? Targets.Toughest() : Targets.Random();
+            s.Target = i == 0 ? Targets.Toughest() : Targets.RandomInSight();
         }
         Play(ProceduralSfx.Shot(WeaponType.Homing), 0.22f);
     }
@@ -321,10 +328,10 @@ public class RocketWeapon : SupportWeapon
         {
             AbilityShot s = shots[i];
             s.Age += dt;
-            if (s.Target == null || !s.Target.Targetable) s.Target = Targets.Nearest(s.Position);
+            if (s.Target == null || !s.Target.Targetable) s.Target = Targets.NearestInSight(s.Position);
             float speed = Mathf.Min(14f, 4f + 13f * s.Age);
             Vector2 way = s.Velocity.normalized;
-            if (s.Target != null) way = Vector3.RotateTowards(way, ((Vector2)s.Target.transform.position - s.Position).normalized, (4f + 8f * s.Age) * dt, 0f);
+            if (s.Target != null) way = Vector3.RotateTowards(way, ((Vector2)s.Target.transform.position - s.Position).normalized, (3f + 5f * s.Age) * dt, 0f);
             s.Velocity = way * speed;
             s.Position += s.Velocity * dt;
             s.Point(way);
@@ -359,7 +366,7 @@ public class MeteorWeapon : SupportWeapon
         int n = count[Rank] + Extra;
         for (int i = 0; i < n; i++)
         {
-            Enemy target = Targets.Random();
+            Enemy target = Targets.RandomInSight();
             if (target == null) return;
             AbilityShot s = Spawn(Art, (Vector2)target.transform.position + from, 5);
             s.Origin = target.transform.position;
@@ -383,8 +390,8 @@ public class MeteorWeapon : SupportWeapon
                 // 떨어질 자리를 먼저 보여 줌
                 Effects.Shockwave(s.Origin, radius[Rank] * 1.6f, new Color(1f, 0.55f, 0.2f, 0.4f), Fall);
             }
-            // 떨어지는 동안에도 표적을 따라감
-            if (s.Target != null && s.Target.Targetable) s.Origin = Vector2.Lerp(s.Origin, s.Target.transform.position, 1f - Mathf.Exp(-6f * dt));
+            // 떨어지는 동안에도 표적을 조금 따라감
+            if (s.Target != null && s.Target.Targetable) s.Origin = Vector2.Lerp(s.Origin, s.Target.transform.position, 1f - Mathf.Exp(-3f * dt));
             float k = Mathf.Clamp01(s.Age / Fall);
             s.Position = s.Origin + from * (1f - k * k);
             if (k < 1f) continue;
@@ -402,8 +409,8 @@ public class MeteorWeapon : SupportWeapon
 public class MineWeapon : SupportWeapon
 {
     private static readonly int[] count = { 1, 2, 2, 3, 3, 5 };
-    private static readonly float[] damage = { 11f, 8.5f, 11f, 9.5f, 11.5f, 10.5f };
-    private static readonly float[] radius = { 1.3f, 1.4f, 1.55f, 1.7f, 1.85f, 2.2f };
+    private static readonly float[] damage = { 11f, 8.5f, 11f, 9.5f, 11.5f, 9.2f };
+    private static readonly float[] radius = { 1.3f, 1.4f, 1.55f, 1.7f, 1.85f, 2.05f };
     private const float FlyTime = 0.5f, Life = 9f, Trigger = 0.55f;
     private const int MaxMines = 12;
 
@@ -415,7 +422,7 @@ public class MineWeapon : SupportWeapon
         int n = Mathf.Min(count[Rank] + Extra, MaxMines - shots.Count);
         for (int i = 0; i < n; i++)
         {
-            Enemy target = Targets.Random();
+            Enemy target = Targets.RandomInSight();
             if (target == null) return;
             Vector2 goal = (Vector2)target.transform.position + Random.insideUnitCircle * 1.6f;
             goal.y = Mathf.Max(goal.y, Playfield.Bounds.center.y - 1.5f);
@@ -465,7 +472,7 @@ public class ThunderWeapon : SupportWeapon
         struck.Clear();
         Vector2 from = Ship + Vector2.up * 0.4f;
         int links = chain[Rank] + Extra * 2;
-        Enemy next = Targets.Random();
+        Enemy next = Targets.RandomInSight();
         for (int i = 0; i < links; i++)
         {
             // 옆에 다른 적이 없으면 같은 적 둘 사이를 다시 오감 (보스 하나뿐이면 약해진 채 거듭 맞음)
@@ -549,11 +556,11 @@ public class BeamWeapon : SupportWeapon
         if (left <= 0f) return;
         left -= dt;
         age += dt;
-        if (target == null || !target.Targetable) target = Targets.Nearest(new Vector2(x, bottom));
+        if (target == null || !target.Targetable) target = Targets.NearestInSight(new Vector2(x, bottom));
         if (target != null)
         {
             Vector2 p = target.transform.position;
-            x = Mathf.MoveTowards(x, p.x, (Evolved ? 11f : 7f) * dt);
+            x = Mathf.MoveTowards(x, p.x, (Evolved ? 6f : 4f) * dt);
             bottom = Mathf.MoveTowards(bottom, p.y - target.Radius * 0.6f, 40f * dt);
         }
         if (left <= 0f || target == null && age > 0.3f) { Clear(); return; }
@@ -590,13 +597,13 @@ public class BeamWeapon : SupportWeapon
     }
 }
 
-/// <summary>서리 파동: 기체에서 퍼져 나가며 적을 얼림. 진화하면 가까운 적의 탄도 얼려 없앰</summary>
+/// <summary>서리 파동: 기체에서 퍼져 나가며 적을 얼림. 진화하면 더 오래 얼리고 크게 부숨</summary>
 public class FrostWeapon : SupportWeapon
 {
     private static readonly float[] damage = { 5.5f, 8f, 10f, 13f, 17f, 30f };
     private static readonly float[] reach = { 10f, 10.5f, 11f, 12f, 13f, 15f };
     private static readonly float[] freeze = { 0.8f, 1f, 1.2f, 1.5f, 1.8f, 2.4f };
-    private const float Spread = 0.55f, ClearReach = 3f;
+    private const float Spread = 0.55f;
 
     private readonly List<Enemy> touched = new List<Enemy>();
     private Vector2 center;
@@ -612,7 +619,6 @@ public class FrostWeapon : SupportWeapon
         touched.Clear();
         Effects.Shockwave(center, reach[Rank] * 2f, new Color(0.55f, 0.9f, 1f, 0.6f), Spread);
         Effects.Glow(center, 3f, new Color(0.55f, 0.9f, 1f, 0.5f), 0.3f);
-        if (Evolved) EnemyBulletController2D.EraseInCircle(center, ClearReach);
         Play(ProceduralSfx.Freeze, 0.3f);
     }
 
@@ -644,6 +650,149 @@ public class FrostWeapon : SupportWeapon
             if (s.Target != null && s.Target.IsAlive && s.Target.IsFrozen) { s.Position = s.Target.transform.position; continue; }
             Effects.Impact(s.Position, new Color(0.7f, 0.95f, 1f));
             Drop(i);
+        }
+    }
+}
+
+// ═════════════ 자리 잡기가 중요한 무기 ═════════════
+
+/// <summary>고리 칼날: 기체를 돌면서 바깥으로 퍼졌다가 돌아옴. 가까이 붙을수록 많이 벰. 진화하면 고리가 훨씬 커짐</summary>
+public class OrbitWeapon : SupportWeapon
+{
+    private static readonly int[] count = { 3, 3, 4, 5, 6, 8 };
+    private static readonly float[] damage = { 3f, 4.2f, 4.4f, 4.8f, 5.6f, 6.4f };
+    private static readonly float[] reach = { 4.6f, 4.9f, 5.2f, 5.5f, 5.8f, 6.8f };
+    private const float Life = 2.4f, Spin = 250f, Hit = 0.42f;
+
+    protected override float Strength(int rank) => count[rank] * damage[rank] * (0.4f + 0.12f * reach[rank]);
+    protected override float Cooldown => 3.4f;
+    protected override bool HasTarget => Targets.Any;
+
+    protected override void Fire()
+    {
+        int n = count[Rank] + Extra;
+        for (int i = 0; i < n; i++)
+        {
+            AbilityShot s = Spawn(Art, Ship, 2);
+            s.Power = i * 360f / n;     // 고리에서의 각도
+        }
+        Play(ProceduralSfx.Dash, 0.16f);
+    }
+
+    protected override void Move(float dt)
+    {
+        for (int i = shots.Count - 1; i >= 0; i--)
+        {
+            AbilityShot s = shots[i];
+            s.Age += dt;
+            float k = s.Age / Life;
+            if (k >= 1f) { Drop(i); continue; }
+            s.Power += Spin * dt;
+            float r = reach[Rank] * Mathf.Sin(k * Mathf.PI);
+            float a = s.Power * Mathf.Deg2Rad;
+            s.Position = Ship + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+            s.Turn(900f * dt);
+            Grind(s, Hit, damage[Rank], 0.3f);
+        }
+    }
+}
+
+/// <summary>산탄포: 기체 앞으로 짧고 넓게 퍼부음. 멀리 가지 못하므로 다가가야 함. 진화하면 불길이 적을 꿰뚫음</summary>
+public class FlakWeapon : SupportWeapon
+{
+    private static readonly int[] count = { 6, 7, 8, 10, 12, 17 };
+    private static readonly float[] damage = { 2.2f, 2.8f, 3.3f, 3.6f, 4f, 4.2f };
+    private static readonly float[] reach = { 6.2f, 6.4f, 6.8f, 7.2f, 7.6f, 8.6f };
+    private const float Fan = 46f, Speed = 17f, Hit = 0.16f;
+
+    protected override float Strength(int rank) => count[rank] * damage[rank] * (rank == 5 ? 1.5f : 1f);
+    protected override float Cooldown => Evolved ? 1.3f : 1.7f;
+
+    protected override void Fire()
+    {
+        int n = count[Rank] + Extra * 2;
+        for (int i = 0; i < n; i++)
+        {
+            float angle = Fan * (i / (n - 1f) - 0.5f) + Random.Range(-2.5f, 2.5f);
+            Vector2 way = Quaternion.Euler(0f, 0f, angle) * Vector2.up;
+            AbilityShot s = Spawn(Art, Ship + way * 0.45f, 2);
+            s.Velocity = way * (Speed * Random.Range(0.85f, 1.1f));
+            s.Point(way);
+        }
+        Effects.Glow(Ship + Vector2.up * 0.7f, 1.8f, new Color(1f, 0.7f, 0.3f, 0.8f), 0.12f);
+        CameraShake.Add(0.05f);
+        Play(ProceduralSfx.Shot(WeaponType.Cannon), 0.2f);
+    }
+
+    protected override void Move(float dt)
+    {
+        for (int i = shots.Count - 1; i >= 0; i--)
+        {
+            AbilityShot s = shots[i];
+            Vector2 step = s.Velocity * dt;
+            s.Position += step;
+            s.Power += step.magnitude;      // 날아온 거리
+            float left = 1f - s.Power / reach[Rank];
+            if (left <= 0f || Playfield.IsOutside(s.Position, 0.4f)) { Drop(i); continue; }
+            s.Color = new Color(1f, 1f, 1f, Mathf.Clamp01(left * 4f));
+            if (Evolved) { Grind(s, Hit * 1.6f, damage[Rank], 9f); continue; }
+            Enemy hit = Touching(s.Position, Hit);
+            if (hit == null) continue;
+            Effects.Impact(s.Position, new Color(1f, 0.7f, 0.3f));
+            Strike(hit, damage[Rank]);
+            Drop(i);
+        }
+    }
+}
+
+/// <summary>블랙홀: 기체 앞으로 곧게 날아가 멈춘 자리에서 둘레의 적을 갈아 버림. 겨누지 않으므로 자리를 잘 잡아야 함</summary>
+public class HoleWeapon : SupportWeapon
+{
+    private static readonly int[] count = { 1, 1, 1, 2, 2, 2 };
+    private static readonly float[] perSecond = { 8f, 11f, 15f, 11.5f, 15f, 25f };
+    private static readonly float[] radius = { 1.25f, 1.4f, 1.55f, 1.65f, 1.8f, 2.4f };
+    private const float Fly = 0.6f, Hold = 2.4f, Beat = 0.12f, Ahead = 6f;
+
+    protected override float Strength(int rank) => count[rank] * perSecond[rank] * (0.5f + 0.5f * radius[rank]) * (rank == 5 ? 1.25f : 1f);
+    protected override float Cooldown => 5.2f;
+
+    protected override void Fire()
+    {
+        int n = count[Rank] + (Extra >= 2 ? 1 : 0);
+        for (int i = 0; i < n; i++)
+        {
+            AbilityShot s = Spawn(Art, Ship, 1);
+            s.Origin = Ship;
+            s.Velocity = Playfield.Clamp(Ship + new Vector2((i - (n - 1) * 0.5f) * 3f, Ahead), Vector2.one * 0.8f);    // 멈출 자리
+        }
+        Play(ProceduralSfx.Freeze, 0.22f);
+    }
+
+    protected override void Move(float dt)
+    {
+        for (int i = shots.Count - 1; i >= 0; i--)
+        {
+            AbilityShot s = shots[i];
+            s.Age += dt;
+            float fly = Mathf.Clamp01(s.Age / Fly), left = Fly + Hold - s.Age;
+            s.Position = Vector2.Lerp(s.Origin, s.Velocity, Ease.OutCubic(fly));
+            float open = Mathf.Lerp(0.25f, 1f, fly) * Mathf.Clamp01(left * 5f);
+            s.Size(radius[Rank] * 2f * open * (1f + 0.05f * Mathf.Sin(s.Age * 16f)) / s.SpriteSize.x);
+            s.Turn(-300f * dt);
+            if (left <= 0f)
+            {
+                if (Evolved)
+                {
+                    Boom(s.Position, radius[Rank] * 1.4f, new Color(0.75f, 0.45f, 1f));
+                    Blast(s.Position, radius[Rank] * 1.4f, perSecond[Rank]);
+                }
+                Drop(i);
+                continue;
+            }
+            s.Power -= dt;
+            if (s.Power > 0f) continue;
+            s.Power += Beat;
+            Blast(s.Position, radius[Rank] * open, perSecond[Rank] * Beat);
         }
     }
 }

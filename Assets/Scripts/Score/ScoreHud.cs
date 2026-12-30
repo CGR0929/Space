@@ -112,6 +112,7 @@ public class ScoreHud : MonoBehaviour
     private void Update()
     {
         if (!GameFlow.InCutscene) ScoreKeeper.Tick(Time.deltaTime);
+        PlayTime.Tick(Time.deltaTime);
 
         float dt = Time.unscaledDeltaTime;
         if (!Mathf.Approximately(shown, ScoreKeeper.Score))

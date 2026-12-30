@@ -20,6 +20,12 @@ public class MidBoss : Enemy, ILaserResistant
     public float swayWidth = 2f;
     public float swaySpeed = 0.8f;
 
+    /// <summary>제한 시간이 지나 달아난 중간 보스의 수 (무한 모드의 보상 판정용)</summary>
+    public static int Escapes { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => Escapes = 0;
+
     private enum State { Enter, Fight, Leave }
 
     private State state;
@@ -33,6 +39,8 @@ public class MidBoss : Enemy, ILaserResistant
     protected override bool Shielded => state != State.Fight;
     protected override bool CanFreeze => false;
     protected override float AcidShare => 0.15f;
+    public override float FinishShare => 0.35f;
+    protected override int RevengeShots => 0;
     public bool TakesLaser => IsAlive && !Shielded;
     public float HealthRatio => Mathf.Clamp01(CurrentHealth / maxHealth);
 
@@ -71,6 +79,7 @@ public class MidBoss : Enemy, ILaserResistant
                 if (attackRoutine != null) StopCoroutine(attackRoutine);
                 state = State.Leave;
                 time = 0f;
+                Escapes++;
                 break;
 
             case State.Leave:

@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>순위표의 한 줄: 순위, 아이디, 도달한 웨이브, 점수</summary>
+/// <summary>순위표의 한 줄: 순위, 아이디, 도달한 웨이브, 플레이 시간, 점수</summary>
 [RequireComponent(typeof(CanvasGroup))]
 public class RankRow : MonoBehaviour
 {
@@ -11,6 +11,7 @@ public class RankRow : MonoBehaviour
     public TMP_Text placeText;
     public TMP_Text idText;
     public TMP_Text detailText;
+    public TMP_Text timeText;
     public TMP_Text scoreText;
 
     private static readonly Color Gold = new Color(1f, 0.83f, 0.3f), Silver = new Color(0.82f, 0.88f, 0.96f), Bronze = new Color(0.95f, 0.6f, 0.35f);
@@ -32,6 +33,7 @@ public class RankRow : MonoBehaviour
         placeText.SetText("{0}", entry.place);
         idText.text = entry.id;
         detailText.text = entry.wave > 0 ? "WAVE " + entry.wave : "";
+        timeText.text = entry.time > 0 ? PlayTime.Text(entry.time) : "";
         scoreText.SetText("{0}", entry.score);
 
         Color medal = entry.place == 1 ? Gold : entry.place == 2 ? Silver : entry.place == 3 ? Bronze : Plain;
@@ -39,6 +41,7 @@ public class RankRow : MonoBehaviour
         idText.color = me ? Mine : medal;
         scoreText.color = me ? Mine : Color.white;
         detailText.color = me ? Mine : new Color(0.72f, 0.6f, 0.95f);
+        timeText.color = me ? Mine : new Color(0.62f, 0.8f, 0.95f);
         back.color = me ? MineBack : PlainBack;
 
         StopAllCoroutines();

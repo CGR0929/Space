@@ -77,3 +77,8 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# 순위표 열쇠 (Tools/ranking_key.py)
+/[Ss]erver/ranking.key
+/[Aa]ssets/[Ss]cripts/[Rr]anking/RankingKey.Local.cs
+/[Aa]ssets/[Ss]cripts/[Rr]anking/RankingKey.Local.cs.meta

@@ -10,6 +10,7 @@ LIME = ramp('10300a', '1f5c12', '3a9a1c', '6fd42c', 'b6f56a', 'f0ffd0')
 VIOLET = ramp('1c0a3c', '3c1a78', '6a34c0', '9c5cf0', 'cda0ff', 'f4e6ff')
 ICE = ramp('0c2a4a', '1a5a8c', '3a96cc', '72ccf0', 'b8f0ff', 'ffffff')
 MAGENTA = ramp('3c0630', '7c1060', 'c42090', 'f04cb8', 'ff9adc', 'ffe6f8')
+TEAL = ramp('06302a', '0c5c4c', '169a7c', '36d4a8', '98f8d8', 'f0fff8')
 
 N = 48      # 아이콘 크기
 
@@ -151,8 +152,76 @@ def frost(p, evo=False):
             p.dot(math.sin(a) * 15, -math.cos(a) * 15, c[5], 1.4)
 
 
-WEAPONS = [drone, saw, boomerang, rocket, meteor, mine, thunder, beam, frost]
-SIZES = [1.45, 1.06, 1.1, 1.05, .98, 1.18, .98, .98, 1.02]
+def blade(p, evo=False):
+    """고리 칼날 하나: 초승달 모양 날 (바깥쪽이 위)"""
+    c = TEAL if not evo else GOLD
+    out = [(math.sin(math.radians(a)) * 15, 4 - math.cos(math.radians(a)) * 15) for a in range(-100, 101, 10)]
+    inn = [(math.sin(math.radians(a)) * 11, 8 - math.cos(math.radians(a)) * 10) for a in range(90, -91, -10)]
+    p.poly(out + inn, c, 'v', .99, .35, edge=0, bevel=.12)
+    p.path([(math.sin(math.radians(a)) * 13.4, 4 - math.cos(math.radians(a)) * 13.4) for a in range(-60, 61, 12)], c[5], width=1.2)
+    p.dot(0, 5, CHAR[1], 4.4)
+    p.dot(0, 5, c[3], 3)
+    p.dot(-.6, 4.4, c[5], 1.2)
+
+
+def orbit(p, evo=False):
+    """카드 그림: 기체를 도는 날들"""
+    n = 3 if not evo else 5
+    c = TEAL if not evo else GOLD
+    for i in range(48):
+        a = math.radians(i * 7.5)
+        if i % 4 < 3:
+            p.dot(math.sin(a) * 15, -math.cos(a) * 15, c[2] if i % 2 else c[3], .9)
+    for i in range(n):
+        a = i * 360 / n + (0 if not evo else 18)
+        r = math.radians(a)
+        blade(Pen(p.cv, p.cx + math.sin(r) * 14 * p.s, p.cy - math.cos(r) * 14 * p.s, p.s * (.62 if not evo else .5), a), evo)
+    p.poly([(0, -7), (2.4, -1), (6, 4), (6, 6), (-6, 6), (-6, 4), (-2.4, -1)], WHITE, 'cyl', .35, 1, edge=0)
+    p.dot(0, 0, FIRE_CYAN[3], 1.5)
+
+
+def flak(p, evo=False):
+    """카드 그림: 앞으로 퍼지는 산탄"""
+    fire = FIRE_RED if not evo else MAGENTA
+    for a, l, w in ((-34, 21, 4), (34, 21, 4), (-17, 25, 5), (17, 25, 5), (0, 28, 6)):
+        s, k = math.sin(math.radians(a)), -math.cos(math.radians(a))
+        t = (k * w * .5, -s * w * .5)
+        p.poly([(t[0], 8 + t[1]), (s * l * .72 + t[0] * 1.5, 8 + k * l * .72 + t[1] * 1.5), (s * l, 8 + k * l), (s * l * .72 - t[0] * 1.5, 8 + k * l * .72 - t[1] * 1.5), (-t[0], 8 - t[1])], [fire[3]])
+        p.poly([(0, 8), (s * l * .7 + t[0] * .6, 8 + k * l * .7 + t[1] * .6), (s * l * .86, 8 + k * l * .86), (s * l * .7 - t[0] * .6, 8 + k * l * .7 - t[1] * .6)], [fire[5]])
+    for a, l in ((-42, 17), (42, 17), (-25, 27), (25, 27), (-9, 30), (9, 30)):
+        p.dot(math.sin(math.radians(a)) * l, 8 - math.cos(math.radians(a)) * l, fire[4], 1.5)
+    p.poly([(-9, 6), (9, 6), (7, 13), (11, 20), (-11, 20), (-7, 13)], STEEL if not evo else GOLD, 'cyl', .3, 1, edge=0)
+    p.poly([(-10, 4), (10, 4), (10, 8), (-10, 8)], CHAR, 'cyl', .4, 1, edge=0)
+    p.poly([(-7, 13), (7, 13), (7, 15), (-7, 15)], RED, 'cyl', .3, .9)
+
+
+def pellet(p, evo=False):
+    """산탄 한 알 (위를 향함)"""
+    fire = FIRE_RED if not evo else MAGENTA
+    p.poly([(0, -9), (3.4, -4), (2.6, 3), (0, 11), (-2.6, 3), (-3.4, -4)], fire, 'v', .98, .4, edge=1)
+    p.dot(0, -4, fire[5], 1.9)
+
+
+def hole(p, evo=False):
+    """소용돌이치는 검은 구멍"""
+    c = VIOLET if not evo else MAGENTA
+    arms = 3 if not evo else 4
+    for i in range(arms):
+        for k in range(26):
+            t = k / 25
+            a = math.radians(i * 360 / arms + t * 250)
+            r = 7 + 13 * t
+            v = 4 if t < .3 else 3 if t < .65 else 2
+            p.dot(math.sin(a) * r, -math.cos(a) * r, c[v], 3.6 * (1 - t) + .8)
+    p.dot(0, 0, c[1], 10)
+    p.dot(0, 0, c[4], 8.8)
+    p.dot(0, 0, c[5], 7.6)
+    p.dot(0, 0, hx('05020c'), 6.6)
+    p.path([(-5, -3), (-2, -5.4), (2, -5.4)], c[3], width=1)
+
+
+WEAPONS = [drone, saw, boomerang, rocket, meteor, mine, thunder, beam, frost, orbit, flak, hole]
+SIZES = [1.45, 1.06, 1.1, 1.05, .98, 1.18, .98, .98, 1.02, 1.0, 1.0, 1.05]
 
 
 # ───── 능력 아이콘 ─────
@@ -259,6 +328,78 @@ def icon_magnet(cv):
         p.line((x, 16), (x, 21), GOLD[5])
 
 
+def icon_drift(cv):
+    p = Pen(cv, 25, 24, 1, 58)
+    for x, l, v in ((-11, 13, 2), (-4, 19, 4), (4, 19, 4), (11, 13, 2)):
+        p.poly([(x - 1.4, 6), (x + 1.4, 6), (x, 6 + l)], [CYAN[v]])
+    p.poly([(0, -21), (5, -9), (15, 5), (15, 9), (5, 7), (0, 10), (-5, 7), (-15, 9), (-15, 5), (-5, -9)], WHITE, 'h', .95, .45, edge=0)
+    p.dot(0, -6, FIRE_CYAN[3], 2.4)
+
+
+def icon_chain(cv):
+    p = Pen(cv, 24, 24)
+    for x, y, r, c in ((-9, 9, 13, FIRE_RED), (10, -10, 11, FIRE_RED)):
+        p.poly(fan(x, y, 8, r * .62, r), c, 'v', .8, .4, edge=0)
+        p.poly(fan(x, y, 8, r * .38, r * .66, 20), c, 'v', .99, .8)
+        p.dot(x, y, c[5], r * .26)
+    for k in range(4):
+        p.dot(-2 + k * 2.6, 2 - k * 2.6, GOLD[4 if k % 2 else 5], 1.5)
+
+
+def icon_slow(cv):
+    p = Pen(cv, 24, 24)
+    for i in range(40):
+        a = math.radians(i * 9)
+        if i % 5 < 3:
+            p.dot(math.sin(a) * 20, -math.cos(a) * 20, CYAN[4], 1.1)
+    p.poly([(-11, -15), (11, -15), (11, -11), (3, 0), (11, 11), (11, 15), (-11, 15), (-11, 11), (-3, 0), (-11, -11)], ICE, 'cyl', .4, .95, edge=0)
+    p.poly([(-7, -9), (7, -9), (1, -1), (-1, -1)], [GOLD[4]])
+    p.poly([(0, 5), (7, 11), (-7, 11)], [GOLD[3]])
+    p.line((0, -1), (0, 6), GOLD[5], width=1.4)
+    for y in (-16, 16):
+        p.poly([(-13, y - 2), (13, y - 2), (13, y + 2), (-13, y + 2)], GOLD, 'cyl', .4, .95, edge=0)
+
+
+def icon_nerve(cv):
+    p = Pen(cv, 24, 24)
+    p.poly([(0, -11), (9, 5), (9, 9), (0, 5), (-9, 9), (-9, 5)], CYAN, 'v', .98, .45, edge=0)
+    for x, y, a in ((-15, -4, 20), (15, 2, -20)):
+        s = Pen(cv, 24 + x, 24 + y, 1, a)
+        s.poly([(0, 10), (3.6, 3), (2.6, -9), (-2.6, -9), (-3.6, 3)], RED, 'cyl', .4, 1, edge=0)
+    for x, y in ((-8, -13), (8, -14), (0, -19)):
+        p.poly(fan(x, y, 4, 1.4, 4.6), GOLD, 'v', .99, .7)
+
+
+def icon_berserk(cv):
+    h = items.heart(33)
+    cv.paste(h, 24 - h.w // 2, 27 - h.h // 2)
+    p = Pen(cv, 24, 24)
+    p.path([(1, -7), (-4, 0), (3, 4), (-2, 12), (0, 18)], CHAR[0], width=2.6)
+    for x, y, z in ((-12, -12, .8), (12, -12, .8), (0, -15, 1.1)):
+        p.poly([(x, y - 9 * z), (x + 5 * z, y), (x + 3 * z, y + 5 * z), (x - 3 * z, y + 5 * z), (x - 5 * z, y)], FIRE_RED, 'v', .6, .99, edge=0)
+
+
+def icon_repair(cv):
+    p = Pen(cv, 24, 24, 1, 42)
+    p.poly([(-3, -6), (3, -6), (3.6, 19), (0, 22), (-3.6, 19)], STEEL, 'cyl', .4, 1, edge=0)
+    p.poly([(-10, -19), (-4, -21), (-4, -13), (4, -13), (4, -21), (10, -19), (11, -11), (5, -4), (-5, -4), (-11, -11)], STEEL, 'v', .99, .5, edge=0)
+    q = Pen(cv, 34, 34)
+    q.dot(0, 0, LIME[0], 10)
+    q.dot(0, 0, LIME[3], 9)
+    q.poly([(-2, -6), (2, -6), (2, -2), (6, -2), (6, 2), (2, 2), (2, 6), (-2, 6), (-2, 2), (-6, 2), (-6, -2), (-2, -2)], [WHITE[5]])
+
+
+def icon_finisher(cv):
+    p = Pen(cv, 24, 24)
+    p.poly([(0, -19), (11, -16), (17, -7), (16, 3), (10, 8), (9, 17), (-9, 17), (-10, 8), (-16, 3), (-17, -7), (-11, -16)], WHITE, 'v', .98, .4, edge=0)
+    for x in (-7, 7):
+        p.poly([(x - 5, -4), (x + 4, -6 if x < 0 else -4), (x + 5, 3), (x - 3, 5)], [RED[1]])
+        p.dot(x, 0, RED[4], 2.2)
+    p.poly([(0, 4), (3, 9), (-3, 9)], [CHAR[0]])
+    for x in (-5, 0, 5):
+        p.line((x, 12), (x, 17), CHAR[0], width=1.4)
+
+
 def icon_heart(cv):
     h = items.heart(35)
     cv.paste(h, 24 - h.w // 2, 25 - h.h // 2)
@@ -292,7 +433,8 @@ def icon_bounty(cv):
     cv.paste(c, 24 - c.w // 2, 24 - c.h // 2)
 
 
-PASSIVES = [icon_power, icon_rapid, icon_multi, icon_pierce, icon_split, icon_crit, icon_acid, icon_shield, icon_magnet]
+PASSIVES = [icon_power, icon_rapid, icon_multi, icon_pierce, icon_split, icon_crit, icon_acid, icon_shield, icon_magnet,
+            icon_drift, icon_chain, icon_slow, icon_nerve, icon_berserk, icon_repair, icon_finisher]
 INSTANTS = [icon_heart, icon_charge, icon_overload, icon_overclock, icon_bounty]
 HALO = {'tech': hx('ffc24a'), 'blast': hx('ff6a3c'), 'energy': hx('4ccfff'), 'skill': hx('9a7cff'), 'bonus': hx('6ee08c')}
 
@@ -316,8 +458,8 @@ def framed(art, halo, rays=False):
 
 
 def icons():
-    """AbilityId 순서 18개 + 즉시 효과 5개, 그리고 진화한 보조 무기 9개"""
-    kinds = ['tech'] * 3 + ['blast'] * 3 + ['energy'] * 3
+    """AbilityId 순서 28개 + 즉시 효과 5개, 그리고 진화한 보조 무기 12개"""
+    kinds = ['tech'] * 3 + ['blast'] * 3 + ['energy'] * 3 + ['tech', 'blast', 'energy']
     base = [framed(lambda s, f=f, z=z: f(Pen(s, 24, 24, z)), HALO[k]) for f, z, k in zip(WEAPONS, SIZES, kinds)]
     base += [framed(f, HALO['skill']) for f in PASSIVES] + [framed(f, HALO['bonus']) for f in INSTANTS]
     evolved = [framed(lambda s, f=f, z=z: f(Pen(s, 24, 24, z * .96), True), HALO[k], True) for f, z, k in zip(WEAPONS, SIZES, kinds)]
@@ -432,11 +574,56 @@ def ice_block():
     return cv
 
 
+def field_ring():
+    """SLOW FIELD: 끊어진 고리"""
+    n = 96
+    cv = Canvas(n, n)
+    c = n / 2
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x + .5 - c, y + .5 - c
+            d = math.hypot(dx, dy)
+            a = (math.degrees(math.atan2(dy, dx)) + 360) % 360
+            if 45 <= d < 46.6 and a % 30 < 21:
+                cv.set(x, y, (*CYAN[4][:3], 255))
+            elif 42 <= d < 43 and a % 30 < 9:
+                cv.set(x, y, (*CYAN[5][:3], 200))
+            elif d < 45:
+                k = int((d / 45) ** 5 * 4) * 16
+                if k:
+                    cv.set(x, y, (*CYAN[3][:3], k))
+    return cv
+
+
+def elite_aura():
+    """정예 적을 두르는 붉은 가시 고리"""
+    n = 84
+    cv = Canvas(n, n)
+    c = n / 2
+    glow(cv, c, c, c, RED[4], .55, 1.2, steps=6)
+    p = Pen(cv, c, c)
+    for i in range(12):
+        a = math.radians(i * 30)
+        s, k = math.sin(a), -math.cos(a)
+        r = 40 if i % 2 == 0 else 36
+        p.poly([(s * 30 + k * 4, k * 30 - s * 4), (s * r, k * r), (s * 30 - k * 4, k * 30 + s * 4)], [RED[4]])
+        p.dot(s * (r - 2), k * (r - 2), GOLD[5], .9)
+    for y in range(n):
+        for x in range(n):
+            d = math.hypot(x + .5 - c, y + .5 - c)
+            if 28.5 <= d < 31:
+                cv.set(x, y, (*(ORANGE[5] if d < 29.6 else RED[4])[:3], 235))
+    return cv
+
+
 def world_art():
     out = {
         'Drone': piece(drone, 34, .92, False), 'Saw': piece(saw, 42, 1, False), 'Boomerang': piece(boomerang, 42, .95, False),
         'Rocket': piece(rocket, 40, .62, False, 90), 'Meteor': piece(meteor, 62, 1.35, False), 'Mine': piece(mine, 36, .86, False),
         'Thunder': bolt_strip(), 'Beam': beam_strip(), 'Frost': ice_block(),
+        'Orbit': piece(blade, 36, 1, False), 'Flak': piece(pellet, 24, .9, False, 90), 'Hole': piece(hole, 64, 1.45, False, outline=False),
+        'OrbitEvo': piece(blade, 42, 1.2, True), 'FlakEvo': piece(pellet, 28, 1.1, True, 90), 'HoleEvo': piece(hole, 64, 1.45, True, outline=False),
+        'Field': field_ring(), 'Elite': elite_aura(), 'Idle': ui.round_text('MOVE!', 1, font.FLAME),
         'DroneEvo': piece(drone, 34, .92, True), 'SawEvo': piece(saw, 42, 1, True), 'BoomerangEvo': piece(boomerang, 42, .95, True),
         'RocketEvo': piece(rocket, 40, .66, True, 90), 'MeteorEvo': piece(meteor, 72, 1.6, True), 'MineEvo': piece(mine, 36, .9, True),
         'ThunderEvo': bolt_strip(True), 'BeamEvo': beam_strip(True), 'FrostEvo': ice_block(),
@@ -516,11 +703,11 @@ if __name__ == '__main__':
     import sys
     out = sys.argv[1]
     base, evolved = icons()
-    sheet = Canvas(8 * 52 + 4, 4 * 52 + 4, hx('0a0e1c'))
+    sheet = Canvas(12 * 52 + 4, 4 * 52 + 4, hx('0a0e1c'))
     for i, ic in enumerate(base + evolved):
-        sheet.paste(ic, 4 + i % 8 * 52, 4 + i // 8 * 52)
+        sheet.paste(ic, 4 + i % 12 * 52, 4 + i // 12 * 52)
     sheet.save(out + '/pv_icons.png', 3)
-    w = Canvas(420, 230, hx('0a0e1c'))
+    w = Canvas(420, 460, hx('0a0e1c'))
     x = y = 4
     for name, cv in world_art().items():
         if x + cv.w > 416:

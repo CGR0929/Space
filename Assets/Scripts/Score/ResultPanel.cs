@@ -13,7 +13,7 @@ public class ResultPanel : MonoBehaviour
     public TMP_Text scoreText;
     [Tooltip("최고 점수 줄")]
     public TMP_Text bestText;
-    [Tooltip("최대 콤보·남은 하트 줄 (없어도 됨)")]
+    [Tooltip("플레이 시간·최대 콤보·남은 하트 줄 (없어도 됨)")]
     public TMP_Text detailText;
     public TMP_Text recordText;
     [Tooltip("클리어 등급 S~D (없어도 됨)")]
@@ -39,7 +39,11 @@ public class ResultPanel : MonoBehaviour
         bestText.text = $"BEST  {best}";
         RankingService.SubmitRun((result, board) =>
         {
-            if (this == null || result != RankingService.Result.Ok || !board.HasMe) return;
+            if (this == null) return;
+            // 순위표에 못 올라간 까닭: 시작할 때 연결이 없었거나, 서버가 정상 플레이로 보지 않음
+            string refused = result == RankingService.Result.NoTicket ? "OFFLINE  NOT RANKED" : result == RankingService.Result.Refused ? "NOT RANKED" : null;
+            if (refused != null) bestText.text = $"BEST  {best}      <color=#8C93A8>{refused}</color>";
+            if (result != RankingService.Result.Ok || !board.HasMe) return;
             bestText.text = $"BEST  {best}      <color=#FFD35A>RANKING  {board.me.place} / {board.total}</color>";
         });
         if (detailText != null)
@@ -47,12 +51,14 @@ public class ResultPanel : MonoBehaviour
             PlayerHealth player = FindAnyObjectByType<PlayerHealth>(FindObjectsInactive.Include);
             var parts = new List<string>();
             if (Endless.Active) parts.Add($"<color=#C294FF>WAVE  {Endless.Wave}</color>");
+            parts.Add($"<color=#FFD35A>TIME  {PlayTime.Text(PlayTime.Seconds)}</color>");
             parts.Add($"MAX COMBO  {ScoreKeeper.MaxCombo}");
             parts.Add($"GRAZE  {ScoreKeeper.Graze}");
             if (!Endless.Active || ScoreKeeper.SpellsFaced > 0) parts.Add($"SPELL  {ScoreKeeper.SpellsCaptured}/{ScoreKeeper.SpellsFaced}");
             if (!Endless.Active) parts.Add($"LIFE  {(player != null ? player.Hearts : 0)}");
-            // 자리가 넓은 곳(PC의 무한 모드 결과)만 한 줄, 나머지는 두 개씩 두 줄
+            // 자리가 넓은 곳(PC의 무한 모드 결과)만 한 줄, 나머지는 두 개씩 두 줄. 줄은 여기서만 나눔
             const string gap = "     ";
+            detailText.textWrappingMode = TextWrappingModes.NoWrap;
             detailText.text = Endless.Active && !Playfield.IsPortrait
                 ? string.Join(gap, parts)
                 : string.Join(gap, parts.GetRange(0, 2)) + "\n" + string.Join(gap, parts.GetRange(2, parts.Count - 2));

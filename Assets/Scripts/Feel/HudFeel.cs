@@ -108,8 +108,9 @@ public class HudFeel : MonoBehaviour
 
         if (readyLabel != null)
         {
-            float target = ready ? 0.65f + 0.35f * Mathf.Sin(time * 6f) : 0f;
-            readyAlpha = Mathf.MoveTowards(readyAlpha, target, Time.unscaledDeltaTime * 4f);
+            // READY와 COIN은 같은 자리라서, 앞의 글이 다 사라진 뒤에 나타남
+            float target = ready && coinAlpha <= 0f ? 0.65f + 0.35f * Mathf.Sin(time * 6f) : 0f;
+            readyAlpha = Mathf.MoveTowards(readyAlpha, target, Time.unscaledDeltaTime * 6f);
             SetAlpha(readyLabel, readyAlpha);
         }
 
@@ -121,7 +122,7 @@ public class HudFeel : MonoBehaviour
         }
         if (coinLabel != null)
         {
-            coinAlpha = Mathf.MoveTowards(coinAlpha, ready ? 0f : 1f, Time.unscaledDeltaTime * 4f);
+            coinAlpha = Mathf.MoveTowards(coinAlpha, ready || readyAlpha > 0f ? 0f : 1f, Time.unscaledDeltaTime * 6f);
             SetAlpha(coinLabel, coinAlpha);
             if (coinPunch > 0f)
             {

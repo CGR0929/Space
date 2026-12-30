@@ -43,6 +43,8 @@ public class GameManager : MonoBehaviour
     public System.Action onEnemyKilled;
 
     public int RemainingEnemies => Mathf.Max(0, totalEnemies - killedEnemies);
+    public int KilledEnemies => killedEnemies;
+    public PlayerHealth Player => player;
 
     /// <summary>적을 모두 처치해 다음 라운드로 넘어가는 중인지 (무적, 사격·일시정지 막기)</summary>
     public static bool IsStageCleared { get; protected set; }
@@ -112,6 +114,8 @@ public class GameManager : MonoBehaviour
                 if (item.type == SpecialItem.ItemType.WeaponUp) item.Collect(player.gameObject);
         }
         string bonus = AddClearBonus();
+        // 중간 보스의 SPELL BREAK 글이 사라진 뒤에 ROUND CLEAR가 나오게
+        yield return SpellHud.WaitMessages();
         BGMManager.Instance?.PlaySFX(ProceduralSfx.RoundClear, 0.6f);
         Narrator.Say("clear", interrupt: true);
 
@@ -144,17 +148,17 @@ public class GameManager : MonoBehaviour
         int hearts = player != null ? player.Hearts : 0;
         int graze = ScoreKeeper.StageGraze;
         int total = hearts * heartBonus + graze * grazeBonus;
-        string text = $"LIFE x{hearts}  +{hearts * heartBonus}     GRAZE x{graze}  +{graze * grazeBonus}";
+        string text = $"LIFE x{hearts} +{hearts * heartBonus}   GRAZE x{graze} +{graze * grazeBonus}";
         string extra = "";
         if (ScoreKeeper.StageHits == 0)
         {
             total += noHitBonus;
-            extra = $"NO DAMAGE  +{noHitBonus}";
+            extra = $"NO DAMAGE +{noHitBonus}";
         }
         if (ScoreKeeper.StageSpecials == 0)
         {
             total += noLaserBonus;
-            extra += (extra.Length > 0 ? "     " : "") + $"NO LASER  +{noLaserBonus}";
+            extra += (extra.Length > 0 ? "   " : "") + $"NO LASER +{noLaserBonus}";
         }
         ScoreKeeper.AddBonus(total);
         return extra.Length > 0 ? text + "\n" + extra : text;

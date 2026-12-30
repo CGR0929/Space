@@ -18,7 +18,9 @@ public class EnemyBulletRunner : MonoBehaviour
 
     private void Update()
     {
-        if (EnemyBulletController2D.ActiveCount > 0 && Time.deltaTime > 0f) EnemyBulletController2D.MoveAll(Time.deltaTime);
+        if (Time.deltaTime <= 0f) return;
+        EnemyBulletController2D.MoveAll(Time.deltaTime);
+        BulletDrift.Step(Time.deltaTime);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

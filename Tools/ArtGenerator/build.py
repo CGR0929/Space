@@ -256,13 +256,16 @@ def do_mobile():
         smooth(f'UI/Label{text.title()}.png', ui.round_text(text, 3), 'Button/START.png')
     smooth('UI/PauseButton.png', ui.pause_button(), 'Button/START.png')
     smooth('UI/SkipButton.png', ui.button('SKIP', 92, 30), 'Button/START.png')
+    smooth('UI/GuideTouch.png', ui.control_guide(True), 'Button/START.png')
+    smooth('UI/GuideKeys.png', ui.control_guide(False), 'Button/START.png')
 
 
 def do_abilities():
     """무한 모드의 능력 카드와 보조 무기"""
     base, evolved = abilities.icons()
-    keys = ['Drone', 'Saw', 'Boomerang', 'Rocket', 'Meteor', 'Mine', 'Thunder', 'Beam', 'Frost',
+    keys = ['Drone', 'Saw', 'Boomerang', 'Rocket', 'Meteor', 'Mine', 'Thunder', 'Beam', 'Frost', 'Orbit', 'Flak', 'Hole',
             'Power', 'Rapid', 'Multi', 'Pierce', 'Split', 'Crit', 'Acid', 'Shield', 'Magnet',
+            'Drift', 'Chain', 'Slow', 'Nerve', 'Berserk', 'Repair', 'Finisher',
             'Heart', 'Charge', 'Overload', 'Overclock', 'Bounty']
     for k, icon in zip(keys, base):
         smooth(f'Ability/Icon{k}.png', icon, 'Button/START.png')
@@ -273,7 +276,7 @@ def do_abilities():
     for i, k in enumerate(('Blue', 'Violet', 'Gold', 'Evolve')):
         smooth(f'Ability/Card{k}.png', abilities.card_frame(i), 'Button/START.png')
         smooth(f'Ability/Card{k}Wide.png', abilities.card_frame(i, True), 'Button/START.png')
-    for k in ('Set', 'Evolve'):
+    for k in ('Set', 'Evolve', 'Aim'):
         smooth(f'Ability/Tip{k}.png', ui.message(f'abTip{k}'), 'Button/START.png')
     smooth('Ability/Slot.png', abilities.slot(), 'Button/START.png')
     smooth('Ability/Pip.png', abilities.pip(), 'Button/START.png')

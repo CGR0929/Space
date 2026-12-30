@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 점수와 연속 처치(콤보). 라운드가 바뀌어도 이어지고, 다시 시작(Retry)하면 그 라운드를 시작할 때의 점수로 돌아간다.
-/// 최고 점수는 난이도별로, 무한 모드는 따로 저장한다.
+/// 최고 점수는 난이도별로, 무한 모드는 따로 저장한다. 점수가 같으면 플레이 시간(PlayTime)이 짧은 쪽이 새 기록이다.
 ///   콤보: 적을 잡을 때마다 +1, 일정 시간 안에 다음 적을 못 잡거나 맞으면 0
 ///   배율: 콤보 5 → ×2, 12 → ×3, 25 → ×4
 ///   익스텐드: 정해진 점수를 넘을 때마다 하트를 하나 되찾음 (PlayerHealth가 처리)
@@ -15,7 +15,17 @@ public static class ScoreKeeper
 
     private static readonly int[] comboSteps = { 5, 12, 25 };
 
-    public static int Score { get; private set; }
+    public static int Score
+    {
+        get => score.Value;
+        private set => score.Value = plainScore = value;
+    }
+    // 점수는 섞어서 들고, 같은 수를 그냥도 적어 둔다. 메모리에서 찾아 고치면 그쪽을 건드리게 되어 들킨다
+    private static SafeInt score;
+    private static int plainScore;
+    /// <summary>점수를 밖에서 고치지 않았는지</summary>
+    public static bool Untouched => plainScore == score.Value;
+
     public static int Combo { get; private set; }
     public static int MaxCombo { get; private set; }
     /// <summary>이번 라운드에서 맞은 횟수 (무피격 보너스 판정용)</summary>
@@ -32,8 +42,8 @@ public static class ScoreKeeper
 
     /// <summary>이 점수를 넘을 때마다 익스텐드</summary>
     public static readonly int[] ExtendScores = { 20000, 50000, 100000 };
-    /// <summary>그 뒤로는 이만큼 더 얻을 때마다</summary>
-    private const int ExtendEvery = 100000;
+    /// <summary>그 뒤로는 이만큼 더 얻을 때마다. 무한 모드는 뒤로 갈수록 점수가 빨리 올라서 훨씬 띄엄띄엄</summary>
+    private static int ExtendEvery => Endless.Active ? 250000 : 100000;
     /// <summary>익스텐드 점수에 닿을 때 호출</summary>
     public static event System.Action Extended;
 
@@ -54,7 +64,7 @@ public static class ScoreKeeper
     private static int checkpointScore, checkpointMaxCombo, checkpointGraze, checkpointHits, checkpointCaptured, checkpointFaced;
     private static int stageStartGraze;
     private static float nextGrazeSound;
-    private static int savedBest = -1;
+    private static int savedBest = -1, savedBestTime;
     private static string savedBestKey;
 
     public static int Multiplier => MultiplierFor(Combo);
@@ -62,15 +72,16 @@ public static class ScoreKeeper
     public static float ComboRatio => Combo > 0 ? Mathf.Clamp01(comboLeft / ComboTime) : 0f;
 
     /// <summary>현재 난이도(또는 무한 모드)의 최고 점수 (지금 넘어섰으면 지금 점수)</summary>
-    public static int Best => Mathf.Max(SavedBest, Score);
-    /// <summary>저장된 최고 점수를 넘었는지 (첫 기록은 제외하지 않음)</summary>
-    public static bool IsNewRecord => !Practice.Active && Score > 0 && Score > SavedBest;
+    public static int Best => Endless.Active && FairPlay.Flagged ? SavedBest : Mathf.Max(SavedBest, Score);
+    /// <summary>저장된 최고 점수를 넘었거나, 같은 점수를 더 빨리 냈는지 (첫 기록은 제외하지 않음)</summary>
+    public static bool IsNewRecord => !Practice.Active && Score > 0 && (Score > SavedBest || Score == SavedBest && PlayTime.Seconds < savedBestTime)
+        && !(Endless.Active && FairPlay.Flagged);
 
     /// <summary>이번 라운드에서 스친 횟수</summary>
     public static int StageGraze => Graze - stageStartGraze;
 
     /// <summary>클리어 등급과 그 이유</summary>
-    public static GradeReport Grade => new GradeReport(Hits, SpellsFaced - SpellsCaptured, Retries, Graze);
+    public static GradeReport Grade => new GradeReport(Difficulty.Current, Hits, SpellsFaced - SpellsCaptured, Retries, Graze);
 
     public static int MultiplierFor(int combo)
     {
@@ -86,6 +97,8 @@ public static class ScoreKeeper
 
     public static int BestFor(DifficultyLevel level) => PlayerPrefs.GetInt(BestKey(level), 0);
     public static int BestEndless => PlayerPrefs.GetInt(EndlessKey, 0);
+    /// <summary>무한 모드의 최고 점수를 냈을 때의 플레이 시간 (초, 모르면 0)</summary>
+    public static int BestEndlessTime => PlayTime.BestFor(EndlessKey);
 
     private static int SavedBest
     {
@@ -95,6 +108,7 @@ public static class ScoreKeeper
             {
                 savedBestKey = CurrentKey;
                 savedBest = PlayerPrefs.GetInt(savedBestKey, 0);
+                savedBestTime = PlayTime.BestFor(savedBestKey);
             }
             return savedBest;
         }
@@ -106,6 +120,7 @@ public static class ScoreKeeper
     {
         Score = MaxCombo = Graze = Gems = Coins = Hits = Retries = SpellsCaptured = SpellsFaced = 0;
         savedBest = -1;
+        PlayTime.Begin();
         BeginStage();
     }
 
@@ -149,6 +164,7 @@ public static class ScoreKeeper
     {
         if (!IsNewRecord) return;
         PlayerPrefs.SetInt(CurrentKey, Score);
+        PlayTime.SaveBest(CurrentKey);
         if (Endless.Active) Endless.SaveBestWave();
         PlayerPrefs.Save();
         // savedBest는 그대로 둠: 결과 화면이 "새 기록"을 표시할 수 있도록 다음 게임을 시작할 때 다시 읽는다
@@ -211,7 +227,8 @@ public static class ScoreKeeper
         Changed?.Invoke();
         foreach (int line in ExtendScores)
             if (before < line && after >= line) Extended?.Invoke();
-        if (after / ExtendEvery > before / ExtendEvery && after >= ExtendEvery * 2) Extended?.Invoke();
+        int every = ExtendEvery;
+        if (after / every > before / every && after >= 200000) Extended?.Invoke();
     }
 
     /// <summary>플레이어가 맞음: 콤보가 끊김</summary>

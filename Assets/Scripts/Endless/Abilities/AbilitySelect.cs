@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
@@ -33,8 +34,8 @@ public class AbilitySelect : MonoBehaviour
 
     /// <summary>나온 카드들 (왼쪽부터)</summary>
     public IReadOnlyList<AbilityCard> Offered => offered;
-    /// <summary>고를 수 있는 상태인지</summary>
-    public bool CanPick => offered != null && !done && Time.unscaledTime >= unlockTime;
+    /// <summary>고를 수 있는 상태인지: 화면이 뜬 뒤 손을 한 번 뗐다가 새로 눌러야 함 (조종하던 손가락으로 골라지지 않게)</summary>
+    public bool CanPick => offered != null && !done && Time.unscaledTime >= unlockTime && Time.unscaledTime >= releasedAt + 0.12f;
     /// <summary>보스를 잡은 보상인지</summary>
     public bool IsReward { get; private set; }
 
@@ -43,7 +44,8 @@ public class AbilitySelect : MonoBehaviour
 
     private Func<List<AbilityCard>> draw;
     private List<AbilityCard> offered;
-    private float unlockTime;
+    private float unlockTime, releasedAt;
+    private bool armed;
     private int highlighted = 1, picked;
     private bool done;
 
@@ -138,6 +140,12 @@ public class AbilitySelect : MonoBehaviour
     private void Update()
     {
         if (offered == null) return;
+        // 화면이 뜰 때부터 누르고 있던 손가락이나 마우스를 뗄 때까지는 아무것도 고르지 않음
+        if (!armed)
+        {
+            if (Pointer.current != null && Pointer.current.press.isPressed) releasedAt = Time.unscaledTime;
+            else armed = CanPick;
+        }
         GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
         bool onReroll = selected == reroll.gameObject;
         for (int i = 0; i < cards.Length; i++)
@@ -151,7 +159,9 @@ public class AbilitySelect : MonoBehaviour
         }
 
         float k = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
-        for (int i = 0; i < cards.Length; i++) cards[i].Tint(i == (done ? picked : highlighted) && !(onReroll && !done) ? Color.white : dimColor, k);
+        // 손가락으로 할 때는 미리 고른 카드가 없으므로 모두 밝게
+        bool all = !done && TouchControls.Active;
+        for (int i = 0; i < cards.Length; i++) cards[i].Tint(all || i == (done ? picked : highlighted) && !(onReroll && !done) ? Color.white : dimColor, k);
     }
 
     // ───────────── 연출 ─────────────

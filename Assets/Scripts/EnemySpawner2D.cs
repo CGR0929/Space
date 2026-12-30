@@ -14,6 +14,8 @@ public class EnemyWave
     public bool waitClear;
     /// <summary>체력 배율 (무한 모드에서 다시 나오는 중간 보스)</summary>
     [System.NonSerialized] public float toughness = 1f;
+    /// <summary>앞에서부터 이만큼은 정예로 나옴 (무한 모드)</summary>
+    [System.NonSerialized] public int elites;
 }
 
 /// <summary>
@@ -85,7 +87,7 @@ public class EnemySpawner2D : MonoBehaviour
 
     private void Update()
     {
-        if (waves == null || waveIndex >= waves.Length || GameFlow.InCutscene) return;
+        if (waves == null || waveIndex >= waves.Length || GameFlow.InCutscene || ControlGuide.IsShowing) return;
 
         // 화면이 비었으면 다음 무리를 앞당김
         bool waiting = spawnedInWave == 0 && Enemy.AliveCount == 0;
@@ -109,6 +111,7 @@ public class EnemySpawner2D : MonoBehaviour
 
     private void SpawnOne(EnemyWave wave)
     {
+        bool elite = spawnedInWave < wave.elites;
         spawnedInWave++;
         SpawnedCount++;
         if (wave.prefab == null) return;
@@ -118,8 +121,9 @@ public class EnemySpawner2D : MonoBehaviour
         if (wave.toughness != 1f && go.TryGetComponent(out Enemy enemy))
         {
             enemy.maxHealth = Mathf.RoundToInt(enemy.maxHealth * wave.toughness);
-            enemy.scoreValue = Mathf.RoundToInt(enemy.scoreValue * wave.toughness / 100f) * 100;
+            enemy.scoreValue = Mathf.RoundToInt(enemy.scoreValue * Mathf.Max(1f, wave.toughness) / 100f) * 100;
         }
+        if (elite) go.GetComponent<Enemy>().Promote();
     }
 
     /// <summary>편대: 같은 길을 시간차로 따라오도록 한 번에 만들고, 다음 편대는 반대쪽으로 휘게</summary>
@@ -129,7 +133,9 @@ public class EnemySpawner2D : MonoBehaviour
         for (int i = 0; i < wave.count; i++)
         {
             GameObject go = Instantiate(wave.prefab, new Vector3(center, Playfield.Top + spawnAbove, 0f), wave.prefab.transform.rotation);
-            go.GetComponent<SwarmEnemy>().Join(i, swarmSide, center);
+            SwarmEnemy swarm = go.GetComponent<SwarmEnemy>();
+            swarm.Join(i, swarmSide, center);
+            if (i < wave.elites) swarm.Promote();
         }
         swarmSide = -swarmSide;
         spawnedInWave += wave.count;

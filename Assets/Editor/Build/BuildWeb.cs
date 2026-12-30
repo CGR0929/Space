@@ -68,7 +68,16 @@ public static class BuildWeb
     {
         string from = Path.GetFullPath(Path.Combine(Application.dataPath, "../Server/api")), to = Path.Combine(OutputDir, "api");
         Directory.CreateDirectory(to);
-        foreach (string file in Directory.GetFiles(from, "*.py")) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), true);
+        // 열쇠는 저장소가 아니라 이 PC에만 있고, 올릴 파일에만 채워 넣음 (서버 코드는 내려받을 수 없음)
+        string keyFile = Path.Combine(from, "../ranking.key");
+        if (!File.Exists(keyFile)) throw new Exception("순위표 열쇠가 없습니다. python Tools/ranking_key.py 를 먼저 실행하세요");
+        string key = File.ReadAllText(keyFile).Trim();
+        foreach (string file in Directory.GetFiles(from, "*.py"))
+        {
+            string code = File.ReadAllText(file);
+            if (!code.Contains("KEY = ''")) throw new Exception("열쇠를 넣을 자리가 없습니다: " + file);
+            File.WriteAllText(Path.Combine(to, Path.GetFileName(file)), code.Replace("KEY = ''", $"KEY = '{key}'"));
+        }
     }
 
     static bool Build()

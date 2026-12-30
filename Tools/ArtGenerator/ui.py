@@ -588,6 +588,46 @@ def tall_menu():
     return cv
 
 
+def control_guide(touch=False):
+    """첫 판에만 나오는 조작 안내: 왼쪽에 그림, 오른쪽에 설명"""
+    W, R = 280, 40
+    cv = Canvas(W, 34 + R * 3 + 30)
+    th = THEME['ice']
+    frame(cv, W, cv.h, 10, dict(th, rim=hx('062032'), mid=hx('04121f'), deep=hx('020a14')), rim=5)
+    font.draw(cv, 'HOW TO PLAY', W / 2, 9, size=2, style=font.ICE, glow_r=4, glow_a=.5)
+    for x in range(12, W - 12):
+        for k in range(4):
+            cv.blend(x, 32 + (R * k if k < 3 else R * 3), th['line'], (.75 if k in (0, 3) else .28) * (1 - abs(x - W / 2) / (W / 2)))
+    cx, text = 48, 178
+    for k in range(3):
+        y = 32 + R * k + R // 2
+        if touch:
+            if k == 0:
+                drag_icon(cv, cx, y, 17)
+            elif k == 1:
+                icon = items.energy()
+                cv.paste(icon.crop(2, 2, icon.w - 2, icon.h - 2) if icon.h > 38 else icon, cx - 22, y - min(icon.h, 40) // 2)
+                hand(cv, cx + 14, y - 2)
+            else:
+                hand(cv, cx - 13, y - 10)
+                hand(cv, cx + 13, y - 10)
+        elif k == 0:
+            for x, yy, t in ((cx - 7, y - 16, '^'), (cx - 23, y - 1, '<'), (cx - 7, y - 1, 'v'), (cx + 9, y - 1, '>')):
+                key(cv, x, yy, 15, 15, t)
+        elif k == 1:
+            key(cv, cx - 28, y - 9, 56, 18, 'SPACE')
+        else:
+            key(cv, cx - 28, y - 9, 56, 18, 'SHIFT')
+        name = 'guideTouch' if touch else 'guideKey'
+        if k == 0:
+            ko(cv, name + '1', text, y - 14, hx('ffffff'), shadow=hx('05060e'))
+            ko(cv, name + '2', text, y + 2, hx('9ec8e6'), shadow=hx('05060e'))
+        else:
+            ko(cv, name + str(k + 2), text, y - 6, hx('ffffff'), shadow=hx('05060e'))
+    ko(cv, 'guideDot', W / 2, 32 + R * 3 + 8, hx('ffd27a'), shadow=hx('05060e'))
+    return cv
+
+
 def tall_manual():
     """세로 화면 설명서: 손가락 조작 4칸, 아이템 한 줄, 맞는 자리와 맞은 직후의 기회"""
     W, B, I, T = 340, 108, 78, 66

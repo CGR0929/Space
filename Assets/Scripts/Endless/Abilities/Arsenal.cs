@@ -35,6 +35,41 @@ public class Arsenal : MonoBehaviour
     private float pendingFor;
     private float shardPool, nextShard, nextCrit;
 
+    // ───────────── 기체의 움직임 ─────────────
+
+    // 이 거리(월드) 안에서만 맴돌면 가만히 있는 것으로 보고, 이만큼 이어지면(초) 자동 조준이 꺼짐
+    private const float StillRange = 0.5f, IdleAfter = 1.5f;
+    /// <summary>가만히 있는 동안 보조 무기가 쏘는 속도</summary>
+    public const float IdleHaste = 0.3f;
+    /// <summary>자동 조준이 닿는 폭: 기체에서 좌우로 이만큼 안에 있는 적만 노림 (월드 단위)</summary>
+    public const float SightWidth = 1.8f;
+
+    private Vector2 anchor;
+    private float stillFor;
+    private AbilityShot idleSign, field;
+
+    /// <summary>한자리에 가만히 있어서 자동 조준이 꺼졌는지</summary>
+    public static bool IsIdle => Current != null && Current.stillFor > IdleAfter;
+    /// <summary>움직이는 중인지 (DRIFT)</summary>
+    public static bool IsMoving => Current != null && Current.stillFor < 0.4f;
+
+    // 탄을 스칠 때마다 쌓이고, 한동안 못 스치면 사라짐 (NERVE)
+    private const int MaxNerve = 12;
+    private const float NerveTime = 4f;
+    private float nerve, nerveLeft;
+    private int lastGraze;
+    /// <summary>스치기로 쌓은 기세 (0~1)</summary>
+    public static float NerveRatio => Current != null ? Current.nerve / MaxNerve : 0f;
+    /// <summary>잃은 하트 수 (BERSERK)</summary>
+    public static int LostHearts => Current != null ? Current.health.MaxHearts - Current.health.Hearts : 0;
+
+    // 쓰러진 적의 폭발: 조금 뒤에 터져서 차례로 번짐 (CHAIN BLAST)
+    private struct Burst { public Vector2 at; public float damage, radius, time; }
+    private readonly List<Burst> bursts = new List<Burst>();
+    private int repairKills;
+    /// <summary>하트를 되찾기까지 모은 처치의 비율 (REPAIR)</summary>
+    public static float RepairRatio => Current != null && Abilities.RepairKills > 0 ? Mathf.Clamp01(Current.repairKills / (float)Abilities.RepairKills) : 0f;
+
     private void Awake()
     {
         health = GetComponent<PlayerHealth>();
@@ -60,7 +95,9 @@ public class Arsenal : MonoBehaviour
         Clear();
         foreach (SupportWeapon w in order) w.Remove();
         if (bubble != null) bubble.Despawn();
-        bubble = null;
+        if (idleSign != null) idleSign.Despawn();
+        if (field != null) field.Despawn();
+        bubble = idleSign = field = null;
     }
 
     private void OnGunSwitched(WeaponType type) => Abilities.SetGun(type);
@@ -87,9 +124,13 @@ public class Arsenal : MonoBehaviour
         float dt = Time.deltaTime;
         bool fighting = Fighting;
         if (GameManager.IsStageCleared) Clear();
+        TickMotion(dt, fighting);
         foreach (SupportWeapon w in order) w.Tick(dt, fighting);
         MoveShards(dt);
+        TickBursts();
+        TickNerve(dt);
         TickShield(dt, fighting);
+        TickField(dt);
 
         pendingFor = Abilities.Pending > 0 ? pendingFor + dt : 0f;
         if (pendingFor > OpenDelay && fighting && CanOpen) StartCoroutine(LevelUp());
@@ -102,6 +143,90 @@ public class Arsenal : MonoBehaviour
         foreach (AbilityShot s in shards) s.Despawn();
         shards.Clear();
         shardPool = 0f;
+        bursts.Clear();
+    }
+
+    /// <summary>한자리에 머문 시간을 재고, 자동 조준이 꺼지면 기체 위에 움직이라는 표시를 띄움</summary>
+    private void TickMotion(float dt, bool fighting)
+    {
+        Vector2 now = transform.position;
+        if (!fighting || (now - anchor).sqrMagnitude > StillRange * StillRange)
+        {
+            anchor = now;
+            stillFor = 0f;
+        }
+        else stillFor += dt;
+
+        bool show = IsIdle && order.Count > 0 && AbilityArt.Instance.idleSign != null;
+        if (show && idleSign == null) idleSign = AbilityShot.Spawn(AbilityArt.Instance.idleSign, now, 7);
+        if (idleSign == null) return;
+        if (!show)
+        {
+            idleSign.Despawn();
+            idleSign = null;
+            return;
+        }
+        idleSign.Age += dt;
+        idleSign.Position = now + new Vector2(0.12f * Mathf.Sin(idleSign.Age * 7f), 1.05f);
+        idleSign.Color = new Color(1f, 1f, 1f, Mathf.Clamp01(idleSign.Age * 5f) * (0.75f + 0.25f * Mathf.Sin(idleSign.Age * 9f)));
+    }
+
+    /// <summary>SLOW FIELD의 범위를 옅은 고리로 보여 줌 (탄을 느리게 하는 일은 EnemyBulletController2D가 함)</summary>
+    private void TickField(float dt)
+    {
+        bool show = Abilities.Has(AbilityId.Slow) && AbilityArt.Instance.slowField != null;
+        if (show && field == null) field = AbilityShot.Spawn(AbilityArt.Instance.slowField, transform.position, -1);
+        if (field == null) return;
+        field.Age += dt;
+        field.Position = transform.position;
+        field.Turn(14f * dt);
+        field.Size(Abilities.SlowReach * 2f / field.SpriteSize.x);
+        field.Color = new Color(1f, 1f, 1f, 0.3f + 0.08f * Mathf.Sin(field.Age * 2.4f));
+    }
+
+    private void TickNerve(float dt)
+    {
+        if (!Abilities.Has(AbilityId.Nerve)) { lastGraze = ScoreKeeper.Graze; return; }
+        int gained = ScoreKeeper.Graze - lastGraze;
+        lastGraze = ScoreKeeper.Graze;
+        if (gained > 0)
+        {
+            nerve = Mathf.Min(MaxNerve, nerve + gained);
+            nerveLeft = NerveTime;
+            return;
+        }
+        nerveLeft -= dt;
+        if (nerveLeft <= 0f) nerve = Mathf.Max(0f, nerve - 6f * dt);
+    }
+
+    private void TickBursts()
+    {
+        for (int i = bursts.Count - 1; i >= 0; i--)
+        {
+            Burst b = bursts[i];
+            if (Time.time < b.time) continue;
+            bursts.RemoveAt(i);
+            Effects.Shockwave(b.at, b.radius * 2f, new Color(1f, 0.6f, 0.25f, 0.8f), 0.28f);
+            Effects.Glow(b.at, b.radius * 1.8f, new Color(1f, 0.6f, 0.25f, 0.6f), 0.16f);
+            Blast(b.at, b.radius, b.damage, (int)AbilityId.Chain);
+        }
+    }
+
+    /// <summary>적을 쓰러뜨림: 폭발을 예약하고, 하트를 되찾을 처치를 셈</summary>
+    public static void OnKill(Enemy enemy)
+    {
+        Arsenal a = Current;
+        if (a == null) return;
+        if (Abilities.ChainShare > 0f && a.bursts.Count < 12)
+            a.bursts.Add(new Burst { at = enemy.transform.position, damage = enemy.maxHealth * Abilities.ChainShare, radius = 1.5f + enemy.Radius * 0.5f, time = Time.time + 0.1f });
+
+        if (Abilities.RepairKills == 0 || !a.health.CanGainHeart) return;
+        if (++a.repairKills < Abilities.RepairKills) return;
+        a.repairKills = 0;
+        if (!a.health.GainHeart()) return;
+        Effects.Shockwave(a.transform.position, 3f, new Color(0.5f, 1f, 0.6f, 0.9f), 0.4f);
+        SpellHud.Message("REPAIRED!", "LIFE +1", new Color(0.55f, 1f, 0.65f));
+        BGMManager.Instance?.PlaySFX(ProceduralSfx.HeartUp, 0.55f);
     }
 
     // ───────────── 카드 고르기 ─────────────
@@ -194,6 +319,15 @@ public class Arsenal : MonoBehaviour
         if (acid > 0f) enemy.Corrode(acid);
         if (enemy.Targetable) Abilities.Dealt[source] += Mathf.Min(damage, enemy.Health);
         enemy.TakeDamage(damage);
+        if (enemy.Targetable && enemy.Health < enemy.maxHealth * enemy.FinishShare * Abilities.FinishRatio) Finish(enemy);
+    }
+
+    /// <summary>FINISHER: 얼마 남지 않은 적을 바로 쓰러뜨림</summary>
+    private static void Finish(Enemy enemy)
+    {
+        Abilities.Dealt[(int)AbilityId.Finisher] += enemy.Health;
+        Effects.Glow(enemy.transform.position, 1.6f, new Color(1f, 0.25f, 0.3f, 0.9f), 0.18f);
+        enemy.TakeDamage(enemy.Health + 1f);
     }
 
     /// <summary>주무기 총알이 맞음: 피해를 주고, SPLIT이 있으면 파편을 튀김</summary>
@@ -313,9 +447,57 @@ public class Arsenal : MonoBehaviour
     private static void ResetStatics() => Current = null;
 }
 
-/// <summary>보조 무기가 노릴 적을 고르는 방법</summary>
+/// <summary>
+/// 보조 무기가 노릴 적을 고르는 방법. 자동 조준은 기체 앞쪽(좌우 SightWidth 안)에 있는 적만 노리므로,
+/// 가만히 서서 화면 전체를 잡을 수 없고 적 아래로 움직여야 한다.
+/// </summary>
 public static class Targets
 {
+    /// <summary>자동 조준이 닿는 자리에 있는지</summary>
+    public static bool InSight(Enemy e)
+    {
+        if (Arsenal.Current == null) return true;
+        return Mathf.Abs(e.transform.position.x - Arsenal.Current.transform.position.x) < Arsenal.SightWidth + e.Radius * 0.5f;
+    }
+
+    /// <summary>자동 조준이 닿는 적 가운데 from에서 가장 가까운 적</summary>
+    public static Enemy NearestInSight(Vector2 from)
+    {
+        Enemy best = null;
+        float bestDistance = float.MaxValue;
+        IReadOnlyList<Enemy> all = Enemy.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            Enemy e = all[i];
+            if (!e.Targetable || !InSight(e)) continue;
+            float d = ((Vector2)e.transform.position - from).sqrMagnitude;
+            if (d < bestDistance) { bestDistance = d; best = e; }
+        }
+        return best;
+    }
+
+    /// <summary>자동 조준이 닿는 아무 적</summary>
+    public static Enemy RandomInSight()
+    {
+        Enemy picked = null;
+        int seen = 0;
+        IReadOnlyList<Enemy> all = Enemy.All;
+        for (int i = 0; i < all.Count; i++)
+            if (all[i].Targetable && InSight(all[i]) && UnityEngine.Random.Range(0, ++seen) == 0) picked = all[i];
+        return picked;
+    }
+
+    /// <summary>자동 조준이 닿는 적이 있는지</summary>
+    public static bool AnyInSight
+    {
+        get
+        {
+            IReadOnlyList<Enemy> all = Enemy.All;
+            for (int i = 0; i < all.Count; i++) if (all[i].Targetable && InSight(all[i])) return true;
+            return false;
+        }
+    }
+
     /// <summary>가장 가까운 적 (없으면 null)</summary>
     public static Enemy Nearest(Vector2 from, float reach = 99f, ICollection<Enemy> except = null)
     {
@@ -332,13 +514,13 @@ public static class Targets
         return best;
     }
 
-    /// <summary>가장 튼튼한 적</summary>
+    /// <summary>자동 조준이 닿는 가장 튼튼한 적</summary>
     public static Enemy Toughest()
     {
         Enemy best = null;
         IReadOnlyList<Enemy> all = Enemy.All;
         for (int i = 0; i < all.Count; i++)
-            if (all[i].Targetable && (best == null || all[i].Health > best.Health)) best = all[i];
+            if (all[i].Targetable && InSight(all[i]) && (best == null || all[i].Health > best.Health)) best = all[i];
         return best;
     }
 

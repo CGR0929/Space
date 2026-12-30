@@ -142,7 +142,7 @@ abBounty2|12|점수를 받는다
 evDrone1|12|드론 편대가 함께
 evDrone2|12|집중 사격한다
 evSaw1|12|불타는 톱날이
-evSaw2|12|적의 탄까지 지운다
+evSaw2|12|화면을 휩쓴다
 evBoomerang1|12|커다란 날이 지나며
 evBoomerang2|12|적을 계속 벤다
 evRocket1|12|터질 때마다 파편이
@@ -156,6 +156,42 @@ evThunder2|12|모두 잇는다
 evBeam1|12|굵고 긴 광선이
 evBeam2|12|적을 태워 버린다
 evFrost1|12|모든 적을 얼리고
-evFrost2|12|가까운 탄도 지운다
+evFrost2|12|한꺼번에 부순다
 abTipSet|12|같은 계열의 무기를 모으면 그 계열의 피해가 커져요
 abTipEvolve|12|무기를 끝까지 키우고 짝이 되는 능력을 얻으면 진화해요
+abOrbit1|12|기체를 돌며 퍼지는
+abOrbit2|12|칼날이 둘레를 벤다
+abFlak1|12|바로 앞의 적에게
+abFlak2|12|산탄을 퍼붓는다
+abHole1|12|기체 앞에 멈춰 서서
+abHole2|12|둘레의 적을 삼킨다
+abDrift1|12|움직이는 동안
+abDrift2|12|공격이 빨라진다
+abChain1|12|쓰러진 적이 터져서
+abChain2|12|옆의 적도 휩쓴다
+abSlow1|12|내 둘레의 탄이
+abSlow2|12|천천히 날아온다
+abNerve1|12|탄을 스칠수록
+abNerve2|12|공격력이 오른다
+abBerserk1|12|하트를 잃을수록
+abBerserk2|12|공격력이 오른다
+abRepair1|12|적을 많이 잡으면
+abRepair2|12|하트가 돌아온다
+abFinisher1|12|거의 쓰러진 적을
+abFinisher2|12|바로 끝장낸다
+evOrbit1|12|커다란 고리가
+evOrbit2|12|적을 베어 버린다
+evFlak1|12|불길이 적을 꿰뚫고
+evFlak2|12|더 멀리 번진다
+evHole1|12|거대한 블랙홀이
+evHole2|12|끝에서 폭발한다
+abTipAim|12|보조 무기는 내 앞쪽만 노리고, 가만히 있으면 느려져요
+guideTouch1|12|화면을 밀면 기체가 따라와요
+guideTouch2|12|총은 저절로 나가요
+guideTouch3|12|가득 차면 눌러서 필살기
+guideTouch4|12|두 손가락이면 천천히 움직여요
+guideKey1|12|방향키나 WASD로 움직여요
+guideKey2|12|총은 저절로 나가요
+guideKey3|12|SPACE로 필살기 레이저
+guideKey4|12|SHIFT를 누르면 천천히 움직여요
+guideDot|12|가운데 빨간 점만 안 맞으면 돼요

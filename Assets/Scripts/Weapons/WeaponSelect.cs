@@ -159,7 +159,8 @@ public class WeaponSelect : MonoBehaviour
         float k = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
         for (int i = 0; i < images.Length; i++)
         {
-            bool bright = i == (done ? picked : highlighted);
+            // 손가락으로 할 때는 미리 고른 카드가 없으므로 모두 밝게
+            bool bright = i == (done ? picked : highlighted) || !done && TouchControls.Active;
             images[i].color = ribbons[i].color = Color.Lerp(images[i].color, bright ? Color.white : dimColor, k);
             plateTexts[i].alpha = Mathf.Lerp(plateTexts[i].alpha, bright ? 1f : 0.55f, k);
         }

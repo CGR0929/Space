@@ -15,7 +15,7 @@ public class GradePanel : MonoBehaviour
     public TMP_Text[] counts;
     [Tooltip("점수 (줄과 같은 순서)")]
     public TMP_Text[] points;
-    [Tooltip("등급표 S 90 · A 74 · B 56 · C 38 · D")]
+    [Tooltip("등급표 S 90 · A 74 · B 56 · C 35 · D")]
     public TMP_Text[] ladder;
     public Image ladderMark;
     [Tooltip("다음 등급까지 모자란 점수 (S면 숨김)")]
@@ -36,9 +36,9 @@ public class GradePanel : MonoBehaviour
     {
         Shown = r;
         points[0].SetText("{0}", GradeReport.Base);
-        Row(1, r.hits, GradeReport.HitCost, r.HitLoss);
-        Row(2, r.missedSpells, GradeReport.SpellCost, r.SpellLoss);
-        Row(3, r.retries, GradeReport.RetryCost, r.RetryLoss);
+        Row(1, r.hits, r.HitCost, r.HitLoss);
+        Row(2, r.missedSpells, r.SpellCost, r.SpellLoss);
+        Row(3, r.retries, r.RetryCost, r.RetryLoss);
         counts[4].text = $"{r.graze} / {GradeReport.GrazePerPoint}";
         points[4].text = r.GrazeGain > 0 ? "+" + r.GrazeGain : "0";
         points[4].color = r.GrazeGain > 0 ? Gain : None;

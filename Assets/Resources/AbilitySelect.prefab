@@ -3331,7 +3331,7 @@ MonoBehaviour:
     anchorMin: {x: 0.5, y: 0.5}
     anchorMax: {x: 0.5, y: 0.5}
     pivot: {x: 0.5, y: 0.5}
-    position: {x: 0, y: 1140}
+    position: {x: 0, y: 1158}
     size: {x: 808, y: 172}
     scale: 0
     fontSize: 0
@@ -3350,7 +3350,7 @@ MonoBehaviour:
     anchorMin: {x: 0.5, y: 0.5}
     anchorMax: {x: 0.5, y: 0.5}
     pivot: {x: 0.5, y: 0.5}
-    position: {x: 0, y: 770}
+    position: {x: 0, y: 636}
     size: {x: 1280, y: 542}
     scale: 0
     fontSize: 0
@@ -3369,7 +3369,7 @@ MonoBehaviour:
     anchorMin: {x: 0.5, y: 0.5}
     anchorMax: {x: 0.5, y: 0.5}
     pivot: {x: 0.5, y: 0.5}
-    position: {x: 0, y: 208}
+    position: {x: 0, y: 74}
     size: {x: 1280, y: 542}
     scale: 0
     fontSize: 0
@@ -3388,7 +3388,7 @@ MonoBehaviour:
     anchorMin: {x: 0.5, y: 0.5}
     anchorMax: {x: 0.5, y: 0.5}
     pivot: {x: 0.5, y: 0.5}
-    position: {x: 0, y: -354}
+    position: {x: 0, y: -488}
     size: {x: 1280, y: 542}
     scale: 0
     fontSize: 0
@@ -3407,7 +3407,7 @@ MonoBehaviour:
     anchorMin: {x: 0.5, y: 0.5}
     anchorMax: {x: 0.5, y: 0.5}
     pivot: {x: 0.5, y: 0.5}
-    position: {x: 0, y: -740}
+    position: {x: 0, y: -862}
     size: {x: 1100, y: 112}
     scale: 0
     fontSize: 0
@@ -3426,7 +3426,7 @@ MonoBehaviour:
     anchorMin: {x: 0.5, y: 0.5}
     anchorMax: {x: 0.5, y: 0.5}
     pivot: {x: 0.5, y: 0.5}
-    position: {x: 0, y: -946}
+    position: {x: 0, y: 990}
     size: {x: 760, y: 110}
     scale: 0
     fontSize: 0
@@ -3445,7 +3445,7 @@ MonoBehaviour:
     anchorMin: {x: 0.5, y: 0.5}
     anchorMax: {x: 0.5, y: 0.5}
     pivot: {x: 0.5, y: 0.5}
-    position: {x: 0, y: -1090}
+    position: {x: 0, y: -990}
     size: {x: 1128, y: 72}
     scale: 0
     fontSize: 0
@@ -3484,6 +3484,7 @@ MonoBehaviour:
   tips:
   - {fileID: 4548991388644660913, guid: a3898b1ab40b5ea99d2d034d823c4e39, type: 3}
   - {fileID: 3541050895669515756, guid: 3dcaa579d18f52f999edfa001298736a, type: 3}
+  - {fileID: 3181104017640560096, guid: de141859e6a6596bb0ccbbe9db46b605, type: 3}
   dimColor: {r: 0.45, g: 0.45, b: 0.52, a: 1}
   inputLock: 0.45
 --- !u!1 &3900089854449261030
