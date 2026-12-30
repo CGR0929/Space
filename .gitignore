@@ -59,6 +59,9 @@ ExportedObj/
 # Unity3D generated file on crash reports
 sysinfo.txt
 
+# Visual Studio conversion reports
+/UpgradeLog*.htm
+
 # Builds
 *.apk
 *.aab
