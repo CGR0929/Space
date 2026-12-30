@@ -7,7 +7,7 @@ using UnityEngine;
 public static class ProceduralSfx
 {
     private const int Rate = 44100;
-    private static AudioClip siren, hurt, heartUp, boost, roundClear, laser, powerUp, comboUp, alarm, dash;
+    private static AudioClip siren, hurt, heartUp, boost, roundClear, laser, powerUp, powerDown, comboUp, alarm, dash;
 
     /// <summary>보스 경고음: 두 음을 번갈아 내는 사이렌 (약 2.4초)</summary>
     public static AudioClip Siren
@@ -57,6 +57,10 @@ public static class ProceduralSfx
     /// <summary>총 강화: 묵직하게 두 번 올라가는 음</summary>
     public static AudioClip PowerUp =>
         powerUp != null ? powerUp : powerUp = Melody("PowerUp", 0.07f, 0.4f, 392f, 523.3f, 784f, 1046.5f, 1568f);
+
+    /// <summary>맞아서 총 강화가 한 단계 풀릴 때: PowerUp을 거꾸로 내려가는 음</summary>
+    public static AudioClip PowerDown =>
+        powerDown != null ? powerDown : powerDown = Melody("PowerDown", 0.065f, 0.3f, 784f, 523.3f, 392f, 261.6f);
 
     /// <summary>콤보 배율이 오를 때: 짧고 높은 두 음</summary>
     public static AudioClip ComboUp =>
@@ -218,7 +222,7 @@ public static class ProceduralSfx
     {
         if (prewarmed) return;
         prewarmed = true;
-        _ = Siren; _ = Hurt; _ = HeartUp; _ = PowerUp; _ = ComboUp; _ = Alarm; _ = Dash; _ = RoundClear; _ = Boost; _ = Laser;
+        _ = Siren; _ = Hurt; _ = HeartUp; _ = PowerUp; _ = PowerDown; _ = ComboUp; _ = Alarm; _ = Dash; _ = RoundClear; _ = Boost; _ = Laser;
         _ = WeaponSelect; _ = WeaponPicked; _ = Graze; _ = Gem; _ = LastChance; _ = SpellStart; _ = SpellBonus; _ = Extend; _ = Tick;
         _ = Zap; _ = Freeze; _ = ShieldBreak; _ = LevelUp; _ = Evolve;
         for (int i = 0; i < shots.Length; i++)

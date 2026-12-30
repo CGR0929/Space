@@ -20,6 +20,7 @@ public class ScorePopup : MonoBehaviour
     private Vector3 origin;
     private float time;
     private float size;
+    private float life;
 
     private static GameObject Prefab => prefab != null ? prefab : prefab = Resources.Load<GameObject>("FX/ScorePopup");
 
@@ -34,13 +35,32 @@ public class ScorePopup : MonoBehaviour
         if (go != null && go.TryGetComponent(out ScorePopup popup)) popup.Play(value, multiplier);
     }
 
+    /// <summary>점수 대신 짧은 글을 띄움 (총 강화가 풀렸을 때 등). 점수보다 조금 오래 보임</summary>
+    public static void ShowText(Vector3 position, string text, Color color, float size = 1.15f)
+    {
+        if (Prefab == null) return;
+        Vector2 p = Playfield.Clamp(position + Vector3.up * 0.35f, new Vector2(1.5f, 0.6f));
+        GameObject go = Pool.Spawn(prefab, new Vector3(p.x, p.y, prefab.transform.position.z), Quaternion.identity);
+        if (go == null || !go.TryGetComponent(out ScorePopup popup)) return;
+        popup.Begin(size, popup.duration * 1.7f);
+        popup.label.SetText(text);
+        popup.label.color = color;
+        popup.Apply();
+    }
+
     private void Awake() => label = GetComponent<TextMeshPro>();
 
-    private void Play(int value, int multiplier)
+    private void Begin(float scale, float seconds)
     {
         origin = transform.position;
         time = 0f;
-        size = value >= 1000 ? 1.7f : 1f + 0.12f * (multiplier - 1);
+        size = scale;
+        life = seconds;
+    }
+
+    private void Play(int value, int multiplier)
+    {
+        Begin(value >= 1000 ? 1.7f : 1f + 0.12f * (multiplier - 1), duration);
         label.SetText("{0}", value);
         label.color = colors[Mathf.Clamp(multiplier - 1, 0, colors.Length - 1)];
         Apply();
@@ -49,7 +69,7 @@ public class ScorePopup : MonoBehaviour
     private void Update()
     {
         time += Time.deltaTime;
-        if (time >= duration)
+        if (time >= life)
         {
             Pool.Despawn(gameObject);
             return;
@@ -59,7 +79,7 @@ public class ScorePopup : MonoBehaviour
 
     private void Apply()
     {
-        float t = time / duration;
+        float t = time / life;
         transform.position = origin + Vector3.up * (rise * Ease.OutCubic(t));
         transform.localScale = Vector3.one * (size * Ease.OutBack(Mathf.Clamp01(t * 4f)));
         label.alpha = 1f - Ease.InCubic(Mathf.Clamp01(t * 1.6f - 0.6f));

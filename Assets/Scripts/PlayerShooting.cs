@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 플레이어 사격: 지금 무기(Weapons)로 자동 연사, 총 강화(1~3단계), 필살기 레이저(Space·A).
-/// 무기와 등급(I~IV), 강화 단계는 다음 라운드로 이어지고, 두 번 맞을 때마다 강화가 한 단계 내려간다.
+/// 무기와 등급(I~IV), 강화 단계는 다음 라운드로 이어지고, 하트를 잃을 때마다 강화가 한 단계 내려간다 (강화 아이템으로 되찾음).
 /// 다시 시작하면 라운드를 시작할 때의 무기와 단계로 돌아간다.
 /// 저속 이동 중에는 탄이 가운데로 모여 한 점을 집중 공격한다.
 /// </summary>
@@ -65,10 +65,6 @@ public class PlayerShooting : MonoBehaviour
     // 저속 이동 중 탄이 퍼지는 정도
     private const float FocusSpread = 0.42f;
 
-    /// <summary>스토리 모드에서 이만큼 맞을 때마다 총이 한 단계 약해짐</summary>
-    public const int HitsPerDrop = 2;
-
-    private int hitsTaken;
     private float nextFireTime;
     private int volleyCount;
     private float shotPower = 1f;
@@ -86,11 +82,8 @@ public class PlayerShooting : MonoBehaviour
         Mark = stageStartMark;
         WeaponLevel = Mathf.Clamp(stageStartLevel, 1, MaxWeaponLevel);
         Weapon = stageStartWeapon;
-        if (TryGetComponent(out PlayerHealth health)) health.Damaged += _ =>
-        {
-            // 무한 모드에서는 맞아도 총이 약해지지 않음 (한 번 밀리면 되돌릴 수 없게 되므로)
-            if (!Endless.Active && ++hitsTaken % HitsPerDrop == 0) SetWeaponLevel(WeaponLevel - 1);
-        };
+        // 하트를 잃으면 총 강화가 한 단계 풀림: 강화 아이템을 다시 먹어야 되찾을 수 있음 (보호막·필살기로 막은 공격은 해당 없음)
+        if (TryGetComponent(out PlayerHealth health)) health.Damaged += _ => LoseWeaponLevel(health.IsAlive);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -272,6 +265,16 @@ public class PlayerShooting : MonoBehaviour
             return;
         }
         SetWeaponLevel(WeaponLevel + 1);
+    }
+
+    /// <summary>맞아서 총 강화가 한 단계 내려감 (이미 1단계면 그대로)</summary>
+    private void LoseWeaponLevel(bool announce)
+    {
+        if (WeaponLevel <= 1) return;
+        SetWeaponLevel(WeaponLevel - 1);
+        if (!announce) return;
+        ScorePopup.ShowText(transform.position + Vector3.up * 0.7f, "POWER DOWN", new Color(1f, 0.42f, 0.36f));
+        BGMManager.Instance?.PlaySFX(ProceduralSfx.PowerDown, 0.5f);
     }
 
     private void SetWeaponLevel(int level)

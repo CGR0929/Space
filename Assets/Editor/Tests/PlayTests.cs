@@ -412,6 +412,14 @@ public static class PlayTests
     }
 
     /// <summary>필살기를 바로 쓸 수 있게 하거나 비움</summary>
+    /// <summary>떠오르는 글(ScorePopup) 중에 이 글이 지금 보이는지</summary>
+    static bool PopupSays(string text)
+    {
+        foreach (ScorePopup popup in Object.FindObjectsByType<ScorePopup>())
+            if (popup.isActiveAndEnabled && popup.GetComponent<TMPro.TextMeshPro>().text == text) return true;
+        return false;
+    }
+
     static void SetSpecial(bool ready)
     {
         PlayerShooting gun = Find<PlayerShooting>();
@@ -1751,11 +1759,17 @@ public static class PlayTests
         {
             ClearEnemies();
             ScoreKeeper.AddKill(100, Vector3.zero);
-            typeof(PlayerShooting).GetField("hitsTaken", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(Find<PlayerShooting>(), 0);
             Find<PlayerHealth>().TakeDamage(1);
         }),
-        Check("the first hit leaves the weapon alone", () => Find<PlayerShooting>().WeaponLevel == 3),
-        S("the second one lowers it", 2f, () => Find<PlayerShooting>().WeaponLevel == 2 && StepTime > 0.5f, () => { InvincibleField.SetValue(Find<PlayerHealth>(), 0f); Find<PlayerHealth>().TakeDamage(1); }),
+        Check("the hit takes one weapon level away and says so", () => Find<PlayerShooting>().WeaponLevel == 2 && PopupSays("POWER DOWN"), () => $"level {Find<PlayerShooting>().WeaponLevel}"),
+        Capture("power_down"),
+        PickWeapon("the weapon item gives the level back", () => Find<PlayerShooting>().WeaponLevel == 3),
+        S("one more hit so the next round starts at level 2", 3f, () => Find<PlayerShooting>().WeaponLevel == 2 && StepTime > 0.5f, () =>
+        {
+            SetSpecial(false);
+            InvincibleField.SetValue(Find<PlayerHealth>(), 0f);
+            Find<PlayerHealth>().TakeDamage(1);
+        }),
         Check("HUD shows the score", () => Find<ScoreHud>().bestText.text.Contains("BEST"), () => Find<ScoreHud>().scoreText.text),
 
         // 다음 라운드로 이어지고, 게임 오버 때 최고 점수가 저장되고, 다시 시작하면 되돌아감
@@ -2643,13 +2657,15 @@ public static class PlayTests
             FightOn("fight with the set", 7f),
             Capture("fight_set"),
             Quiet(),
-            S("the shield takes a hit", 3f, () => StepTime > 0.4f, () => { Gain(AbilityId.Shield, 5); HeartsField.SetValue(Find<PlayerHealth>(), 2); vars.Remove("keepAlive"); vars["shieldUp"] = Find<Arsenal>().ShieldReady; }),
+            S("the shield takes a hit", 3f, () => StepTime > 0.4f, () => { Find<PlayerShooting>().UpgradeWeapon(); Find<PlayerShooting>().UpgradeWeapon(); Gain(AbilityId.Shield, 5); HeartsField.SetValue(Find<PlayerHealth>(), 2); vars.Remove("keepAlive"); vars["shieldUp"] = Find<Arsenal>().ShieldReady; }),
             Capture("shield"),
             S("nothing else protects the ship", 6f, () => !Find<PlayerHealth>().IsInvulnerable),
             S("no heart is lost", 2f, () => StepTime > 0.4f, () => Find<PlayerHealth>().TakeDamage(1)),
-            Check("only the shield broke", () => (bool)vars["shieldUp"] && !Find<Arsenal>().ShieldReady && Find<PlayerHealth>().Hearts == 2, () => $"{vars["shieldUp"]} {Find<Arsenal>().ShieldReady} {Find<PlayerHealth>().Hearts}"),
+            Check("only the shield broke", () => (bool)vars["shieldUp"] && !Find<Arsenal>().ShieldReady && Find<PlayerHealth>().Hearts == 2 && Find<PlayerShooting>().WeaponLevel == 3, () => $"{vars["shieldUp"]} {Find<Arsenal>().ShieldReady} {Find<PlayerHealth>().Hearts}"),
             S("the next hit costs a heart", 2f, () => StepTime > 0.4f, () => { SetSpecial(false); InvincibleField.SetValue(Find<PlayerHealth>(), 0f); Find<PlayerHealth>().TakeDamage(1); }),
-            Check("one heart less", () => Find<PlayerHealth>().Hearts == 1, () => Find<PlayerHealth>().Hearts.ToString()),
+            Check("one heart less, and one weapon level less in endless too", () => Find<PlayerHealth>().Hearts == 1 && Find<PlayerShooting>().WeaponLevel == 2 && PopupSays("POWER DOWN"),
+                () => $"hearts {Find<PlayerHealth>().Hearts} level {Find<PlayerShooting>().WeaponLevel}"),
+            Capture("endless_power_down"),
             S("back to health", 1f, () => true, () => HeartsField.SetValue(Find<PlayerHealth>(), 3)),
             Quiet(),
             S("everything maxed: endless cards", 8f, () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && StepTime > 1.2f, () =>
