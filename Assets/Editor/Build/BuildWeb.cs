@@ -59,6 +59,10 @@ public static class BuildWeb
         PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
         PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.WebGL, Il2CppCodeGeneration.OptimizeSize);
 
+        // 코드 최적화 방식을 바꿔 시험할 때만 (RuntimeSpeedLTO로 재 보니 프레임 시간은 그대로이고 파일만 0.9MB 커져서 기본값을 씀)
+        string codeOptimization = Environment.GetEnvironmentVariable("WEB_CODE_OPT");
+        if (!string.IsNullOrEmpty(codeOptimization)) EditorUserBuildSettings.SetPlatformSettings("WebGL", "CodeOptimization", codeOptimization);
+
         // 폰 GPU가 바로 읽는 압축 형식
         EditorUserBuildSettings.webGLBuildSubtarget = WebGLTextureSubtarget.ASTC;
         AssetDatabase.SaveAssets();
@@ -97,6 +101,8 @@ public static class BuildWeb
             target = BuildTarget.WebGL,
             targetGroup = BuildTargetGroup.WebGL,
             options = BuildOptions.None,
+            // 성능을 잴 때만: PERF_PROBE=1 이면 혼자 돌며 시간을 재는 코드를 넣음 (Scripts/Dev/PerfProbe.cs)
+            extraScriptingDefines = Environment.GetEnvironmentVariable("PERF_PROBE") == "1" ? new[] { "PERF_PROBE" } : null,
         });
         CopyServer();
         BuildSummary s = report.summary;

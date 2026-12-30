@@ -113,7 +113,7 @@ public class TouchControls : MonoBehaviour
 
         int id = touch.touchId.ReadValue();
         Vector2 position = touch.position.ReadValue();
-        int index = fingers.FindIndex(f => f.id == id);
+        int index = IndexOf(id);
 
         if (phase == TouchPhase.Ended || phase == TouchPhase.Canceled)
         {
@@ -136,9 +136,25 @@ public class TouchControls : MonoBehaviour
         Finger finger = fingers[index];
         // 버튼이 아닌 곳을 가장 먼저 누른 손가락이 기체를 끔
         if (finger.rebase) finger.rebase = position == finger.position;
-        else if (!finger.onButton && fingers.FindIndex(f => !f.onButton) == index) Drag += position - finger.position;
+        else if (!finger.onButton && FirstFree() == index) Drag += position - finger.position;
         finger.position = position;
         fingers[index] = finger;
+    }
+
+    // 람다로 찾으면 손가락이 닿아 있는 내내 프레임마다 메모리를 새로 잡아서, 직접 훑음
+    private static int IndexOf(int id)
+    {
+        for (int i = 0; i < fingers.Count; i++)
+            if (fingers[i].id == id) return i;
+        return -1;
+    }
+
+    /// <summary>버튼이 아닌 곳을 누르고 있는 첫 손가락</summary>
+    private static int FirstFree()
+    {
+        for (int i = 0; i < fingers.Count; i++)
+            if (!fingers[i].onButton) return i;
+        return -1;
     }
 
     /// <summary>새로 닿은 손가락 처리. 버튼을 눌렀으면 true</summary>

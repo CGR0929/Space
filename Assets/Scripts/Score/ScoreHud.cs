@@ -32,8 +32,8 @@ public class ScoreHud : MonoBehaviour
     private float multiplierScale = 1f;
     private float scoreScale = 1f;
 
-    // 글자를 새로 만드는 일은 무거워서, 값이 바뀌었을 때만 그리고 숫자가 구를 때도 1초에 25번까지만 바꿈
-    private const float WriteInterval = 0.04f;
+    // 글자를 새로 만드는 일은 무거워서, 값이 바뀌었을 때만 그리고 숫자가 구를 때도 1초에 15번까지만 바꿈
+    private const float WriteInterval = 0.066f;
     private int writtenScore = -1, writtenBest = -1;
     private bool writtenRecord;
     private float nextWrite;
@@ -106,7 +106,9 @@ public class ScoreHud : MonoBehaviour
         if (scale == 1f) return;
         scale = Mathf.Lerp(scale, 1f, k);
         if (Mathf.Abs(scale - 1f) < 0.004f) scale = 1f;
-        target.localScale = Vector3.one * scale;
+        // 2% 단위로만 바꿈: 조금만 달라져도 HUD 전체를 다시 묶어 그리기 때문
+        float stepped = Mathf.Round(scale * 50f) / 50f;
+        if (target.localScale.x != stepped) target.localScale = Vector3.one * stepped;
     }
 
     private void Update()

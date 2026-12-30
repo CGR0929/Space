@@ -75,7 +75,7 @@ public class Arsenal : MonoBehaviour
         health = GetComponent<PlayerHealth>();
         shooting = GetComponent<PlayerShooting>();
         energy = GetComponent<PlayerSpecialEnergy>();
-        AbilityShot.Prewarm(24);
+        AbilityShot.Prewarm(64);
     }
 
     private void OnEnable()

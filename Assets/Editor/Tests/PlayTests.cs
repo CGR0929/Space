@@ -153,7 +153,7 @@ public static class PlayTests
         string scenePath = next switch
         {
             "Menu" or "Practice" or "Ranking" or "PhoneMenu" => "Assets/Scenes/MainMenu.unity",
-            "Endless" or "PlayEndless" or "PhoneEndless" or "AbilityCards" or "PhoneAbility" or "SupportA" or "SupportB" or "SupportC" or "SupportD" or "NewSkills" or "SkillBullets" or "Cheat" or "Autoplay" or "PhoneGuide" or "ClearA" or "ClearB" or "ClearC" => "Assets/Scenes/Endless.unity",
+            "Endless" or "PlayEndless" or "PhoneEndless" or "AbilityCards" or "PhoneAbility" or "SupportA" or "SupportB" or "SupportC" or "SupportD" or "NewSkills" or "SkillBullets" or "DrawCalls" or "PhoneDrawCalls" or "Cheat" or "Autoplay" or "PhoneGuide" or "ClearA" or "ClearB" or "ClearC" => "Assets/Scenes/Endless.unity",
             "Rounds" or "Enemies" or "MidBosses" => "Assets/Scenes/Stage2.unity",
             "Boss" or "PhoneBoss" or "Laser" or "Weapons" or "WeaponsA" or "WeaponsB" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
@@ -605,6 +605,8 @@ public static class PlayTests
             case "SupportD": return SupportScenario(9, 12);
             case "NewSkills": return NewSkillsScenario();
             case "SkillBullets": return SkillBulletsScenario();
+            case "DrawCalls": return DrawCallsScenario(false);
+            case "PhoneDrawCalls": return DrawCallsScenario(true);
             case "Cheat": return CheatScenario();
             case "Autoplay": return AutoplayScenario();
             case "Guide": return GuideScenario(false);
@@ -3037,6 +3039,177 @@ public static class PlayTests
         Abilities.BeginRun();
         Abilities.SetGun(Find<PlayerShooting>().Weapon);
     }
+    /// <summary>무거운 장면을 몇 번에 나눠 그리는지 (적을수록 폰에서 빠름). 그리는 순서를 로그에 적음</summary>
+    static List<Step> DrawCallsScenario(bool phone)
+    {
+        var list = new List<Step>();
+        if (phone) list.Add(BecomePhone());
+        list.Add(WaitGameplayStart());
+        list.Add(S("a full set of weapons", 3f, () => StepTime > 1f, () =>
+        {
+            MakePlayerTough();
+            ForgetAbilities();
+            Object.DestroyImmediate(Find<Arsenal>());
+            Find<PlayerController>().gameObject.AddComponent<Arsenal>();
+            foreach (AbilityId id in new[] { AbilityId.Drone, AbilityId.Saw, AbilityId.Rocket, AbilityId.Thunder }) { Gain(id, 5); Evolve(id); }
+            foreach (AbilityId id in new[] { AbilityId.Multi, AbilityId.Split, AbilityId.Pierce, AbilityId.Chain, AbilityId.Rapid, AbilityId.Crit }) Gain(id, 5);
+            Abilities.AddXp(-1e6f);
+            Endless.SetWave(21);
+        }));
+        list.Add(S("fight", 12f, () => { SteerPlayerUnderEnemy(); KeepPlayerAlive(); Abilities.AddXp(-1e6f); return StepTime > 3f; }));
+        list.Add(S("time every script", 20f, () => { SteerPlayerUnderEnemy(); KeepPlayerAlive(); Abilities.AddXp(-1e6f); SampleProfile(); return StepTime > 6f && Enemy.AliveCount >= 3 && EnemyBulletController2D.ActiveCount > 20; }, StartProfile));
+        list.Add(S("report the times", 1f, () => { ReportProfile(); return true; }));
+        list.Add(Capture("drawcalls"));
+        list.Add(S("list what is drawn", 60f, DumpFrame, () => Time.timeScale = 0f));
+        list.Add(S("go on", 1f, () => true, () => Time.timeScale = 1f));
+        return list;
+    }
+
+    static readonly Dictionary<string, int> dirtied = new Dictionary<string, int>();
+    static readonly List<(string name, RectTransform rect)> watched = new List<(string, RectTransform)>();
+    static int profileFrames;
+
+    /// <summary>프로파일러를 켜고 (60프레임으로 맞춰 5초쯤 담김), 화면 글자·그림이 얼마나 자주 다시 짜이는지도 셈</summary>
+    static void StartProfile()
+    {
+        dirtied.Clear(); watched.Clear();
+        profileFrames = 0;
+        Application.targetFrameRate = 60;
+        UnityEditorInternal.ProfilerDriver.ClearAllFrames();
+        UnityEditorInternal.ProfilerDriver.profileEditor = false;
+        UnityEditorInternal.ProfilerDriver.enabled = true;
+        UnityEngine.Profiling.Profiler.enabled = true;
+
+        foreach (UnityEngine.UI.Graphic g in Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsInactive.Include))
+        {
+            string name = g.name + " <" + (g.transform.parent != null ? g.transform.parent.name : "") + ">";
+            void Count(string kind) { string key = kind + " " + name; dirtied[key] = dirtied.TryGetValue(key, out int n) ? n + 1 : 1; }
+            g.RegisterDirtyVerticesCallback(() => Count("verts"));
+            g.RegisterDirtyLayoutCallback(() => Count("layout"));
+            g.RegisterDirtyMaterialCallback(() => Count("material"));
+        }
+        foreach (RectTransform rect in Object.FindObjectsByType<RectTransform>(FindObjectsInactive.Include))
+        {
+            rect.hasChanged = false;
+            watched.Add((rect.name + " <" + (rect.parent != null ? rect.parent.name : "") + ">", rect));
+        }
+    }
+
+    static int lastSampled = -1;
+    static void SampleProfile()
+    {
+        if (Time.frameCount == lastSampled) return;
+        lastSampled = Time.frameCount;
+        profileFrames++;
+        foreach (var (name, rect) in watched)
+        {
+            if (rect == null || !rect.hasChanged) continue;
+            rect.hasChanged = false;
+            if (!rect.gameObject.activeInHierarchy) continue;
+            string key = "moved " + name;
+            dirtied[key] = dirtied.TryGetValue(key, out int n) ? n + 1 : 1;
+        }
+    }
+
+    static void ReportProfile()
+    {
+        UnityEngine.Profiling.Profiler.enabled = false;
+        UnityEditorInternal.ProfilerDriver.enabled = false;
+        Application.targetFrameRate = -1;
+        var self = new Dictionary<string, (double ms, double bytes, double calls)>();
+        var children = new List<int>();
+        int frames = 0;
+        for (int f = UnityEditorInternal.ProfilerDriver.firstFrameIndex; f <= UnityEditorInternal.ProfilerDriver.lastFrameIndex; f++)
+        {
+            using var view = UnityEditorInternal.ProfilerDriver.GetHierarchyFrameDataView(f, 0, UnityEditor.Profiling.HierarchyFrameDataView.ViewModes.MergeSamplesWithTheSameName, UnityEditor.Profiling.HierarchyFrameDataView.columnDontSort, false);
+            if (view == null || !view.valid) continue;
+            frames++;
+            var stack = new Stack<int>();
+            stack.Push(view.GetRootItemID());
+            while (stack.Count > 0)
+            {
+                int id = stack.Pop();
+                string name = view.GetItemName(id);
+                var now = self.TryGetValue(name, out var old) ? old : (0, 0, 0);
+                self[name] = (now.Item1 + view.GetItemColumnDataAsFloat(id, UnityEditor.Profiling.HierarchyFrameDataView.columnSelfTime),
+                              now.Item2 + view.GetItemColumnDataAsFloat(id, UnityEditor.Profiling.HierarchyFrameDataView.columnGcMemory),
+                              now.Item3 + view.GetItemColumnDataAsFloat(id, UnityEditor.Profiling.HierarchyFrameDataView.columnCalls));
+                view.GetItemChildren(id, children);
+                foreach (int child in children) stack.Push(child);
+            }
+        }
+        if (frames == 0) throw new Exception("the profiler kept no frames");
+        var names = new List<string>(self.Keys);
+        names.Sort((a, b) => self[b].ms.CompareTo(self[a].ms));
+        for (int i = 0; i < names.Count && i < 70; i++)
+            Debug.Log($"[TIME] {self[names[i]].ms / frames,7:F4} ms  x{self[names[i]].calls / frames,6:F1}  {names[i]}");
+        names.Sort((a, b) => self[b].bytes.CompareTo(self[a].bytes));
+        for (int i = 0; i < names.Count && i < 25 && self[names[i]].bytes > 0; i++)
+            Debug.Log($"[ALLOC] {self[names[i]].bytes / frames,8:F1} B/frame  {names[i]}");
+        Debug.Log($"[TIME] frames {frames}");
+
+        var most = new List<string>(dirtied.Keys);
+        most.Sort((a, b) => dirtied[b].CompareTo(dirtied[a]));
+        for (int i = 0; i < most.Count && i < 40; i++) Debug.Log($"[DIRTY] {dirtied[most[i]],4} of {profileFrames}  {most[i]}");
+    }
+
+    /// <summary>화면에 있는 것들을 그리는 순서대로 늘어놓고, 그림이나 재질이 바뀌는 곳(= 따로 그려야 하는 곳)을 셈</summary>
+    static bool DumpFrame()
+    {
+        var items = new List<(int layer, int order, float z, string key, string name)>();
+        foreach (Renderer r in Object.FindObjectsByType<Renderer>())
+        {
+            if (!r.enabled || !r.gameObject.activeInHierarchy || !r.isVisible && !(r is SpriteRenderer)) continue;
+            string texture = r is SpriteRenderer s ? (s.sprite != null ? s.sprite.texture.name : "(none)") : r.sharedMaterial != null && r.sharedMaterial.mainTexture != null ? r.sharedMaterial.mainTexture.name : "(none)";
+            if (r is SpriteRenderer hidden && (hidden.sprite == null || hidden.color.a <= 0f)) continue;
+            string material = r.sharedMaterial != null ? r.sharedMaterial.name + "#" + (uint)r.sharedMaterial.GetHashCode() % 1000 : "(none)";
+            string key = $"{r.GetType().Name} tex={texture} mat={material}{(r.HasPropertyBlock() ? " +block" : "")}";
+            items.Add((SortingLayer.GetLayerValueFromID(r.sortingLayerID), r.sortingOrder, r.transform.position.z, key, r.name));
+        }
+        items.Sort((a, b) => a.layer != b.layer ? a.layer.CompareTo(b.layer) : a.order != b.order ? a.order.CompareTo(b.order) : b.z.CompareTo(a.z));
+        int breaks = 0;
+        string last = null;
+        var run = new List<string>();
+        void Flush()
+        {
+            if (last == null) return;
+            Debug.Log($"[DRAW] world {breaks,3}: x{run.Count,3} {last}  e.g. {run[0]}");
+            run.Clear();
+        }
+        foreach (var item in items)
+        {
+            string key = $"L{item.layer} o{item.order} | {item.key}";
+            if (key != last) { Flush(); breaks++; last = key; }
+            run.Add(item.name);
+        }
+        Flush();
+        Debug.Log($"[DRAW] world renderers {items.Count}, groups {breaks}");
+
+        int uiTotal = 0;
+        foreach (Canvas canvas in Object.FindObjectsByType<Canvas>())
+        {
+            if (!canvas.isActiveAndEnabled) continue;
+            string previous = null;
+            int changes = 0, shown = 0;
+            var kinds = new Dictionary<string, int>();
+            foreach (UnityEngine.UI.Graphic g in canvas.GetComponentsInChildren<UnityEngine.UI.Graphic>(false))
+            {
+                if (!g.isActiveAndEnabled || g.canvas != canvas || g.canvasRenderer.cull || g.canvasRenderer.GetInheritedAlpha() <= 0f || g.color.a <= 0f) continue;
+                if (g is UnityEngine.UI.Image image && image.sprite == null && image.color.a <= 0f) continue;
+                string key = $"tex={(g.mainTexture != null ? g.mainTexture.name : "(none)")} mat={g.materialForRendering.name}";
+                shown++;
+                kinds[key] = kinds.TryGetValue(key, out int n) ? n + 1 : 1;
+                if (key != previous) { changes++; previous = key; }
+            }
+            if (shown == 0) continue;
+            uiTotal += kinds.Count;
+            Debug.Log($"[DRAW] canvas {canvas.name} (order {canvas.sortingOrder}, {(canvas.isRootCanvas ? "root" : "nested")}): {shown} graphics, {kinds.Count} kinds, {changes} changes in order");
+            foreach (var kind in kinds) Debug.Log($"[DRAW]     x{kind.Value,3} {kind.Key}");
+        }
+        Debug.Log($"[DRAW] ui kinds in all {uiTotal}");
+        return true;
+    }
+
     static void Evolve(AbilityId id) => Abilities.Apply(new AbilityCard(AbilityCardKind.Evolve, id, 1));
 
     /// <summary>나온 적 = 쓰러뜨린 적 + 살아 있는 적. 어긋나면 보스 웨이브가 보스를 두고 끝나거나 영영 안 끝남</summary>

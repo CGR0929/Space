@@ -65,6 +65,8 @@ public static class Difficulty
     };
 
     private static DifficultyLevel? current;
+    private static Scene easeScene;
+    private static float stageEase;
 
     /// <summary>현재 난이도 (바꾸면 저장됨, 기본은 Normal)</summary>
     public static DifficultyLevel Current
@@ -95,13 +97,20 @@ public static class Difficulty
         get
         {
             if (Endless.Active) return 1f;
-            float ease = SceneManager.GetActiveScene().name switch
+            // 씬 이름을 읽으면 그때마다 문자열이 새로 만들어지므로, 씬이 바뀔 때만 다시 읽음 (적이 나올 때마다 불림)
+            Scene scene = SceneManager.GetActiveScene();
+            if (scene != easeScene)
             {
-                "Stage1" => 0.4f,
-                "Stage2" => 0.25f,
-                "Stage3" => 0.12f,
-                _ => 0f,
-            };
+                easeScene = scene;
+                stageEase = scene.name switch
+                {
+                    "Stage1" => 0.4f,
+                    "Stage2" => 0.25f,
+                    "Stage3" => 0.12f,
+                    _ => 0f,
+                };
+            }
+            float ease = stageEase;
             return 1f + (Current == DifficultyLevel.Hard ? 1.6f : 1f) * ease;
         }
     }
@@ -129,5 +138,9 @@ public static class Difficulty
     public static int Scale(int value, float multiplier) => Mathf.Max(1, Mathf.RoundToInt(value * multiplier));
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void Reset() => current = null;
+    private static void Reset()
+    {
+        current = null;
+        easeScene = default;
+    }
 }

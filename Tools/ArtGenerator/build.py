@@ -1,7 +1,7 @@
 """게임 그림 전체를 다시 그려 Assets/Sprites 에 내보낸다.
 
     python build.py            전부
-    python build.py ships ui   일부 (ships items ui panels mobile maps story)
+    python build.py ships ui   일부 (ships items ui panels mobile abilities maps story web)
 
 · 게임 속 물체는 1 월드 유닛 = 45도트, ×4 확대본(회전해도 도트가 뭉개지지 않게 밉맵 사용)
 · 화면 UI는 1도트 = 캔버스 4픽셀(2560×1440 기준), 원래 크기 그대로 + Point 필터
@@ -318,7 +318,22 @@ def do_story():
         flat(f'Story/caption_{k}_tall.png', scenes.caption(k + 'a', k + 'b', line=line), 'Story/story_scene_1.png')
 
 
+def do_web():
+    """웹에서 게임을 불러오는 동안 보여 주는 그림 (게임 밖의 HTML이 쓰므로 Unity 설정 파일은 건드리지 않음)"""
+    out = ROOT + '/Assets/WebGLTemplates/Space/'
+    # 불꽃이 다른 두 장을 같은 크기로 잘라, 겹쳐 놓고 번갈아 보이게 함
+    frames = [ships.sprite('player', f) for f in (.55, 1.0)]   # 앞이 위
+    boxes = [f.bbox() for f in frames]
+    box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    for i, f in enumerate(frames):
+        f.crop(*box).save(out + f'ship{i + 1}.png', 4)
+    foe = ships.sprite('fighter', 1).rot_cw().rot_cw()   # 아래를 봄
+    foe.crop(*foe.bbox()).save(out + 'foe.png', 4)
+    ui.logo().save(out + 'logo.png', 2)
+    print('web', box[2] - box[0], box[3] - box[1])
+
+
 if __name__ == '__main__':
-    todo = sys.argv[1:] or ['ships', 'items', 'ui', 'panels', 'mobile', 'abilities', 'maps', 'story']
+    todo = sys.argv[1:] or ['ships', 'items', 'ui', 'panels', 'mobile', 'abilities', 'maps', 'story', 'web']
     for k in todo:
         globals()['do_' + k]()

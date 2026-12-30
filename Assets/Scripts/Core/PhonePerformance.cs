@@ -4,15 +4,18 @@ using System.Runtime.InteropServices;
 #endif
 
 /// <summary>
-/// 폰에서 끊기지 않게 하는 조절 (PC에서는 만들어지지 않음).
+/// 폰과 웹 브라우저에서 끊기지 않게 하는 조절 (PC용 실행 파일에서는 만들어지지 않음).
 /// - 프레임이 자주 늦으면 그리는 해상도를 한 단계씩 낮춘다. 낮춰도 빨라지지 않으면 되돌린다
-/// - 120Hz 화면에서는 60으로 맞춰 발열로 느려지는 것을 막는다
+///   (PC 브라우저도 포함: 4K 모니터나 내장 그래픽 노트북에서는 화면 전체를 그대로 그리는 것이 가장 큰 부담)
+/// - 폰의 120Hz 화면에서는 60으로 맞춰 발열로 느려지는 것을 막는다
 /// - 잠깐 멈췄을 때 탄이 한 번에 멀리 건너뛰지 않게 한다
 /// </summary>
 public class PhonePerformance : MonoBehaviour
 {
-    /// <summary>화면 1점을 몇 픽셀로 그릴지. 이 화면들에서는 2배면 도트가 충분히 또렷함</summary>
+    /// <summary>폰: 화면 1점을 몇 픽셀로 그릴지. 이 화면들에서는 2배면 도트가 충분히 또렷함</summary>
     public static readonly float[] Scales = { 2f, 1.5f, 1.25f, 1f };
+    /// <summary>PC 브라우저: 모니터 해상도에 곱하는 값 (화면이 커서 낮춰도 폰보다 덜 흐려 보임)</summary>
+    public static readonly float[] DesktopShares = { 1f, 0.8f, 0.65f, 0.5f };
 
     private const string Key = "RenderStep";
     private const int WindowFrames = 90;            // 이만큼의 프레임을 모아 판단 (약 1.5초)
@@ -23,6 +26,7 @@ public class PhonePerformance : MonoBehaviour
     private const float SmoothFor = 90f;            // 이만큼 매끄러우면 다음에 켤 때 한 단계 올려 봄 (초)
 
     private float native = 2f;
+    private bool desktop;
     private int frames, slow, skip = 60;
     private float sum, slowAverage, smooth, blockedUntil;
     private bool halved, halfTried;
@@ -41,12 +45,15 @@ public class PhonePerformance : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Create()
     {
-        if (Application.isMobilePlatform) DontDestroyOnLoad(new GameObject("PhonePerformance", typeof(PhonePerformance)));
+        if (Application.isMobilePlatform || Application.platform == RuntimePlatform.WebGLPlayer)
+            DontDestroyOnLoad(new GameObject("PhonePerformance", typeof(PhonePerformance)));
     }
 
     private void Awake()
     {
         native = RenderScale_Native();
+        desktop = Application.platform == RuntimePlatform.WebGLPlayer && !Application.isMobilePlatform;
+        halfTried = desktop;   // PC의 고주사율 모니터는 그대로 둠
         Time.maximumDeltaTime = LongestStep;
         Apply(PlayerPrefs.GetInt(Key, 0));
     }
@@ -119,9 +126,12 @@ public class PhonePerformance : MonoBehaviour
         skip = 20;
     }
 
+    /// <summary>그 단계에서 화면 1점을 몇 픽셀로 그리는지</summary>
+    public float ScaleAt(int step) => desktop ? Mathf.Min(native, 2f) * DesktopShares[step] : Mathf.Min(native, Scales[step]);
+
     private void Apply(int step)
     {
         Step = Mathf.Clamp(step, 0, Scales.Length - 1);
-        RenderScale_Set(Mathf.Min(native, Scales[Step]));
+        RenderScale_Set(ScaleAt(Step));
     }
 }

@@ -27,6 +27,7 @@ public class HudFeel : MonoBehaviour
     private float time;
     private float coinPunch;
     private float readyAlpha, glowAlpha, coinAlpha;
+    private const float PulseSteps = 12f;
 
     private void Start()
     {
@@ -96,21 +97,24 @@ public class HudFeel : MonoBehaviour
     private void Update()
     {
         time += Time.unscaledDeltaTime;
+        // 맥동은 1초에 12번만 바뀜: HUD는 글자·그림 하나만 바뀌어도 패널 전체를 다시 묶어 그리는데, 매 프레임 바뀌면 그 일을 매 프레임 함
+        float beat = Mathf.Floor(time * PulseSteps) / PulseSteps;
+        float slowPulse = Mathf.Sin(beat * 4f), fastPulse = Mathf.Sin(beat * 6f);
         bool urgent = ready && PlayerHealth.Current != null && PlayerHealth.Current.IsHitPending;
 
         if (energyGlow != null)
         {
-            float target = ready ? 0.45f + 0.25f * Mathf.Sin(time * 4f) : 0f;
-            glowAlpha = urgent ? 1f : Mathf.MoveTowards(glowAlpha, target, Time.unscaledDeltaTime * 3f);
+            float target = ready ? 0.45f + 0.25f * slowPulse : 0f;
+            glowAlpha = urgent ? 1f : Mathf.MoveTowards(glowAlpha, target, Time.unscaledDeltaTime * 6f);
             SetAlpha(energyGlow, glowAlpha);
-            if (glowAlpha > 0f) energyGlow.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(time * 4f));
+            if (glowAlpha > 0f) SetScale(energyGlow.rectTransform, 1f + 0.08f * slowPulse);
         }
 
         if (readyLabel != null)
         {
             // READY와 COIN은 같은 자리라서, 앞의 글이 다 사라진 뒤에 나타남
-            float target = ready && coinAlpha <= 0f ? 0.65f + 0.35f * Mathf.Sin(time * 6f) : 0f;
-            readyAlpha = Mathf.MoveTowards(readyAlpha, target, Time.unscaledDeltaTime * 6f);
+            float target = ready && coinAlpha <= 0f ? 0.65f + 0.35f * fastPulse : 0f;
+            readyAlpha = Mathf.MoveTowards(readyAlpha, target, Time.unscaledDeltaTime * 9f);
             SetAlpha(readyLabel, readyAlpha);
         }
 
@@ -132,7 +136,7 @@ public class HudFeel : MonoBehaviour
         }
 
         if (ready && energyIcon != null && iconPop == null)
-            energyIcon.localScale = Vector3.one * (urgent ? 1.3f + 0.1f * Mathf.Sin(time * 45f) : 1f + 0.05f * Mathf.Sin(time * 4f));
+            SetScale(energyIcon, urgent ? 1.3f + 0.1f * Mathf.Sin(time * 45f) : 1f + 0.05f * slowPulse);
     }
 
     private void LateUpdate()
@@ -140,6 +144,11 @@ public class HudFeel : MonoBehaviour
         // 튀어나오는 연출이 끝났으면 맥동으로 넘어감
         if (iconPop != null && energyIcon != null && Mathf.Abs(energyIcon.localScale.x - 1f) < 0.001f)
             iconPop = null;
+    }
+
+    private static void SetScale(RectTransform t, float scale)
+    {
+        if (t.localScale.x != scale) t.localScale = Vector3.one * scale;
     }
 
     private static void SetAlpha(Graphic g, float a)

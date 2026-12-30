@@ -208,6 +208,22 @@ public static class ProceduralSfx
     public static AudioClip Evolve => evolve != null ? evolve : evolve = Melody("Evolve", 0.07f, 0.8f, 392f, 523.3f, 659.3f, 784f, 1046.5f, 1318.5f, 1568f, 2093f);
 
     private static readonly AudioClip[] shots = new AudioClip[Weapons.Count];
+    private static bool prewarmed;
+
+    /// <summary>
+    /// 효과음은 처음 쓸 때 만들어지는데, 그 순간(첫 피격, 첫 레벨업 등)에 화면이 멈칫한다.
+    /// 라운드가 시작될 때 한 번에 만들어 두어 싸우는 중에는 만들 일이 없게 한다.
+    /// </summary>
+    public static void Prewarm()
+    {
+        if (prewarmed) return;
+        prewarmed = true;
+        _ = Siren; _ = Hurt; _ = HeartUp; _ = PowerUp; _ = ComboUp; _ = Alarm; _ = Dash; _ = RoundClear; _ = Boost; _ = Laser;
+        _ = WeaponSelect; _ = WeaponPicked; _ = Graze; _ = Gem; _ = LastChance; _ = SpellStart; _ = SpellBonus; _ = Extend; _ = Tick;
+        _ = Zap; _ = Freeze; _ = ShieldBreak; _ = LevelUp; _ = Evolve;
+        for (int i = 0; i < shots.Length; i++)
+            if ((WeaponType)i != WeaponType.Vulcan) Shot((WeaponType)i);
+    }
 
     /// <summary>무기별 발사음 (기본 무기는 음원 파일을 쓰므로 제외)</summary>
     public static AudioClip Shot(WeaponType type)
