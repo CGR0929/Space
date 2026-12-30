@@ -26,7 +26,7 @@ public class PauseManager : MonoBehaviour
     }
 
     private static bool CanPause =>
-        !GameFlow.InCutscene && !ScreenFader.IsBusy &&
+        !GameFlow.InCutscene && !ScreenFader.IsBusy && AbilitySelect.Current == null &&
         !BossGameManager.IsBossDefeated && !GameOverManager.IsShowing && !ClearUIManager.IsShowing;
 
     private void Update()

@@ -59,7 +59,7 @@ public class SpecialItem : MonoBehaviour
                 Collect(player.gameObject);
                 return;
             }
-            if (distance < magnetRange || ItemLine.Collecting) homing = true;
+            if (distance < magnetRange * Abilities.MagnetReach || ItemLine.Collecting) homing = true;
             if (homing)
             {
                 speed = Mathf.MoveTowards(speed, homingSpeed, homingSpeed * 2.5f * dt);

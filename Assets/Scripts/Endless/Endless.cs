@@ -15,7 +15,10 @@ public static class Endless
     /// <summary>어려움을 넘어선 뒤 한 웨이브마다 더해지는 정도 (보통→어려움 차이를 1로 봄)</summary>
     private const float BeyondStep = 0.08f;
 
-    private const string WaveKey = "BestWave_Endless";
+    /// <summary>기록의 시즌. 점수를 서로 견줄 수 없을 만큼 규칙이 바뀌면 올려서 순위표와 최고 기록을 새로 시작함 (2: 능력 카드와 보조 무기)</summary>
+    public const string Season = "2";
+
+    private const string WaveKey = "BestWave_Endless" + Season;
 
     public static bool Active { get; private set; }
     /// <summary>지금 웨이브 (1부터)</summary>
@@ -35,6 +38,7 @@ public static class Endless
         SetWave(1);
         ScoreKeeper.BeginRun();
         PlayerShooting.BeginRun();
+        Abilities.BeginRun();
         return SceneName;
     }
 
@@ -48,6 +52,16 @@ public static class Endless
         if (wave <= NormalWave) return (wave - 1) / (NormalWave - 1);
         if (wave <= HardWave) return 1f + (wave - NormalWave) / (HardWave - NormalWave);
         return 2f + (wave - HardWave) * BeyondStep;
+    }
+
+    /// <summary>
+    /// 적의 체력 배율. 카드로 얻는 능력이 곱해지며 강해지므로 갈수록 가파르게 올라간다.
+    /// (봇으로 재서 맞춘 값: 반쯤 빗나가고 카드를 아무거나 골라도 한 웨이브가 20초 안팎)
+    /// </summary>
+    public static float HealthAt(int wave)
+    {
+        float w = wave - 1;
+        return 0.7f + 0.07f * w + 0.0075f * w * w + 0.0001f * w * w * w;
     }
 
     /// <summary>웨이브를 바꾸고 난이도를 다시 계산 (이미 나온 적과 탄은 그대로)</summary>
@@ -68,8 +82,7 @@ public static class Endless
         s.spawnInterval = Mathf.Max(0.5f, Mix(easy.spawnInterval, normal.spawnInterval, hard.spawnInterval));
         s.bossPause = Mathf.Max(0.7f, Mix(easy.bossPause, normal.bossPause, hard.bossPause));
         s.bossHealth = 1f;
-        // 무기도 계속 강해지므로 적의 체력은 따로, 더 가파르게
-        s.enemyHealth = 0.7f + 0.055f * (Wave - 1);
+        s.enemyHealth = HealthAt(Wave);
         s.itemInterval = 0.8f;
         s.coinsForSpecial = Mathf.Min(45, 25 + Wave);
     }

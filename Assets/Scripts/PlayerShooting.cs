@@ -82,7 +82,11 @@ public class PlayerShooting : MonoBehaviour
         Mark = stageStartMark;
         WeaponLevel = Mathf.Clamp(stageStartLevel, 1, MaxWeaponLevel);
         Weapon = stageStartWeapon;
-        if (TryGetComponent(out PlayerHealth health)) health.Damaged += _ => SetWeaponLevel(WeaponLevel - 1);
+        if (TryGetComponent(out PlayerHealth health)) health.Damaged += _ =>
+        {
+            // 무한 모드에서는 맞아도 총이 약해지지 않음 (한 번 밀리면 되돌릴 수 없게 되므로)
+            if (!Endless.Active) SetWeaponLevel(WeaponLevel - 1);
+        };
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -144,9 +148,13 @@ public class PlayerShooting : MonoBehaviour
 
         WeaponSpec spec = Spec;
         int level = WeaponLevel - 1;
-        float wanted = spec.interval[level] / (1f + SpeedBoost);
-        float interval = Mathf.Max(wanted, spec.ShotsPerVolley(level, Mark) / MaxShotsPerSecond);
-        shotPower = Weapons.EndlessPower(spec, Mark, level) * (1f + PowerBoost) * (interval / wanted);
+        int shots = spec.ShotsPerVolley(level, Mark);
+        float wanted = spec.interval[level] / ((1f + SpeedBoost) * Abilities.Haste);
+        float interval = Mathf.Max(wanted, (shots + Abilities.ExtraShots) / MaxShotsPerSecond);
+        // 추가 탄(MULTI)은 총알이 늘어난 만큼 한 발을 나눠서, 무기와 상관없이 같은 비율로 강해지게 함
+        shotPower = Weapons.EndlessPower(spec, Mark, level) * (1f + PowerBoost) * (interval / wanted)
+            * Abilities.PowerOf(Abilities.GunFamily) * Abilities.PiercePower(spec.type == WeaponType.Lance || spec.marks[Mark - 1].pierce)
+            * Abilities.MultiPower * shots / (shots + Abilities.ExtraShots);
 
         // 발사 간격이 한 프레임보다 짧을 수 있어(개틀링) 밀린 만큼 이어서 쏨
         nextFireTime = Mathf.Max(nextFireTime, Time.time - interval * (MaxVolleysPerFrame - 1));
@@ -162,7 +170,7 @@ public class PlayerShooting : MonoBehaviour
     {
         WeaponMark mark = spec.marks[Mark - 1];
         float focus = controller != null && controller.Focused ? FocusSpread : 1f;
-        int shots = spec.shots[level] + mark.shots;
+        int shots = spec.shots[level] + mark.shots + Abilities.ExtraShots;
         float spread = spec.spread[level] * mark.spread * focus;
         volleyCount++;
 
@@ -224,7 +232,7 @@ public class PlayerShooting : MonoBehaviour
         {
             WeaponMark mark = spec.marks[Mark - 1];
             float splash = spec.splash[level] + mark.splash;
-            bullet.Launch(spec.damage[level] * mark.power * power * shotPower, splash, late, mark.pierce, mark.size, mark.fragments);
+            bullet.Launch(spec.damage[level] * mark.power * power * shotPower, splash, late, mark.pierce, mark.size, mark.fragments, Abilities.ExtraPierce);
         }
     }
 

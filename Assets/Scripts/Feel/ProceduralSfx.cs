@@ -194,6 +194,19 @@ public static class ProceduralSfx
     /// <summary>스펠카드 시간이 얼마 남지 않았을 때 1초마다</summary>
     public static AudioClip Tick => tick != null ? tick : tick = Melody("Tick", 0.02f, 0.07f, 1318.5f);
 
+    private static AudioClip zap, freeze, shieldBreak, levelUp, evolve;
+
+    /// <summary>번개가 이어지는 지직 소리</summary>
+    public static AudioClip Zap => zap != null ? zap : zap = Blip("Zap", 0.16f, 2400f, 300f, 0.65f, 0.8f, 41);
+    /// <summary>서리 파동이 퍼지는 소리</summary>
+    public static AudioClip Freeze => freeze != null ? freeze : freeze = Blip("Freeze", 0.5f, 1500f, 2600f, 0.6f, 0.7f, 42);
+    /// <summary>보호막이 대신 맞고 깨지는 소리</summary>
+    public static AudioClip ShieldBreak => shieldBreak != null ? shieldBreak : shieldBreak = Blip("ShieldBreak", 0.4f, 1300f, 180f, 0.5f, 0.6f, 43);
+    /// <summary>레벨이 올라 카드가 뜰 때</summary>
+    public static AudioClip LevelUp => levelUp != null ? levelUp : levelUp = Melody("LevelUp", 0.05f, 0.35f, 523.3f, 659.3f, 784f, 1046.5f);
+    /// <summary>무기가 진화할 때</summary>
+    public static AudioClip Evolve => evolve != null ? evolve : evolve = Melody("Evolve", 0.07f, 0.8f, 392f, 523.3f, 659.3f, 784f, 1046.5f, 1318.5f, 1568f, 2093f);
+
     private static readonly AudioClip[] shots = new AudioClip[Weapons.Count];
 
     /// <summary>무기별 발사음 (기본 무기는 음원 파일을 쓰므로 제외)</summary>

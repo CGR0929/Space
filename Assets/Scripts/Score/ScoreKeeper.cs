@@ -80,7 +80,7 @@ public static class ScoreKeeper
         return m;
     }
 
-    private const string EndlessKey = "BestScore_Endless";
+    private const string EndlessKey = "BestScore_Endless" + Endless.Season;
     private static string BestKey(DifficultyLevel level) => "BestScore_" + level;
     private static string CurrentKey => Endless.Active ? EndlessKey : BestKey(Difficulty.Current);
 

@@ -42,6 +42,7 @@ public class RankingService : MonoBehaviour
         public string id;
         public int score;
         public int wave;
+        public string season = Endless.Season;
     }
 
     [Serializable]
@@ -71,7 +72,7 @@ public class RankingService : MonoBehaviour
     private static string url;
 
     private static RankingService instance;
-    private const string PendingKey = "RankPending_Endless";
+    private const string PendingKey = "RankPending_Endless" + Endless.Season;
     // 아이디 없이 끝낸 게임 중 가장 높은 점수
     private static Pending unnamed;
 
@@ -170,7 +171,7 @@ public class RankingService : MonoBehaviour
         }
         yield return Send(null);
 
-        string query = PlayerId.HasId ? "?id=" + PlayerId.Current : "";
+        string query = "?season=" + Endless.Season + (PlayerId.HasId ? "&id=" + PlayerId.Current : "");
         yield return Request(null, query, (result, text) =>
         {
             Board board = result == Result.Ok ? JsonUtility.FromJson<Board>(text) : null;
@@ -215,7 +216,7 @@ public class RankingService : MonoBehaviour
         url = null;
         instance = null;
         unnamed = null;
-        // 난이도별 순위표가 있던 때에 못 보낸 점수는 더 쓰지 않음
-        foreach (string old in new[] { "Easy", "Normal", "Hard" }) PlayerPrefs.DeleteKey("RankPending_" + old);
+        // 지난 순위표에 못 보낸 점수는 더 쓰지 않음 (난이도별 순위표, 무한 모드 1시즌)
+        foreach (string old in new[] { "Easy", "Normal", "Hard", "Endless" }) PlayerPrefs.DeleteKey("RankPending_" + old);
     }
 }

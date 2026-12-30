@@ -135,9 +135,19 @@ def tests(api):
     check('top 20 and my place below it', len(r['top']) == 20 and r['me']['place'] == 33 and r['total'] == 33, (len(r['top']), r['me'], r['total']))
     check('id check', call(api + '?check=lee')[1]['taken'] and not call(api + '?check=NOBODY')[1]['taken'])
 
+    s, r, _ = call(api + '?season=2&id=KIM')
+    check('a new season starts empty', s == 200 and r == {'top': [], 'me': None, 'total': 0}, r)
+    s, r, _ = call(api, {'id': 'KIM', 'score': 700, 'wave': 2, 'season': 2})
+    check('and takes its own scores', r['me'] == {'id': 'KIM', 'score': 700, 'wave': 2, 'place': 1} and r['total'] == 1, r)
+    r = call(api + '?id=KIM')[1]
+    check('the old season is untouched', r == call(api + '?season=1&id=KIM')[1] and r['me'] == {'id': 'KIM', 'score': 200000, 'wave': 21, 'place': 1} and r['total'] == 33, r)
+    call(api, {'id': 'NEWBIE', 'score': 900, 'wave': 2, 'season': 2})
+    check('an id from any season counts as taken', call(api + '?check=NEWBIE')[1]['taken'] and call(api + '?check=LEE')[1]['taken'])
+    check('unknown seasons are refused', {call(api + '?season=' + x)[0] for x in ('0', '3', 'x')} == {400})
+
     FakeRedis.counters.clear()
     bad = [dict(id='A'), dict(id='ELEVENCHARS'), dict(id='<B>'), dict(id='한글'), dict(score=0), dict(score=-5), dict(score=1.5),
-           dict(score='9'), dict(score=True), dict(score=endless.PER_WAVE + 1), dict(wave=0), dict(wave=endless.MAX_WAVE + 1), dict(wave='3'), dict(wave=None)]
+           dict(score='9'), dict(score=True), dict(score=endless.PER_WAVE + 1), dict(wave=0), dict(wave=endless.MAX_WAVE + 1), dict(wave='3'), dict(wave=None), dict(season=3), dict(season='x'), dict(season=None)]
     good = dict(id='BAD', score=10, wave=1)
     before = call(api)[1]['total']
     results = [call(api, dict(good, **b))[0] for b in bad]
@@ -163,7 +173,8 @@ if __name__ == '__main__':
         api = start(Api, int(sys.argv[2]))
         for name, score, wave in (('MINJUN', 184200, 27), ('SEOYEON', 152730, 24), ('SPACE99', 131060, 21), ('ACE', 98410, 17), ('NOVA', 77300, 14), ('JIHO', 61250, 12),
                                   ('STAR7', 40980, 9), ('LUNA', 22140, 6), ('KIM', 14370, 5), ('BLUE', 9020, 3), ('TEN', 5210, 2)):
-            call(api + '/api/endless', dict(id=name, score=score, wave=wave))
+            call(api + '/api/endless', dict(id=name, score=score, wave=wave, season=2))
+        call(api + '/api/endless', dict(id='OLDKING', score=999000, wave=60))     # 지난 시즌: 게임에 보이면 안 됨
         print('ready', api + '/api/endless', flush=True)
         threading.Event().wait()
     tests(start(Api) + '/api/endless')

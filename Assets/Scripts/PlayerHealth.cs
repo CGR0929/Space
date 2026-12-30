@@ -145,6 +145,13 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     {
         if (!IsAlive || IsInvulnerable) return;
 
+        // 무한 모드의 보호막이 대신 맞아 줌
+        if (Arsenal.AbsorbHit())
+        {
+            invincibleUntil = Time.time + invincibleTime * 0.5f;
+            return;
+        }
+
         if (lastChanceTime > 0f && shooting != null && shooting.IsSpecialReady)
         {
             pendingUntil = Time.time + lastChanceTime;
@@ -173,6 +180,9 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         PlayHitEffects();
         if (hearts == 1) Narrator.Say("danger", interrupt: true, cooldown: 12f);
     }
+
+    /// <summary>잠깐 동안 피해를 받지 않게 함 (카드를 고르고 돌아온 직후)</summary>
+    public void Protect(float seconds) => shieldUntil = Mathf.Max(shieldUntil, Time.time + seconds);
 
     /// <summary>하트 아이템: 잃은 하트를 하나 되찾음 (최대치를 넘지 않음)</summary>
     public bool GainHeart()

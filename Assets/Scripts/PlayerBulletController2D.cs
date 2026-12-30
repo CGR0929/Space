@@ -34,6 +34,7 @@ public class PlayerBulletController2D : MonoBehaviour
     // 관통탄이 이미 맞힌 대상 (울퉁불퉁한 보스를 지나며 두 번 맞지 않게)
     private readonly List<Collider2D> pierced = new List<Collider2D>();
     private int fragments;
+    private int extraPierce;    // 앞으로 더 꿰뚫을 수 있는 적의 수 (무한 모드의 PIERCE)
 
     private void Awake() => baseScale = transform.localScale;
 
@@ -42,7 +43,7 @@ public class PlayerBulletController2D : MonoBehaviour
         transform.localScale = baseScale;
         piercing = pierce;
         pierced.Clear();
-        fragments = 0;
+        fragments = extraPierce = 0;
         despawnTime = Time.time + lifetime;
         splashRadius = 0f;
         target = null;
@@ -50,19 +51,20 @@ public class PlayerBulletController2D : MonoBehaviour
     }
 
     /// <summary>무기 성능을 적용. late는 발사 시점부터 이미 지난 시간</summary>
-    public void Launch(float shotDamage, float splash, float late = 0f, bool pierceAll = false, float size = 1f, int fragmentCount = 0)
+    public void Launch(float shotDamage, float splash, float late = 0f, bool pierceAll = false, float size = 1f, int fragmentCount = 0, int morePierce = 0)
     {
         damage = shotDamage;
         splashRadius = splash;
         piercing = pierce || pierceAll;
         fragments = fragmentCount;
+        extraPierce = morePierce;
         transform.localScale = baseScale * size;
         if (late > 0f) transform.position += transform.right * (speed * late);
     }
 
     private void Update()
     {
-        if (turnRate > 0f) Steer();
+        if (turnRate > 0f && pierced.Count == 0) Steer();
         transform.position += transform.right * (speed * Time.deltaTime);
         if (Time.time >= despawnTime || Playfield.IsOutside(transform.position))
             Pool.Despawn(gameObject);
@@ -85,12 +87,13 @@ public class PlayerBulletController2D : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (!IsTarget(other, out IDamageable hit) || pierced.Contains(other)) return;
-        if (piercing) pierced.Add(other);
+        bool passes = piercing || extraPierce-- > 0;
+        if (passes) pierced.Add(other);
 
-        hit.TakeDamage(damage);
+        Arsenal.GunHit(hit, damage, transform.position);
         Effects.Impact(transform.position, impactColor);
         if (splashRadius > 0f) Explode(other);
-        if (!piercing) Pool.Despawn(gameObject);
+        if (!passes) Pool.Despawn(gameObject);
     }
 
     private static bool IsTarget(Collider2D other, out IDamageable target)
@@ -109,7 +112,7 @@ public class PlayerBulletController2D : MonoBehaviour
 
         Physics2D.OverlapCircle(center, splashRadius, ContactFilter2D.noFilter, nearby);
         foreach (Collider2D c in nearby)
-            if (c != direct && IsTarget(c, out IDamageable hit)) hit.TakeDamage(damage * SplashDamage);
+            if (c != direct && IsTarget(c, out IDamageable hit)) Arsenal.Strike(hit, damage * SplashDamage, Abilities.Gun);
 
         if (fragments <= 0 || fragmentPrefab == null) return;
         float offset = Random.Range(0f, 360f);

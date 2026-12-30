@@ -177,6 +177,23 @@ public class EnemyBulletController2D : MonoBehaviour
         return count;
     }
 
+    /// <summary>둥근 범위에 닿은 적 총알을 지움 (진화한 톱날·서리 파동). 점수 조각은 나오지 않는다</summary>
+    public static int EraseInCircle(Vector2 center, float radius)
+    {
+        int count = 0;
+        for (int i = activeBullets.Count - 1; i >= 0; i--)
+        {
+            if (i >= activeBullets.Count) continue;
+            EnemyBulletController2D bullet = activeBullets[i];
+            Vector2 p = bullet.body.position;
+            float reach = radius + bullet.WorldRadius;
+            if ((p - center).sqrMagnitude > reach * reach) continue;
+            if (count++ < 12) Effects.Impact(p, new Color(0.7f, 0.95f, 1f));
+            Pool.Despawn(bullet.gameObject);
+        }
+        return count;
+    }
+
     // ───────────── 움직이기 ─────────────
 
     /// <summary>모든 탄을 한 프레임만큼 움직이고 기체에 맞았는지 확인 (EnemyBulletRunner가 매 프레임 호출)</summary>

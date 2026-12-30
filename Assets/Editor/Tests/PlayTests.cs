@@ -23,8 +23,8 @@ public static class PlayTests
     const string KeyFailed = "PlayTests.Failed";
     const string KeyPref = "PlayTests.Difficulty";
     const string KeyPrefSaved = "PlayTests.DifficultySaved";
-    static readonly string[] BestKeys = { "BestScore_Easy", "BestScore_Normal", "BestScore_Hard", "BestScore_Endless", "BestWave_Endless" };
-    static readonly string[] TextKeys = { "PlayerId", "RankPending_Endless" };
+    static readonly string[] BestKeys = { "BestScore_Easy", "BestScore_Normal", "BestScore_Hard", "BestScore_Endless2", "BestWave_Endless2" };
+    static readonly string[] TextKeys = { "PlayerId", "RankPending_Endless2" };
 
     class Step
     {
@@ -78,6 +78,10 @@ public static class PlayTests
     /// <summary>봇으로 무한 모드의 난이도 곡선 재기. PLAY_WAVES 환경 변수까지 (기본 25)</summary>
     public static void PlayEndless() => Begin("PlayEndless");
 
+    /// <summary>무한 모드의 능력 카드: 레벨업, 세트, 진화, 보호막, 다시 뽑기, 보조 무기 9종</summary>
+    public static void AbilityCards() => Begin("AbilityCards");
+    public static void PhoneAbility() => Begin("PhoneAbility");
+
     /// <summary>폰 세로 화면과 손가락 조작. 화면 크기는 TEST_PHONE 환경 변수 (기본 1080x2340)</summary>
     public static void Phone() => Begin("PhoneMenu,PhoneStage,PhoneBoss,PhoneEndless");
     public static void PhoneMenu() => Begin("PhoneMenu");
@@ -92,6 +96,10 @@ public static class PlayTests
     public static void WeaponsB() => Begin("WeaponsB");
     /// <summary>무한 모드의 20웨이브쯤 되는 적 무리를 무기마다 최고 등급으로 몇 번씩 쓸어 보고 걸린 시간을 잰다 (무기 균형 확인용)</summary>
     public static void ClearA() => Begin("ClearA");
+    /// <summary>보조 무기 9종이 저마다 혼자 적 무리를 정리하는 시간</summary>
+    public static void SupportA() => Begin("SupportA");
+    public static void SupportB() => Begin("SupportB");
+    public static void SupportC() => Begin("SupportC");
     public static void ClearB() => Begin("ClearB");
     public static void ClearC() => Begin("ClearC");
 
@@ -143,7 +151,7 @@ public static class PlayTests
         string scenePath = next switch
         {
             "Menu" or "Practice" or "Ranking" or "PhoneMenu" => "Assets/Scenes/MainMenu.unity",
-            "Endless" or "PlayEndless" or "PhoneEndless" or "ClearA" or "ClearB" or "ClearC" => "Assets/Scenes/Endless.unity",
+            "Endless" or "PlayEndless" or "PhoneEndless" or "AbilityCards" or "PhoneAbility" or "SupportA" or "SupportB" or "SupportC" or "ClearA" or "ClearB" or "ClearC" => "Assets/Scenes/Endless.unity",
             "Rounds" or "Enemies" or "MidBosses" => "Assets/Scenes/Stage2.unity",
             "Boss" or "PhoneBoss" or "Laser" or "Weapons" or "WeaponsA" or "WeaponsB" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
@@ -228,6 +236,7 @@ public static class PlayTests
         ProcessKeyReleases();
         KeepPlayerAlive();
         AutoPickWeapon();
+        AutoPickAbility();
 
         Step step = steps[index];
         double elapsed = EditorApplication.timeSinceStartup - stepStart;
@@ -451,6 +460,9 @@ public static class PlayTests
     static readonly System.Reflection.FieldInfo HeartsField =
         typeof(PlayerHealth).GetField("hearts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 
+    static readonly System.Reflection.FieldInfo InvincibleField =
+        typeof(PlayerHealth).GetField("invincibleUntil", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
     static void KeepPlayerAlive()
     {
         if (!vars.ContainsKey("keepAlive")) return;
@@ -466,6 +478,58 @@ public static class PlayTests
         if (select == null || !select.CanPick) return;
         vars["offers"] = string.Join(" / ", System.Linq.Enumerable.Select(select.Offered, o => $"{o.type} {o.mark}{(o.KeepsWeapon ? "*" : "")}"));
         select.Pick((int)pick);
+    }
+
+    /// <summary>
+    /// 능력 카드가 뜨면 자동으로 고름. vars["holdAbility"]가 있으면 그대로 둠.
+    /// vars["cards"]: "smart"(진화 → 좋은 카드 → 가진 무기 키우기), "random", 없으면 가운데
+    /// </summary>
+    static void AutoPickAbility()
+    {
+        if (vars.ContainsKey("holdAbility")) return;
+        AbilitySelect select = AbilitySelect.Current;
+        if (select == null || !select.CanPick) return;
+        select.Pick(BestCard(select.Offered));
+    }
+
+    static int BestCard(IReadOnlyList<AbilityCard> cards)
+    {
+        string how = vars.TryGetValue("cards", out object v) ? (string)v : "";
+        if (how == "random") return UnityEngine.Random.Range(0, cards.Count);
+        if (how != "smart") return 1;
+        int pick = 0;
+        for (int i = 1; i < cards.Count; i++)
+            if (CardWorth(cards[i]) > CardWorth(cards[pick])) pick = i;
+        return pick;
+    }
+
+    /// <summary>그 웨이브까지 온 것처럼 카드를 화면 없이 골라 둠</summary>
+    static void SkipCards(int wave)
+    {
+        for (int w = 1; w < wave; w++)
+        {
+            Endless.SetWave(w);
+            for (int i = 0; i < (w % 5 == 0 ? 2 : 1); i++)
+            {
+                if (i == 0) { LevelUpNow(); Abilities.TakePending(); }
+                var cards = Abilities.Offer(3, i == 1, false, false);
+                Abilities.Apply(cards[BestCard(cards)]);
+            }
+        }
+    }
+
+    /// <summary>조합을 아는 사람이 볼 만한 카드의 값어치</summary>
+    static float CardWorth(AbilityCard c)
+    {
+        if (c.kind == AbilityCardKind.Evolve) return 10f;
+        if (c.kind == AbilityCardKind.Heart) return Find<PlayerHealth>().Hearts <= 1 ? 9f : 1.2f;
+        if (c.kind != AbilityCardKind.Level) return c.kind == AbilityCardKind.Charge ? 0.5f : 1f + c.gain * 0.1f;
+        AbilitySpec spec = Abilities.Get(c.id);
+        float worth = c.gain + (Abilities.Has(c.id) ? 0.5f : 0f);
+        if (spec.IsWeapon) worth += 0.6f + 0.4f * Abilities.FamilyCount(spec.family);
+        if (Abilities.Has(spec.partner)) worth += 0.5f;
+        if (c.id == AbilityId.Magnet && !Abilities.Has(AbilityId.Frost)) worth -= 1f;
+        return worth;
     }
 
     /// <summary>아이템을 n번 뽑아 봤을 때 그 종류가 나온 비율</summary>
@@ -531,6 +595,11 @@ public static class PlayTests
             case "Endless": return EndlessScenario();
             case "PlayEndless": return PlayEndlessScenario();
             case "PhoneEndless": return PhoneEndlessScenario();
+            case "SupportA": return SupportScenario(0, 3);
+            case "SupportB": return SupportScenario(3, 6);
+            case "SupportC": return SupportScenario(6, 9);
+            case "AbilityCards": return AbilityCardsScenario();
+            case "PhoneAbility": return PhoneAbilityScenario();
             case "PlayEasy": case "PlayNormal": case "PlayHard": return PlayScenario();
             case "DodgeEasy": case "DodgeNormal": case "DodgeHard": return DodgeScenario();
             default: return Stage1Scenario();
@@ -582,8 +651,8 @@ public static class PlayTests
         {
             PlayerPrefs.SetInt("BestScore_Easy", 48200);
             PlayerPrefs.SetInt("BestScore_Normal", 12350);
-            PlayerPrefs.SetInt("BestScore_Endless", 65430);
-            PlayerPrefs.SetInt("BestWave_Endless", 12);
+            PlayerPrefs.SetInt("BestScore_Endless2", 65430);
+            PlayerPrefs.SetInt("BestWave_Endless2", 12);
             return true;
         }),
         S("down arrow selects RANKING", 3f, () => SelectedName() == "RankingButton", () => Press(Key.DownArrow)),
@@ -726,8 +795,8 @@ public static class PlayTests
         {
             PlayerPrefs.SetInt("BestScore_Easy", 48200);
             PlayerPrefs.SetInt("BestScore_Normal", 123500);
-            PlayerPrefs.SetInt("BestScore_Endless", 165430);
-            PlayerPrefs.SetInt("BestWave_Endless", 24);
+            PlayerPrefs.SetInt("BestScore_Endless2", 165430);
+            PlayerPrefs.SetInt("BestWave_Endless2", 24);
             Find<MainMenuManager>().ClosePractice();
             TapButton("StartButton");
         }),
@@ -863,6 +932,15 @@ public static class PlayTests
             S("the special button saves the heart", 1f, () => Find<PlayerShooting>().IsLaserFiring && Find<PlayerHealth>().Hearts == Find<PlayerHealth>().MaxHearts && !Find<PlayerHealth>().IsHitPending,
                 () => Tap(TouchButton.Kind.Special, 12)),
             S("that laser ends too", 4f, () => !Find<PlayerShooting>().IsLaserFiring),
+            // 필살기 버튼을 누른 적이 있는 채로 조종하던 손가락을 떼도, 예전에 누른 버튼이 다시 눌리면 안 됨
+            S("lifting the steering finger does not use the laser", 2f, () =>
+            {
+                if (Find<PlayerShooting>().IsLaserFiring) throw new Exception("the laser fired by itself");
+                return StepTime > 0.6f && !TouchControls.Dragging;
+            }, () => { SetSpecial(true); Lift(4, at); }),
+            S("a quick tap still works", 2f, () => Find<PlayerShooting>().IsLaserFiring, () => Tap(TouchButton.Kind.Special, 12)),
+            S("and that one ends", 4f, () => !Find<PlayerShooting>().IsLaserFiring),
+            S("steer again", 1f, () => TouchControls.Dragging, () => Finger(4, at)),
             S("special button without lightning does nothing", 1f, () => StepTime > 0.3f && !Find<PlayerShooting>().IsLaserFiring, () => Tap(TouchButton.Kind.Special, 7)),
             S("enemies on", 1f, () => { MakePlayerTough(); Find<EnemySpawner2D>().enabled = true; SetSpecial(true); return true; }),
             S("fight", 6f, () => { SteerPlayerUnderEnemy(); return StepTime > 4.5f; }),
@@ -1136,6 +1214,12 @@ public static class PlayTests
             }
             Boss boss = Find<Boss>();
             if (boss != null && goal == null) goal = new Vector2(boss.transform.position.x, Mathf.Lerp(Playfield.Bottom, Playfield.Top, 0.17f));
+        }
+        // 덜 맞히는 봇: 정해진 비율의 시간 동안 적에게서 벗어난 자리를 잡음
+        if (goal != null && vars.TryGetValue("miss", out object miss))
+        {
+            if (Time.time > (float)vars["missUntil"]) { vars["missUntil"] = Time.time + 1.1f; vars["missBy"] = UnityEngine.Random.value < (float)miss ? (UnityEngine.Random.value < 0.5f ? -1.8f : 1.8f) : 0f; }
+            goal = goal.Value + Vector2.right * (float)vars["missBy"];
         }
         DodgeBot.Goal = goal;
         DodgeBot.Tick(player);
@@ -1788,6 +1872,58 @@ public static class PlayTests
         return list;
     }
 
+    /// <summary>주무기 없이 보조 무기 하나로 적 무리를 정리하는 시간 (보조 무기끼리의 균형 확인용)</summary>
+    static List<Step> SupportScenario(int from, int to)
+    {
+        const int rounds = 3;
+        var list = new List<Step>
+        {
+            S("scene ready", 10f, () => Find<EndlessManager>() != null && Find<Arsenal>() != null),
+            WaitGameplayStart(),
+            S("stop the endless waves", 1f, () => { Find<EndlessManager>().StopAllCoroutines(); Find<ItemSpawner2D>().enabled = false; Find<PlayerShooting>().enabled = false; ClearEnemies(); vars["holdAbility"] = true; return true; }),
+        };
+        // SUPPORT 환경 변수가 있으면 그 무기들만 (예: Drone,Saw)
+        string only = Environment.GetEnvironmentVariable("SUPPORT");
+        if (!string.IsNullOrEmpty(only)) { from = 0; to = Abilities.WeaponCount; }
+        // 단계마다 그때쯤의 웨이브 체력으로
+        foreach (var (rank, wave) in new[] { (1, 3), (3, 9), (5, 16), (6, 24) })
+        for (int i = from * rounds; i < to * rounds; i++)
+        {
+            var id = (AbilityId)(i / rounds);
+            int round = i % rounds;
+            if (!string.IsNullOrEmpty(only) && Array.IndexOf(only.Split(','), id.ToString()) < 0) continue;
+            list.Add(S($"{id} {rank} round {round + 1}", 30f, () =>
+            {
+                SteerPlayerUnderEnemy();
+                float time = Time.time - (float)vars["t0"];
+                if (time < 45f && (!Find<EnemySpawner2D>().Finished || Enemy.AliveCount > 0)) return false;
+                vars["total"] = round == 0 ? time : (float)vars["total"] + time;
+                Time.timeScale = 1f;
+                if (round == rounds - 1) Log($"ENDLESS support {(rank == 6 ? "evo" : "lv" + rank)} {id}: {(float)vars["total"] / rounds:F1}s");
+                return true;
+            }, () =>
+            {
+                foreach (AbilityShot s in Object.FindObjectsByType<AbilityShot>()) if (s.isActiveAndEnabled) s.Despawn();
+                ClearEnemies();
+                Object.DestroyImmediate(Find<Arsenal>());
+                Abilities.BeginRun();
+                Endless.SetWave(wave);
+                Abilities.AddXp(-1e6f);   // 재는 동안 카드가 뜨지 않게
+                Find<PlayerController>().gameObject.AddComponent<Arsenal>();
+                Gain(id, Mathf.Min(rank, 5));
+                if (rank == 6) Evolve(id);
+                Find<PlayerController>().transform.position = Playfield.FromNormalized(0.5f, 0.14f);
+                ShieldPlayer(999f);
+                UnityEngine.Random.InitState(100 + round);
+                EnemyWave Group(string prefab, int count) => new EnemyWave { prefab = LoadPrefab(prefab), count = count, interval = 0.1f, delay = 0.05f };
+                Find<EnemySpawner2D>().Play(new[] { Group("Enemy", 3), Group("EnemySwarm", 6), Group("Enemy2_0", 2), Group("EnemyHeavy", 1), Group("Enemy", 3) }, 10);
+                vars["t0"] = Time.time;
+                Time.timeScale = 6f;
+            }));
+        }
+        return list;
+    }
+
     static List<Step> LaserScenario() => new List<Step>
     {
         S("scene ready", 10f, () => Find<Boss>() != null && Find<PlayerHealth>() != null && Find<EnemySpawner2D>() != null),
@@ -2032,7 +2168,7 @@ public static class PlayTests
         Capture("practice_play"),
         S("game over", 5f, () => GameOverManager.IsShowing, () => { ScoreKeeper.AddKill(100, Vector3.zero); Find<PlayerHealth>().Kill(); }),
         Check("best score is not saved in practice", () => ScoreKeeper.BestFor(Difficulty.Current) == 0),
-        Check("and nothing goes to the ranking", () => PlayerId.HasId && !PlayerPrefs.HasKey("RankPending_Endless")),
+        Check("and nothing goes to the ranking", () => PlayerId.HasId && !PlayerPrefs.HasKey("RankPending_Endless2")),
         S("RETRY keeps the weapon without choosing again", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null && Find<PlayerShooting>().Mark == 2, () => Find<GameOverManager>().Retry()),
         WaitGameplayStart(),
         Check("still in practice", () => Practice.Active && WeaponSelect.Current == null),
@@ -2091,7 +2227,7 @@ public static class PlayTests
             Type(Key.Digit7, "KI7"),
             S("a free ID is accepted and the game starts", 15f, () => PlayerId.Current == "KI7" && SceneManager.GetActiveScene().name == "Endless" && Find<PlayerHealth>() != null, () => Press(Key.Enter)),
             WaitGameplayStart(),
-            S("quitting without points sends nothing", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f && !PlayerPrefs.HasKey("RankPending_Endless"), () =>
+            S("quitting without points sends nothing", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f && !PlayerPrefs.HasKey("RankPending_Endless2"), () =>
             {
                 typeof(ScoreKeeper).GetProperty("Score").SetValue(null, 0);
                 Find<PauseManager>().PauseGame();
@@ -2115,7 +2251,7 @@ public static class PlayTests
             S("play the story", 15f, () => SceneManager.GetActiveScene().name == "Stage1" && Find<PlayerHealth>() != null, () => { Main().StartGame(1); GameManager.isRetry = true; }),
             WaitGameplayStart(),
             S("game over in the story", 6f, () => GameOverManager.IsShowing && Find<ResultPanel>() != null && StepTime > 3f, () => { ScoreKeeper.AddBonus(150000 - ScoreKeeper.Score); Find<PlayerHealth>().Kill(); }),
-            Check("a story score is not ranked", () => !Find<ResultPanel>().bestText.text.Contains("RANKING") && !PlayerPrefs.HasKey("RankPending_Endless") && !OnScreen("RankingButton")),
+            Check("a story score is not ranked", () => !Find<ResultPanel>().bestText.text.Contains("RANKING") && !PlayerPrefs.HasKey("RankPending_Endless2") && !OnScreen("RankingButton")),
             Capture("gameover_story"),
             S("back to the menu", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1f, () => { Time.timeScale = 1f; SceneManager.LoadScene("MainMenu"); }),
 
@@ -2125,7 +2261,7 @@ public static class PlayTests
             S("my place appears", 6f, () => Find<ResultPanel>().bestText.text.Contains("RANKING  9 / 12") && StepTime > 2.5f),
             Check("the wave is shown", () => Find<ResultPanel>().detailText.text.Contains("WAVE  1"), () => Find<ResultPanel>().detailText.text),
             Capture("gameover_place"),
-            Check("nothing is left to send", () => !PlayerPrefs.HasKey("RankPending_Endless")),
+            Check("nothing is left to send", () => !PlayerPrefs.HasKey("RankPending_Endless2")),
             S("open the ranking from here", 5f, () => Shown() != null && StepTime > 1.2f, () => Find<ResultPanel>().OpenRanking()),
             Check("my row is marked", () => Shown().me.place == 9 && Shown().me.wave == 1 && RankingScreen.Current.rows[8].idText.text == "KI7" && RankingScreen.Current.myRow.GetComponent<CanvasGroup>().alpha == 0f),
             Check("my best is shown", () => RankingScreen.Current.bestText.text == ScoreKeeper.BestEndless.ToString() && RankingScreen.Current.bestWaveText.text == "WAVE 1" && ScoreKeeper.BestEndless >= 20000),
@@ -2141,9 +2277,9 @@ public static class PlayTests
                 Find<PauseManager>().PauseGame();
                 Find<PauseManager>().QuitToMainMenu();
             }),
-            Check("the score waits on this device", () => PlayerPrefs.GetString("RankPending_Endless").Contains($"\"score\":{ScoreKeeper.Score},") && ScoreKeeper.Score >= 45000, () => PlayerPrefs.GetString("RankPending_Endless")),
+            Check("the score waits on this device", () => PlayerPrefs.GetString("RankPending_Endless2").Contains($"\"score\":{ScoreKeeper.Score},") && ScoreKeeper.Score >= 45000, () => PlayerPrefs.GetString("RankPending_Endless2")),
             S("connected again: opening the ranking sends it", 6f, () => Shown() != null && StepTime > 1.2f, () => { RankingService.Url = server; Main().OnRankingButton(); }),
-            Check("sent and listed", () => Shown().me.score == ScoreKeeper.Score && Shown().me.place == 7 && !PlayerPrefs.HasKey("RankPending_Endless"), () => JsonUtility.ToJson(Shown().me)),
+            Check("sent and listed", () => Shown().me.score == ScoreKeeper.Score && Shown().me.place == 7 && !PlayerPrefs.HasKey("RankPending_Endless2"), () => JsonUtility.ToJson(Shown().me)),
 
             PlayEndless("play without an ID", () => { RankingScreen.Current.Close(); PlayerId.Current = ""; }),
             WaitGameplayStart(),
@@ -2234,7 +2370,7 @@ public static class PlayTests
                     && s.ribbons[0].sprite == s.boostRibbon && s.ribbons[1].sprite == s.boostRibbon && s.ribbons[2].sprite == s.newRibbon
                     && s.plateTexts[0].text.Contains("POWER +15%") && s.plateTexts[1].text.Contains("SPEED +15%") && !s.plates[2].activeSelf;
             }, () => string.Join(" / ", WeaponSelect.Current.Offered)),
-            S("normal speed to look at it", 3f, () => StepTime > 0.6f, () => { Time.timeScale = 1f; MeasureGun(); }),
+            S("normal speed to look at it", 3f, () => StepTime > 0.6f, () => { Time.timeScale = 1f; ForgetAbilities(); MeasureGun(); }),   // 싸우며 얻은 카드가 섞이지 않게
             Capture("endless_boost"),
             S("take the power boost", 4f, () => WeaponSelect.Current == null, () => WeaponSelect.Current.Pick(0)),
             Check("bullets hit 15% harder", () => GunGrew(1.15f, 1f), () => (string)vars["gun"]),
@@ -2244,7 +2380,7 @@ public static class PlayTests
             Check("the HUD shows the stronger gun", () => Find<WeaponHud>().nameText.text.Contains("VULCAN IV") && Find<WeaponHud>().nameText.text.Contains("x1.15"), () => Find<WeaponHud>().nameText.text),
             Capture("endless_wave21"),
             ToBossChoice("the next choice", 24),
-            S("take the speed boost", 4f, () => WeaponSelect.Current == null, () => { Time.timeScale = 1f; MeasureGun(); WeaponSelect.Current.Pick(1); }),
+            S("take the speed boost", 4f, () => WeaponSelect.Current == null, () => { Time.timeScale = 1f; ForgetAbilities(); MeasureGun(); WeaponSelect.Current.Pick(1); }),
             Check("it fires 15% faster", () => GunGrew(1f, 1.15f), () => (string)vars["gun"]),
             ToBossChoice("one more choice", 29),
             Check("a new weapon keeps most of the boosts", () =>
@@ -2266,6 +2402,171 @@ public static class PlayTests
             S("back in the menu it is off", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && !Endless.Active && Find<BestScoreLabel>() == null, () => { Find<PauseManager>().PauseGame(); Find<PauseManager>().QuitToMainMenu(); }),
         };
     }
+
+    /// <summary>카드 화면이 뜨고 잠깐 뒤까지 기다림</summary>
+    static Step WaitCards(string name) => S(name, 8f, () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && Time.unscaledTime - (float)vars["shown"] > 0.7f,
+        () => vars["shown"] = Time.unscaledTime);
+
+    static Step PickCard(string name, Func<AbilityCard, bool> which) => S(name, 6f, () =>
+    {
+        AbilitySelect select = AbilitySelect.Current;
+        if (select == null) return StepTime > 0.1f;
+        if (select.CanPick)
+            for (int i = 0; i < 3; i++) if (which(select.Offered[i])) { select.Pick(i); return false; }
+        return false;
+    });
+
+    static void LevelUpNow() => Abilities.AddXp(Abilities.Need(Abilities.Level) - Abilities.Xp + 0.01f);
+
+    /// <summary>열려 있던 카드를 마저 고르고, 다시 싸우는 상태가 될 때까지 (이때부터는 테스트가 직접 고름)</summary>
+    static Step Quiet() => S("no cards left open", 8f, () =>
+    {
+        if (AbilitySelect.Current != null && AbilitySelect.Current.CanPick) AbilitySelect.Current.Pick(1);
+        return AbilitySelect.Current == null && !Find<Arsenal>().Choosing && Abilities.Pending == 0 && Time.timeScale == 1f;
+    }, () => vars["holdAbility"] = true);
+
+    /// <summary>카드가 떠도 알아서 고르며 싸움</summary>
+    static Step FightOn(string name, float seconds) => S(name, seconds * 3f + 6f, () =>
+    {
+        SteerPlayerUnderEnemy();
+        if (AbilitySelect.Current != null || Find<Arsenal>().Choosing) return false;
+        float time = Time.time - (float)vars["start"];
+        return time > seconds && (Object.FindObjectsByType<Enemy>().Length > 2 || time > seconds * 2f);
+    }, () => { vars.Remove("holdAbility"); vars["start"] = Time.time; });
+
+    /// <summary>적을 여러 마리 세워 두고 보조 무기 하나만으로 싸움 (주무기는 멈춤)</summary>
+    static IEnumerable<Step> TryWeapon(AbilityId id)
+    {
+        yield return S($"{id} alone fights", 14f, () => Time.time - (float)vars["start"] > 4f && Abilities.Dealt[(int)id] > 0f, () =>
+        {
+            ForgetAbilities();
+            Object.Destroy(Find<Arsenal>());
+            Find<PlayerController>().gameObject.AddComponent<Arsenal>();
+            Gain(id, 5);
+            Abilities.AddXp(-1e6f);   // 보는 동안 카드가 뜨지 않게
+            Endless.SetWave(21);   // 재는 동안 보스 웨이브까지 가지 않게
+            vars["start"] = Time.time;
+        });
+        yield return Capture($"weapon_{id}");
+        yield return S($"{id} evolves", 14f, () => Time.time - (float)vars["start"] > 4f && Abilities.Dealt[(int)id] > (float)vars["dealt"], () => { Evolve(id); vars["start"] = Time.time; vars["dealt"] = Abilities.Dealt[(int)id]; });
+        yield return Capture($"weapon_{id}_evolved");
+    }
+
+    static List<Step> AbilityCardsScenario()
+    {
+        var list = new List<Step>
+        {
+            S("scene ready", 10f, () => Find<EndlessManager>() != null && Find<Arsenal>() != null),
+            WaitGameplayStart(),
+            Check("a new run has nothing", () => Abilities.Level == 1 && Abilities.Weapons.Count == 0 && Abilities.DamagePower == 1f && Abilities.Haste == 1f && Abilities.ExtraShots == 0),
+            S("kills give experience", 12f, () => { KillAll(); return Abilities.Xp > 0f || Abilities.Level > 1; }, () => { MakePlayerTough(); vars["holdAbility"] = true; }),
+            S("enough for a level", 1f, () => true, LevelUpNow),
+            WaitCards("a level up opens the cards"),
+            Check("the fight is frozen", () => Time.timeScale == 0f && !PauseManager.IsPaused && Find<Arsenal>().Choosing),
+            Check("the first cards are all weapons", () => AbilitySelect.Current.Offered.Count == 3 && System.Linq.Enumerable.All(AbilitySelect.Current.Offered, c => c.kind == AbilityCardKind.Level && Abilities.Get(c.id).IsWeapon), () => string.Join(", ", AbilitySelect.Current.Offered)),
+            Capture("cards_first"),
+            S("rerolling changes the cards and uses it up", 3f, () => StepTime > 0.8f && Abilities.Rerolls == 0 && !AbilitySelect.Current.reroll.gameObject.activeSelf, () => { vars["count"] = Abilities.Rerolls; AbilitySelect.Current.Reroll(); }),
+            PickCard("take the first", c => true),
+            Check("a weapon joined", () => Abilities.Weapons.Count == 1 && Find<AbilityHud>().build.activeSelf, () => Owned()),
+            S("time comes back", 3f, () => Time.timeScale == 1f && !Find<Arsenal>().Choosing),
+            Quiet(),
+            S("a set of three", 6f, () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && StepTime > 1.2f, () =>
+            {
+                ForgetAbilities();
+                Gain(AbilityId.Drone, 5); Gain(AbilityId.Multi, 2); Gain(AbilityId.Saw, 3); Gain(AbilityId.Pierce, 1); Gain(AbilityId.Rocket, 2); Gain(AbilityId.Crit, 4);
+                LevelUpNow();
+            }),
+            Check("TECH set of three with the VULCAN", () => Abilities.GunFamily == AbilityFamily.Tech && Abilities.FamilyCount(AbilityFamily.Tech) == 3 && Mathf.Approximately(Abilities.PowerOf(AbilityFamily.Tech), 1.6f) && Abilities.PowerOf(AbilityFamily.Blast) == 1f,
+                () => $"{Abilities.GunFamily} {Abilities.FamilyCount(AbilityFamily.Tech)} {Abilities.PowerOf(AbilityFamily.Tech)}"),
+            Check("an evolution is always offered", () => System.Linq.Enumerable.Any(AbilitySelect.Current.Offered, c => c.kind == AbilityCardKind.Evolve && c.id == AbilityId.Drone), () => string.Join(", ", AbilitySelect.Current.Offered)),
+            Capture("cards_evolve"),
+            S("remember the highlighted card", 1f, () => true, () =>
+            {
+                GameObject on = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
+                int at = System.Array.FindIndex(AbilitySelect.Current.cards, c => c.gameObject == on);
+                vars["ahead"] = at >= 0 && AbilitySelect.Current.Offered[at].kind == AbilityCardKind.Evolve;
+            }),
+            PickCard("evolve", c => c.kind == AbilityCardKind.Evolve),
+            Check("the drones became a squadron", () => Abilities.IsEvolved(AbilityId.Drone) && Abilities.LabelOf(AbilityId.Drone) == "SQUADRON"),
+            S("time comes back again", 3f, () => Time.timeScale == 1f),
+            Check("the evolved card was picked in advance", () => (bool)vars["ahead"]),
+            FightOn("fight with the set", 7f),
+            Capture("fight_set"),
+            Quiet(),
+            S("the shield takes a hit", 3f, () => StepTime > 0.4f, () => { Gain(AbilityId.Shield, 5); HeartsField.SetValue(Find<PlayerHealth>(), 2); vars.Remove("keepAlive"); vars["shieldUp"] = Find<Arsenal>().ShieldReady; }),
+            Capture("shield"),
+            S("nothing else protects the ship", 6f, () => !Find<PlayerHealth>().IsInvulnerable),
+            S("no heart is lost", 2f, () => StepTime > 0.4f, () => Find<PlayerHealth>().TakeDamage(1)),
+            Check("only the shield broke", () => (bool)vars["shieldUp"] && !Find<Arsenal>().ShieldReady && Find<PlayerHealth>().Hearts == 2, () => $"{vars["shieldUp"]} {Find<Arsenal>().ShieldReady} {Find<PlayerHealth>().Hearts}"),
+            S("the next hit costs a heart", 2f, () => StepTime > 0.4f, () => { SetSpecial(false); InvincibleField.SetValue(Find<PlayerHealth>(), 0f); Find<PlayerHealth>().TakeDamage(1); }),
+            Check("one heart less", () => Find<PlayerHealth>().Hearts == 1, () => Find<PlayerHealth>().Hearts.ToString()),
+            S("back to health", 1f, () => true, () => HeartsField.SetValue(Find<PlayerHealth>(), 3)),
+            Quiet(),
+            S("everything maxed: endless cards", 8f, () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && StepTime > 1.2f, () =>
+            {
+                MakePlayerTough();
+                ForgetAbilities();
+                foreach (AbilityId id in new[] { AbilityId.Meteor, AbilityId.Rocket, AbilityId.Thunder, AbilityId.Frost, AbilityId.Power, AbilityId.Split, AbilityId.Crit, AbilityId.Magnet, AbilityId.Acid, AbilityId.Rapid }) Gain(id, 5);
+                foreach (AbilityId id in new[] { AbilityId.Meteor, AbilityId.Rocket, AbilityId.Thunder, AbilityId.Frost }) Evolve(id);
+                HeartsField.SetValue(Find<PlayerHealth>(), 3); SetSpecial(true);
+                Endless.SetWave(21);
+                LevelUpNow();
+            }),
+            Check("OVERLOAD, OVERCLOCK and BOUNTY", () => string.Join(",", System.Linq.Enumerable.OrderBy(System.Linq.Enumerable.Select(AbilitySelect.Current.Offered, c => c.kind.ToString()), x => x)) == "Bounty,Overclock,Overload", () => string.Join(", ", AbilitySelect.Current.Offered)),
+            Capture("cards_max"),
+            S("power before", 1f, () => true, () => vars["power"] = Abilities.DamagePower),
+            PickCard("take OVERLOAD", c => c.kind == AbilityCardKind.Overload),
+            Check("everything hits harder", () => Abilities.DamagePower > (float)vars["power"], () => $"{vars["power"]} -> {Abilities.DamagePower}"),
+            S("time runs", 3f, () => Time.timeScale == 1f),
+            FightOn("fight with everything", 6f),
+            Capture("fight_max"),
+            Quiet(),
+            S("only the support weapons from here", 2f, () => true, () =>
+            {
+                Find<PlayerShooting>().enabled = false;
+            }),
+        };
+        for (int i = 0; i < Abilities.WeaponCount; i++) list.AddRange(TryWeapon((AbilityId)i));
+        list.Add(Quiet());
+        list.Add(S("a boss gives a reward card after the weapon", 30f, () =>
+        {
+            KillAll();
+            return AbilitySelect.Current != null && AbilitySelect.Current.IsReward && AbilitySelect.Current.CanPick && Time.unscaledTime - (float)vars["shown"] > 1f;
+        }, () => { vars["pick"] = 1; vars["shown"] = Time.unscaledTime; Find<PlayerShooting>().enabled = true; ForgetAbilities(); Gain(AbilityId.Drone, 1); Abilities.AddXp(-1e6f); Endless.SetWave(29); }));
+        list.Add(Check("purple or better", () => System.Linq.Enumerable.All(AbilitySelect.Current.Offered, c => c.kind != AbilityCardKind.Level || c.gain >= 2 || Abilities.LevelOf(c.id) == 4), () => string.Join(", ", AbilitySelect.Current.Offered)));
+        list.Add(Capture("cards_reward"));
+        list.Add(PickCard("take it", c => true));
+        list.Add(S("the next wave starts", 14f, () => { if (AbilitySelect.Current != null && AbilitySelect.Current.CanPick) AbilitySelect.Current.Pick(0); return !Find<EndlessManager>().Travelling && Endless.Wave == 31; }));
+        return list;
+    }
+
+    /// <summary>폰 세로 화면의 카드와 무기 칸, 손가락으로 고르기</summary>
+    static List<Step> PhoneAbilityScenario() => new List<Step>
+    {
+        BecomePhone(),
+        S("touch", 1f, () => TouchControls.Active, () => Finger(1, new Vector2(500, 300))),
+        S("scene ready", 10f, () => Find<Arsenal>() != null, () => { vars["holdAbility"] = true; Lift(1, new Vector2(500, 300)); }),
+        WaitGameplayStart(),
+        S("experience", 5f, () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && StepTime > 1.5f, () => { MakePlayerTough(); LevelUpNow(); }),
+        Capture("cards_first"),
+        S("tap the second card", 5f, () => AbilitySelect.Current == null && Abilities.Weapons.Count == 1, () => TapButton("Card2")),
+        S("time comes back", 3f, () => Time.timeScale == 1f),
+        S("a steering finger is not a tap", 4f, () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && StepTime > 2f, () => { Finger(5, new Vector2(540, 700)); LevelUpNow(); }),
+        S("lifting it picks nothing", 2f, () => StepTime > 0.6f, () => Lift(5, new Vector2(540, 700))),
+        Check("still open", () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && Abilities.Weapons.Count == 1),
+        S("pick one", 3f, () => AbilitySelect.Current == null, () => TapButton("Card1")),
+        S("a rich build", 8f, () => AbilitySelect.Current != null && AbilitySelect.Current.CanPick && StepTime > 1.5f, () =>
+        {
+            ForgetAbilities();
+            Gain(AbilityId.Thunder, 5); Gain(AbilityId.Crit, 3); Gain(AbilityId.Beam, 3); Gain(AbilityId.Frost, 2); Gain(AbilityId.Mine, 4); Gain(AbilityId.Acid, 2); Gain(AbilityId.Shield, 1); Gain(AbilityId.Rapid, 5);
+            LevelUpNow();
+        }),
+        Capture("cards_evolve"),
+        PickCard("evolve", c => c.kind == AbilityCardKind.Evolve),
+        S("time comes back again", 3f, () => Time.timeScale == 1f),
+        FightOn("fight with it", 7f),
+        Capture("fight_set"),
+    };
 
     /// <summary>무한 모드를 wave웨이브로 건너뛰고, 다음 보스를 잡아 무기 선택 화면까지 감</summary>
     static Step ToBossChoice(string name, int wave) => S(name, 30f, () =>
@@ -2330,10 +2631,52 @@ public static class PlayTests
         Capture("ranking"),
     };
 
+    static string Owned()
+    {
+        string s = "";
+        foreach (AbilityId id in Abilities.Weapons) s += $"{id}{(Abilities.IsEvolved(id) ? "*" : Abilities.LevelOf(id).ToString())} ";
+        s += "+ ";
+        foreach (AbilityId id in Abilities.Passives) s += $"{id}{Abilities.LevelOf(id)} ";
+        return s;
+    }
+
+    /// <summary>지난번에 물어본 뒤로 무기마다 준 피해의 비율</summary>
+    static string DealtShare()
+    {
+        float total = 0f;
+        foreach (float d in Abilities.Dealt) total += d;
+        var parts = new List<(float d, string s)>();
+        for (int i = 0; i < Abilities.Dealt.Length; i++)
+            if (Abilities.Dealt[i] > 0f) parts.Add((Abilities.Dealt[i], $"{(i == Abilities.Gun ? "Gun" : ((AbilityId)i).ToString())} {Abilities.Dealt[i] / total:P0}"));
+        parts.Sort((a, b) => b.d.CompareTo(a.d));
+        Array.Clear(Abilities.Dealt, 0, Abilities.Dealt.Length);
+        return $"{total:F0}hp " + string.Join(" ", parts.ConvertAll(p => p.s));
+    }
+
+    /// <summary>능력을 바로 얻음 (카드를 고른 것처럼)</summary>
+    static void Gain(AbilityId id, int level) => Abilities.Apply(new AbilityCard(AbilityCardKind.Level, id, level));
+    /// <summary>아무 능력도 없는 상태로 (지금 든 총의 계열은 그대로 셈)</summary>
+    static void ForgetAbilities()
+    {
+        Abilities.BeginRun();
+        Abilities.SetGun(Find<PlayerShooting>().Weapon);
+    }
+    static void Evolve(AbilityId id) => Abilities.Apply(new AbilityCard(AbilityCardKind.Evolve, id, 1));
+
+    /// <summary>나온 적 = 쓰러뜨린 적 + 살아 있는 적. 어긋나면 보스 웨이브가 보스를 두고 끝나거나 영영 안 끝남</summary>
+    static void CheckEnemyCount()
+    {
+        int made = Find<EnemySpawner2D>().SpawnedCount, alive = Enemy.AliveCount;
+        int killed = (int)typeof(GameManager).GetField("killedEnemies", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(GameManager.instance);
+        if (made > GameManager.instance.totalEnemies || made != killed + alive)
+            throw new Exception($"enemy count is off in wave {Endless.Wave}: total {GameManager.instance.totalEnemies}, made {made}, killed {killed}, alive {alive}");
+    }
+
     /// <summary>봇이 무한 모드를 죽지 않고 계속하며 웨이브마다 걸린 시간과 맞은 횟수를 잰다 (난이도 곡선 확인용)</summary>
     /// <remarks>
     /// PLAY_WEAPON: 그 무기로 시작 / PLAY_FROM: 그 웨이브부터 최고 등급 무기로 시작
-    /// PLAY_PICK: power·speed(한쪽만 강화), new(최고 등급 뒤에는 매번 새 무기로 바꿈), 없으면 번갈아 강화
+    /// PLAY_CARDS: smart(조합을 노림, 기본)·random / PLAY_MISS: 적에게서 벗어나 있는 시간의 비율 (0~1)
+    /// PLAY_BUILD: 처음부터 갖고 있을 능력들 (쉼표로, 모두 최고 레벨) / PLAY_PICK: power·speed(한쪽만 강화), new(최고 등급 뒤에는 매번 새 무기로 바꿈), 없으면 번갈아 강화
     /// </remarks>
     static List<Step> PlayEndlessScenario()
     {
@@ -2344,18 +2687,23 @@ public static class PlayTests
         {
             S("scene ready", 10f, () => Find<EndlessManager>() != null && Find<PlayerHealth>() != null),
             WaitGameplayStart(),
-            S("play endless", 400f, () =>
+            S("play endless", 500f, () =>
             {
                 PlayerController player = Find<PlayerController>();
                 if (player == null) return false;
                 if (Time.timeScale == 1f) Time.timeScale = PlaySpeed;
                 vars["most"] = Mathf.Max((int)vars["most"], EnemyBulletController2D.ActiveCount);
+                if (Find<PlayerHealth>().IsInvulnerable) vars["safe"] = (float)vars["safe"] + Time.deltaTime;
+                CheckEnemyCount();
+                bool shield = Find<Arsenal>().ShieldReady;
+                if ((bool)vars["shield"] && !shield) vars["blocked"] = (int)vars["blocked"] + 1;
+                vars["shield"] = shield;
                 if ((int)vars["wave"] != Endless.Wave)
                 {
                     PlayerShooting shooting = player.GetComponent<PlayerShooting>();
                     if (shooting.Mark == global::Weapons.MarkCount) vars["pick"] = picks == "new" ? 2 : picks == "power" ? 0 : picks == "speed" ? 1 : shooting.PowerBoost <= shooting.SpeedBoost ? 0 : 1;
-                    Log($"ENDLESS wave {vars["wave"]}: {Time.time - (float)vars["t1"]:F0}s, hits {vars["hits"]}, most bullets {vars["most"]}, left {Find<EndlessManager>().RemainingEnemies}, gun {shooting.Weapon} {shooting.Mark}/{shooting.WeaponLevel} x{shooting.BoostPower:F2}, score {ScoreKeeper.Score}, total {Time.time - (float)vars["t0"]:F0}s");
-                    vars["wave"] = Endless.Wave; vars["t1"] = Time.time; vars["hits"] = 0; vars["most"] = 0;
+                    Log($"ENDLESS w{vars["wave"]}: {Time.time - (float)vars["t1"]:F0}s hits {vars["hits"]}+{vars["blocked"]} safe {(float)vars["safe"] / Mathf.Max(0.1f, Time.time - (float)vars["t1"]):P0} bul {vars["most"]} left {Find<EndlessManager>().RemainingEnemies} {shooting.Weapon} {shooting.Mark}/{shooting.WeaponLevel} lv{Abilities.Level} {Owned()} | {DealtShare()}");
+                    vars["wave"] = Endless.Wave; vars["t1"] = Time.time; vars["hits"] = 0; vars["most"] = 0; vars["safe"] = 0f; vars["blocked"] = 0;
                     if (Endless.Wave % 4 == 0) TestCapture.Save($"endless_{Endless.Wave}");
                 }
                 // 하트는 마음대로 줄어들되 0이 되기 전에 되돌림: 실제로는 언제 끝났을지 함께 적음
@@ -2369,10 +2717,23 @@ public static class PlayTests
                 return true;
             }, () =>
             {
+                vars["safe"] = 0f; vars["blocked"] = 0; vars["shield"] = false;
+                vars["cards"] = Environment.GetEnvironmentVariable("PLAY_CARDS") ?? "smart";
+                string missing = Environment.GetEnvironmentVariable("PLAY_MISS");
+                if (!string.IsNullOrEmpty(missing)) { vars["miss"] = float.Parse(missing, System.Globalization.CultureInfo.InvariantCulture); vars["missUntil"] = 0f; vars["missBy"] = 0f; }
                 vars["pick"] = 1; vars["hits"] = 0; vars["most"] = 0; vars["wave"] = 1; vars["t0"] = vars["t1"] = Time.time; vars["special"] = 0f;
                 DodgeBot.Reset();
                 string gun = Environment.GetEnvironmentVariable("PLAY_WEAPON");
                 if (!string.IsNullOrEmpty(gun)) Find<PlayerShooting>().SetWeapon(Enum.Parse<WeaponType>(gun), from > 15 ? global::Weapons.MarkCount : 1);
+                string build = Environment.GetEnvironmentVariable("PLAY_BUILD");
+                if (!string.IsNullOrEmpty(build))
+                    foreach (string one in build.Split(','))
+                    {
+                        AbilityId id = Enum.Parse<AbilityId>(one);
+                        Gain(id, Abilities.MaxLevel);
+                        if (Abilities.CanEvolve(id)) Evolve(id);
+                    }
+                else if (from > 1) SkipCards(from);
                 if (from > 1) { Endless.SetWave(from - 1); vars["wave"] = from - 1; Find<PlayerShooting>().UpgradeWeapon(); }
                 Find<PlayerHealth>().Damaged += _ => vars["hits"] = (int)vars["hits"] + 1;
                 MakePlayerTough();

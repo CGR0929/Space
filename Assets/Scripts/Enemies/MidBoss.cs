@@ -31,6 +31,8 @@ public class MidBoss : Enemy, ILaserResistant
 
     public override bool IsEntering => state == State.Enter;
     protected override bool Shielded => state != State.Fight;
+    protected override bool CanFreeze => false;
+    protected override float AcidShare => 0.15f;
     public bool TakesLaser => IsAlive && !Shielded;
     public float HealthRatio => Mathf.Clamp01(CurrentHealth / maxHealth);
 

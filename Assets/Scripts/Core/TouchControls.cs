@@ -41,14 +41,16 @@ public class TouchControls : MonoBehaviour
     // 화면에 닿아 있는 손가락들 (먼저 닿은 순서)
     private static readonly List<Finger> fingers = new List<Finger>();
     private static readonly List<int> touching = new List<int>();
-    private static int lastEnded;
+    // 자리마다 이미 처리한 "뗌"의 시작 시각. 뗀 손가락의 기록은 그 자리에 새 손가락이 올 때까지 계속 남아 있어서,
+    // 하나만 기억하면 다른 손가락을 뗄 때 예전에 뗀 버튼 누름을 새로 누른 것으로 잘못 본다
+    private static double[] ended = Array.Empty<double>();
     private static Vector2 screenSize;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
         fingers.Clear();
-        lastEnded = 0;
+        ended = Array.Empty<double>();
         ActiveChanged = null;
         Active = Application.isMobilePlatform;
         ClearFrame();
@@ -61,7 +63,7 @@ public class TouchControls : MonoBehaviour
     /// <summary>기체를 조종하는 중인지 (필살기·일시정지 버튼은 이때만 눌림)</summary>
     private static bool Playing =>
         Time.timeScale > 0f && !PauseManager.IsPaused && !GameFlow.InCutscene && !ScreenFader.IsBusy &&
-        !GameOverManager.IsShowing && !ClearUIManager.IsShowing && WeaponSelect.Current == null;
+        !GameOverManager.IsShowing && !ClearUIManager.IsShowing && WeaponSelect.Current == null && AbilitySelect.Current == null;
 
     private static void ClearFrame()
     {
@@ -91,7 +93,8 @@ public class TouchControls : MonoBehaviour
         else
         {
             touching.Clear();
-            foreach (TouchControl touch in screen.touches) Read(touch);
+            if (ended.Length != screen.touches.Count) ended = new double[screen.touches.Count];
+            for (int slot = 0; slot < ended.Length; slot++) Read(screen.touches[slot], slot);
             // 떼자마자 다시 대면 뗀 신호를 볼 새 없이 새 손가락으로 바뀌므로, 화면에 없는 손가락은 지움
             for (int i = fingers.Count - 1; i >= 0; i--)
                 if (!touching.Contains(fingers[i].id)) fingers.RemoveAt(i);
@@ -103,7 +106,7 @@ public class TouchControls : MonoBehaviour
         FocusHeld = free > 1;
     }
 
-    private static void Read(TouchControl touch)
+    private static void Read(TouchControl touch, int slot)
     {
         TouchPhase phase = touch.phase.ReadValue();
         if (phase == TouchPhase.None) return;
@@ -114,10 +117,12 @@ public class TouchControls : MonoBehaviour
 
         if (phase == TouchPhase.Ended || phase == TouchPhase.Canceled)
         {
+            double began = touch.startTime.ReadValue();
+            bool handled = ended[slot] == began;
+            ended[slot] = began;
+            if (index >= 0) fingers.RemoveAt(index);
             // 한 프레임 안에 눌렀다 뗀 손가락도 놓치지 않음
-            if (index < 0 && id != lastEnded && phase == TouchPhase.Ended) Press(position);
-            else if (index >= 0) fingers.RemoveAt(index);
-            lastEnded = id;
+            else if (!handled && phase == TouchPhase.Ended) Press(position);
             return;
         }
 

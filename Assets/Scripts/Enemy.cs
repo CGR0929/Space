@@ -86,6 +86,8 @@ public class Enemy : MonoBehaviour, IDamageable
 
     /// <summary>지금 화면에 살아 있는 적의 수 (스포너가 한꺼번에 몰리지 않게 조절)</summary>
     public static int AliveCount => active.Count;
+    /// <summary>나와 있는 적들 (보조 무기가 표적을 고를 때)</summary>
+    public static IReadOnlyList<Enemy> All => active;
     private static readonly List<Enemy> active = new List<Enemy>();
 
     // 이보다 아래(플레이 영역 비율)에서는 쏘지 않음
@@ -106,6 +108,25 @@ public class Enemy : MonoBehaviour, IDamageable
     private float speedRef;
     private float bobPhase;
     private float kick;
+    private float xp;               // 쓰러뜨리면 얻는 경험치 (무한 모드)
+    private float frozenUntil;
+    private float acid, acidUntil, nextAcid;
+
+    // 부식은 이 간격으로 깎고, 마지막으로 맞은 뒤 이만큼 이어짐 (초)
+    private const float AcidStep = 0.5f, AcidTime = 2.5f;
+    // 한 마리가 주는 가장 많은 경험치 (중간 보스)
+    private const float MaxXp = 60f;
+
+    /// <summary>보조 무기가 맞았는지 재는 몸집 (월드 단위)</summary>
+    public float Radius { get; private set; } = 0.5f;
+    public float Health => currentHealth;
+    /// <summary>보조 무기가 노릴 수 있는지: 살아 있고, 화면 안이고, 피해를 받음</summary>
+    public bool Targetable => IsAlive && !Shielded && !Playfield.IsOutside(transform.position, 0f);
+    /// <summary>얼어붙어 움직이지도 쏘지도 못하는지</summary>
+    public bool IsFrozen => Time.time < frozenUntil;
+    /// <summary>얼릴 수 있는지와 부식에 걸리는 정도 (중간 보스는 얼지 않고 덜 부식됨)</summary>
+    protected virtual bool CanFreeze => true;
+    protected virtual float AcidShare => 1f;
 
     private void OnEnable() => active.Add(this);
     private void OnDisable() => active.Remove(this);
@@ -131,11 +152,13 @@ public class Enemy : MonoBehaviour, IDamageable
     protected virtual void Start()
     {
         DifficultySettings difficulty = Difficulty.Settings;
+        xp = Mathf.Min(maxHealth, MaxXp);   // 웨이브만큼 단단해지기 전의 체력
         maxHealth = Difficulty.Scale(maxHealth, difficulty.enemyHealth);
         moveSpeed *= difficulty.enemyMove;
         fireRate *= difficulty.fireInterval;
 
         currentHealth = maxHealth;
+        if (TryGetComponent(out Collider2D hull)) Radius = Mathf.Max(0.3f, (hull.bounds.extents.x + hull.bounds.extents.y) * 0.5f);
         fireTimer = fireRate * Random.Range(0.05f, 0.4f);
 
         float targetY = Mathf.Lerp(Playfield.Bottom, Playfield.Top, Random.Range(patrolHeight.x, patrolHeight.y));
@@ -150,7 +173,9 @@ public class Enemy : MonoBehaviour, IDamageable
     {
         if (!IsAlive) return;
         kick = Mathf.MoveTowards(kick, 0f, 1.5f * Time.deltaTime);
-        Tick();
+        if (acid > 0f && Time.time >= nextAcid) Corrode();
+        if (!IsAlive) return;
+        if (!IsFrozen) Tick();
         if (contactRadius > 0f) CheckContact();
     }
 
@@ -291,12 +316,39 @@ public class Enemy : MonoBehaviour, IDamageable
     protected Vector2 MuzzlePosition =>
         firePoints != null && firePoints.Length == 1 && firePoints[0] != null ? firePoints[0].position : transform.position;
 
+    /// <summary>얼림 (중간 보스는 얼지 않음). 얼었으면 true</summary>
+    public bool Freeze(float seconds)
+    {
+        if (!CanFreeze || !IsAlive || IsEntering) return false;
+        bool fresh = !IsFrozen;
+        frozenUntil = Mathf.Max(frozenUntil, Time.time + seconds);
+        return fresh;
+    }
+
+    /// <summary>부식시킴: 잠시 동안 1초마다 최대 체력의 rate만큼 깎임</summary>
+    public void Corrode(float rate)
+    {
+        if (acid <= 0f) nextAcid = Time.time + AcidStep;
+        acid = rate * AcidShare;
+        acidUntil = Time.time + AcidTime;
+    }
+
+    private void Corrode()
+    {
+        nextAcid += AcidStep;
+        if (Time.time > acidUntil) { acid = 0f; return; }
+        float damage = maxHealth * acid * AcidStep;
+        if (!Shielded) Abilities.Dealt[(int)AbilityId.Acid] += Mathf.Min(damage, currentHealth);
+        Effects.Impact(transform.position + (Vector3)(Random.insideUnitCircle * (Radius * 0.7f)), new Color(0.55f, 1f, 0.25f));
+        TakeDamage(damage);
+    }
+
     public void TakeDamage(float damage)
     {
         if (!IsAlive || Shielded) return;
 
         currentHealth -= damage;
-        kick = hitKick;
+        kick = Mathf.Max(kick, hitKick * Mathf.Clamp01(damage / 1.5f));   // 조금씩 자주 깎이는 피해에는 덜 밀림
         Damaged?.Invoke(damage);
         if (currentHealth <= 0) Die();
     }
@@ -317,6 +369,7 @@ public class Enemy : MonoBehaviour, IDamageable
         if (dropItem != null) Instantiate(dropItem, Playfield.Clamp(position, Vector2.one * 0.8f), Quaternion.identity);
 
         ScoreKeeper.AddKill(scoreValue, position);
+        Abilities.AddXp(xp);
         ScoreGem.Burst(position, gems);
 
         Remove();

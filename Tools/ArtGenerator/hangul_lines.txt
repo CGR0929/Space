@@ -93,3 +93,69 @@ graderetry|12|다시 시작하지 않고 깨면 감점이 없어요
 gradeperfect|12|더 바랄 것 없는 완벽한 비행이에요
 boostpower|12|한 발 한 발이 더 강해진다
 boostspeed|12|더 빠르게 쏟아붓는다
+abDrone1|12|가까운 적을 조준해
+abDrone2|12|쏘는 호위 드론
+abSaw1|12|벽에 튕기며 날아가
+abSaw2|12|적을 갈아 버린다
+abBoomerang1|12|던지면 돌아오면서
+abBoomerang2|12|한 번 더 맞힌다
+abRocket1|12|튼튼한 적을 쫓아가
+abRocket2|12|크게 폭발한다
+abMeteor1|12|적의 머리 위로
+abMeteor2|12|운석을 떨어뜨린다
+abMine1|12|적이 다니는 길목에
+abMine2|12|기뢰를 띄워 둔다
+abThunder1|12|한 적을 때린 번개가
+abThunder2|12|옆의 적으로 이어진다
+abBeam1|12|위성이 쏜 광선이
+abBeam2|12|강한 적을 따라간다
+abFrost1|12|차가운 파동이 퍼져
+abFrost2|12|적을 얼려 멈춘다
+abPower1|12|모든 무기의
+abPower2|12|공격력이 오른다
+abRapid1|12|모든 무기의
+abRapid2|12|공격 속도가 오른다
+abMulti1|12|총알이 더 나가고
+abMulti2|12|보조 무기도 늘어난다
+abPierce1|12|총알이 적을 뚫고
+abPierce2|12|뒤의 적까지 맞힌다
+abSplit1|12|총알이 맞으면
+abSplit2|12|파편이 적을 쫓는다
+abCrit1|12|가끔 두 배가 넘는
+abCrit2|12|치명타가 터진다
+abAcid1|12|맞은 적의 체력이
+abAcid2|12|비율로 녹아내린다
+abShield1|12|탄을 한 번 막고
+abShield2|12|잠시 뒤 다시 찬다
+abMagnet1|12|코인을 멀리서 끌고
+abMagnet2|12|경험치도 더 받는다
+abHeart1|12|잃은 하트를
+abHeart2|12|하나 되찾는다
+abCharge1|12|필살기를 지금 바로
+abCharge2|12|가득 채운다
+abOverload1|12|모든 무기의 피해가
+abOverload2|12|계속 쌓인다
+abOverclock1|12|모든 무기의 속도가
+abOverclock2|12|계속 쌓인다
+abBounty1|12|웨이브만큼
+abBounty2|12|점수를 받는다
+evDrone1|12|드론 편대가 함께
+evDrone2|12|집중 사격한다
+evSaw1|12|불타는 톱날이
+evSaw2|12|적의 탄까지 지운다
+evBoomerang1|12|커다란 날이 지나며
+evBoomerang2|12|적을 계속 벤다
+evRocket1|12|터질 때마다 파편이
+evRocket2|12|다른 적을 쫓는다
+evMeteor1|12|거대한 운석이
+evMeteor2|12|비처럼 쏟아진다
+evMine1|12|화면 가득
+evMine2|12|기뢰밭을 깐다
+evThunder1|12|벼락이 화면의 적을
+evThunder2|12|모두 잇는다
+evBeam1|12|굵고 긴 광선이
+evBeam2|12|적을 태워 버린다
+evFrost1|12|모든 적을 얼리고
+evFrost2|12|가까운 탄도 지운다
+abTipSet|12|같은 계열의 무기를 모으면 그 계열의 피해가 커져요
+abTipEvolve|12|무기를 끝까지 키우고 짝이 되는 능력을 얻으면 진화해요

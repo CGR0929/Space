@@ -52,6 +52,7 @@ public class EndlessManager : GameManager
     private readonly List<EnemyWave> groups = new List<EnemyWave>();
     private EnemySpawner2D spawner;
     private Foe lastFoe;
+    private Arsenal arsenal;
 
     /// <summary>보스를 넘기고 다음 우주로 가는 중인지 (테스트용)</summary>
     public bool Travelling { get; private set; }
@@ -65,12 +66,14 @@ public class EndlessManager : GameManager
     protected override void Start()
     {
         spawner = FindAnyObjectByType<EnemySpawner2D>();
+        spawner.Play(System.Array.Empty<EnemyWave>(), 0);   // 씬에 적힌 무리는 쓰지 않음 (첫 웨이브 전에 하나라도 나오면 적 수가 어긋남)
         base.Start();
         totalEnemies = 0;
         UpdateEnemyCountUI();
         ShowWave();
         SetSky(0);
         foreach (Foe foe in foes) EnemySpawner2D.Prewarm(foe.prefab);
+        arsenal = player.gameObject.AddComponent<Arsenal>();
         StartCoroutine(Run());
     }
 
@@ -189,6 +192,8 @@ public class EndlessManager : GameManager
         yield return new WaitForSeconds(selectDelay);
 
         yield return WeaponSelect.Choose(player.GetComponent<PlayerShooting>());
+        Abilities.AddReroll();
+        yield return arsenal.Reward();
 
         PlayerFlight flight = player.GetComponent<PlayerFlight>();
         yield return flight.FlyOut();

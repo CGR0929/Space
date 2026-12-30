@@ -1,8 +1,11 @@
 """무한 모드 순위표 API (Vercel Python 함수, 표준 라이브러리만 사용).
 
-  GET  /api/endless?id=KIM      상위 순위와 KIM의 순위
-  GET  /api/endless?check=KIM   이미 순위에 있는 아이디인지
-  POST /api/endless             {"id": "KIM", "score": 12340, "wave": 7}
+  GET  /api/endless?season=2&id=KIM   상위 순위와 KIM의 순위
+  GET  /api/endless?check=KIM         이미 순위에 있는 아이디인지 (모든 시즌)
+  POST /api/endless                   {"id": "KIM", "score": 12340, "wave": 7, "season": 2}
+
+규칙이 크게 바뀌면 시즌을 올려 순위표를 새로 시작한다. 지난 시즌의 기록은 지우지 않고 그대로 두며,
+season이 없는 요청(예전 버전의 게임)은 1시즌을 쓴다.
 
 점수는 Upstash Redis(REST)에 저장하고, 아이디마다 가장 높은 점수와 그때의 웨이브만 남긴다.
 저장소 주소와 비밀번호는 Vercel에서 Redis를 프로젝트에 연결하면 환경 변수로 들어온다. 코드에는 적지 않는다.
@@ -21,8 +24,8 @@ MAX_WAVE = 999
 PER_WAVE = 60_000        # 웨이브 하나에서 얻을 수 있는 점수보다 넉넉하게. 이보다 많으면 정상 플레이가 아니므로 받지 않음
 MAX_POSTS = 40           # 한 곳에서 10분 동안 올릴 수 있는 횟수
 PREFIX = 'space:v1:'
-BOARD = PREFIX + 'endless'
-WAVES = BOARD + ':wave'
+# 시즌마다 점수를 적는 곳. 2시즌: 능력 카드와 보조 무기가 생긴 뒤
+BOARDS = {1: PREFIX + 'endless', 2: PREFIX + 'endless:s2'}
 
 
 class NotReady(Exception):
@@ -56,32 +59,45 @@ def clean_id(value):
     return value
 
 
+def board_of(season):
+    """시즌 번호 → 점수를 적는 곳"""
+    try:
+        return BOARDS[int(season)]
+    except (KeyError, TypeError, ValueError):
+        raise BadRequest('bad season')
+
+
+def waves_of(board):
+    return board + ':wave'
+
+
 def entry(player, score, wave):
     return {'id': player, 'score': int(float(score)), 'wave': int(wave or 0)}
 
 
-def standing(player):
+def standing(board, player):
     """그 아이디의 점수와 순위 (점수가 같으면 같은 순위). 기록이 없으면 None"""
-    score, total = redis(['ZSCORE', BOARD, player], ['ZCARD', BOARD])
+    score, total = redis(['ZSCORE', board, player], ['ZCARD', board])
     if score is None:
         return None, total
-    above, wave = redis(['ZCOUNT', BOARD, f'({score}', '+inf'], ['HGET', WAVES, player])
+    above, wave = redis(['ZCOUNT', board, f'({score}', '+inf'], ['HGET', waves_of(board), player])
     return dict(entry(player, score, wave), place=above + 1), total
 
 
-def ranking(player):
-    flat, = redis(['ZREVRANGE', BOARD, 0, TOP - 1, 'WITHSCORES'])
+def ranking(board, player):
+    flat, = redis(['ZREVRANGE', board, 0, TOP - 1, 'WITHSCORES'])
     ids, scores = flat[::2], flat[1::2]
-    waves = redis(['HMGET', WAVES, *ids])[0] if ids else []
+    waves = redis(['HMGET', waves_of(board), *ids])[0] if ids else []
     top = [entry(*row) for row in zip(ids, scores, waves)]
     for k, e in enumerate(top):
         e['place'] = top[k - 1]['place'] if k and top[k - 1]['score'] == e['score'] else k + 1
-    me, total = standing(player) if player else (None, redis(['ZCARD', BOARD])[0])
+    me, total = standing(board, player) if player else (None, redis(['ZCARD', board])[0])
     return {'top': top, 'me': me, 'total': total}
 
 
 def submit(data, address):
     player, score, wave = clean_id(data.get('id')), data.get('score'), data.get('wave')
+    board = board_of(data.get('season', 1))
     if type(wave) is not int or not 1 <= wave <= MAX_WAVE:
         raise BadRequest('bad wave')
     if type(score) is not int or not 0 < score <= PER_WAVE * wave:
@@ -92,10 +108,10 @@ def submit(data, address):
     if count > MAX_POSTS:
         return 429, {'error': 'too many'}
 
-    changed, = redis(['ZADD', BOARD, 'GT', 'CH', score, player])
+    changed, = redis(['ZADD', board, 'GT', 'CH', score, player])
     if changed:
-        redis(['HSET', WAVES, player, wave])
-    me, total = standing(player)
+        redis(['HSET', waves_of(board), player, wave])
+    me, total = standing(board, player)
     return 200, {'me': me, 'total': total, 'improved': bool(changed)}
 
 
@@ -134,10 +150,10 @@ class handler(BaseHTTPRequestHandler):
         def work():
             if 'check' in query:
                 player = clean_id(query['check'])
-                found, = redis(['ZSCORE', BOARD, player])
-                return 200, {'id': player, 'taken': found is not None}
+                found = redis(*(['ZSCORE', board, player] for board in BOARDS.values()))
+                return 200, {'id': player, 'taken': any(score is not None for score in found)}
             player = clean_id(query['id']) if query.get('id') else None
-            return 200, ranking(player)
+            return 200, ranking(board_of(query.get('season', 1)), player)
         self.answer(work)
 
     def do_POST(self):

@@ -14,6 +14,7 @@ import uuid
 import ships
 import items
 import ui
+import abilities
 import scenes
 import font
 from pixart import hx
@@ -257,6 +258,32 @@ def do_mobile():
     smooth('UI/SkipButton.png', ui.button('SKIP', 92, 30), 'Button/START.png')
 
 
+def do_abilities():
+    """무한 모드의 능력 카드와 보조 무기"""
+    base, evolved = abilities.icons()
+    keys = ['Drone', 'Saw', 'Boomerang', 'Rocket', 'Meteor', 'Mine', 'Thunder', 'Beam', 'Frost',
+            'Power', 'Rapid', 'Multi', 'Pierce', 'Split', 'Crit', 'Acid', 'Shield', 'Magnet',
+            'Heart', 'Charge', 'Overload', 'Overclock', 'Bounty']
+    for k, icon in zip(keys, base):
+        smooth(f'Ability/Icon{k}.png', icon, 'Button/START.png')
+        smooth(f'Ability/Text{k}.png', ui.message(f'ab{k}1', f'ab{k}2'), 'Button/START.png')
+    for k, icon in zip(keys, evolved):
+        smooth(f'Ability/Icon{k}Evo.png', icon, 'Button/START.png')
+        smooth(f'Ability/Text{k}Evo.png', ui.message(f'ev{k}1', f'ev{k}2'), 'Button/START.png')
+    for i, k in enumerate(('Blue', 'Violet', 'Gold', 'Evolve')):
+        smooth(f'Ability/Card{k}.png', abilities.card_frame(i), 'Button/START.png')
+        smooth(f'Ability/Card{k}Wide.png', abilities.card_frame(i, True), 'Button/START.png')
+    for k in ('Set', 'Evolve'):
+        smooth(f'Ability/Tip{k}.png', ui.message(f'abTip{k}'), 'Button/START.png')
+    smooth('Ability/Slot.png', abilities.slot(), 'Button/START.png')
+    smooth('Ability/Pip.png', abilities.pip(), 'Button/START.png')
+    smooth('Ability/TitleLevel.png', ui.round_text('LEVEL UP!', 3, font.ICE), 'Button/START.png')
+    smooth('Ability/TitleReward.png', ui.round_text('BOSS REWARD', 3, font.FLAME), 'Button/START.png')
+    for k, cv in abilities.world_art().items():
+        new_meta(SPR + f'Ability/Shot{k}.png', SPR + 'FX/OrbViolet.png')
+        world(f'Ability/Shot{k}.png', cv, 1)
+
+
 def do_maps():
     cv = ui.scroll_map()
     p = SPR + 'Back/Map.png'
@@ -287,6 +314,6 @@ def do_story():
 
 
 if __name__ == '__main__':
-    todo = sys.argv[1:] or ['ships', 'items', 'ui', 'panels', 'mobile', 'maps', 'story']
+    todo = sys.argv[1:] or ['ships', 'items', 'ui', 'panels', 'mobile', 'abilities', 'maps', 'story']
     for k in todo:
         globals()['do_' + k]()

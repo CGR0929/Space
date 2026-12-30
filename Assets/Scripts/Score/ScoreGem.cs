@@ -116,7 +116,7 @@ public class ScoreGem : MonoBehaviour
         PlayerHealth player = PlayerHealth.Current;
         Vector2 position = transform.position;
 
-        if (player != null && !homing && (ItemLine.Collecting || Near(player, position, magnetRange))) homing = true;
+        if (player != null && !homing && (ItemLine.Collecting || Near(player, position, magnetRange * Abilities.MagnetReach))) homing = true;
 
         if (wait > 0f || !homing || player == null)
         {
