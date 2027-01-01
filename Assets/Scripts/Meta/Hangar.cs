@@ -84,9 +84,21 @@ public static class Hangar
         UpgradeId.Firepower => $"+{FirepowerStep * level * 100f:F0}%",
         UpgradeId.Armor => $"+{ArmorStep * level:0.0}s",
         UpgradeId.Magnet => $"+{MagnetStep * level * 100f:F0}%",
-        UpgradeId.Charge => level == 0 ? "0%" : $"-{ChargeStep * level * 100f:F0}%",
+        // 작은 글씨에서는 빼기 표시가 잘 안 보여서, 남는 비용을 그대로 적음
+        UpgradeId.Charge => $"{(1f - ChargeStep * level) * 100f:F0}%",
         UpgradeId.Supply => $"+{SupplyStep * level * 100f:F0}%",
         _ => $"+{SalvageStep * level * 100f:F0}%",
+    };
+
+    /// <summary>무엇이 좋아지는지 (좁은 폰 화면용 짧은 말)</summary>
+    public static string ShortEffectOf(UpgradeId id) => id switch
+    {
+        UpgradeId.Firepower => "DMG",
+        UpgradeId.Armor => "SAFE",
+        UpgradeId.Magnet => "RANGE",
+        UpgradeId.Charge => "COST",
+        UpgradeId.Supply => "DROPS",
+        _ => "CREDITS",
     };
 
     /// <summary>무엇이 좋아지는지</summary>

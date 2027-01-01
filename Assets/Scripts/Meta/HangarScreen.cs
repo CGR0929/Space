@@ -57,7 +57,8 @@ public class HangarScreen : OverlayScreen
     public int ViewedMedal { get; private set; } = -1;
     public bool ShowingMedals => medalPage.activeSelf;
 
-    private float barWidth;
+    private float barWidth, valueSize;
+    private bool portrait;
     private GameObject lastSelected;
     private Vector2 shipHome;
 
@@ -71,6 +72,7 @@ public class HangarScreen : OverlayScreen
         base.Awake();
         Current = this;
         barWidth = medalBar.sizeDelta.x;
+        valueSize = cells[0].value.fontSize;
         shipHome = shipImage.rectTransform.anchoredPosition;
 
         backButton.onClick.AddListener(Close);
@@ -110,6 +112,7 @@ public class HangarScreen : OverlayScreen
         // 살 수 없는 기체는 어둡게, 보고 있는 기체는 천천히 떠 있음
         shipImage.rectTransform.anchoredPosition = shipHome + Vector2.up * (Mathf.Sin(Time.unscaledTime * 2.2f) * 14f);
         if (ShowingMedals) FollowSelection();
+        if (portrait != Playfield.IsPortrait) Refresh();
         if (OnTop && GameInput.BackPressed) Close();
     }
 
@@ -216,16 +219,20 @@ public class HangarScreen : OverlayScreen
         shipAction.text = inUse ? "IN USE" : owned ? "SELECT" : $"BUY  {price}";
         shipAction.color = inUse ? Done : owned ? Color.white : Career.Credits >= price ? Afford : Short;
 
+        // 폰의 세로 화면은 칸이 좁아서, 말을 줄이고 글자를 키움
+        portrait = Playfield.IsPortrait;
         for (int i = 0; i < cells.Length; i++)
         {
             UpgradeCell cell = cells[i];
             var id = (UpgradeId)i;
             int level = Hangar.LevelOf(id), cost = Hangar.CostOf(id);
+            string effect = portrait ? Hangar.ShortEffectOf(id) : Hangar.EffectOf(id);
+            cell.value.fontSize = valueSize * (portrait ? 1.28f : 1f);
             cell.icon.sprite = art.upgrades[i];
             cell.name.text = Hangar.NameOf(id);
             cell.value.text = cost < 0
-                ? $"{Hangar.EffectOf(id)} <color=#8FE8FF>{Hangar.ValueText(id, level)}</color>"
-                : $"{Hangar.EffectOf(id)} {Hangar.ValueText(id, level)} > <color=#FFE27A>{Hangar.ValueText(id, level + 1)}</color>";
+                ? $"{effect} <color=#8FE8FF>{Hangar.ValueText(id, level)}</color>"
+                : $"{effect} {Hangar.ValueText(id, level)} > <color=#FFE27A>{Hangar.ValueText(id, level + 1)}</color>";
             cell.cost.text = cost < 0 ? "MAX" : cost.ToString();
             cell.cost.color = cost < 0 ? Done : Career.Credits >= cost ? Afford : Short;
             for (int p = 0; p < cell.pips.Length; p++) cell.pips[p].color = p < level ? Lit : Unlit;
