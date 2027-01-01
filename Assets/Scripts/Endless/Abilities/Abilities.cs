@@ -174,6 +174,17 @@ public static class Abilities
     public static int LevelOf(AbilityId id) => Endless.Active ? levels[(int)id] : 0;
     public static bool Has(AbilityId id) => LevelOf(id) > 0;
     public static bool IsEvolved(AbilityId id) => Endless.Active && evolved[(int)id];
+    /// <summary>이번 판에서 진화시킨 보조 무기 수</summary>
+    public static int EvolvedCount
+    {
+        get
+        {
+            int n = 0;
+            foreach (bool e in evolved)
+                if (e) n++;
+            return n;
+        }
+    }
     /// <summary>화면에 적을 이름 (진화했으면 진화한 이름)</summary>
     public static string LabelOf(AbilityId id) => IsEvolved(id) ? Get(id).evolvedLabel : Get(id).label;
 
@@ -267,10 +278,10 @@ public static class Abilities
     private static float Now(AbilityId id) => Has(id) ? At(id, LevelOf(id)) : 0f;
 
     /// <summary>모든 무기의 피해 배율 (계열 제외)</summary>
-    public static float DamagePower => (1f + Now(AbilityId.Power)) * (1f + (Endless.Active ? overload : 0f))
+    public static float DamagePower => Hangar.Damage * (1f + Now(AbilityId.Power)) * (1f + (Endless.Active ? overload : 0f))
         * (1f + Now(AbilityId.Nerve) * Arsenal.NerveRatio) * (1f + Now(AbilityId.Berserk) * Arsenal.LostHearts);
     /// <summary>모든 무기의 공격 속도 배율</summary>
-    public static float Haste => (1f + Now(AbilityId.Rapid)) * (1f + (Endless.Active ? overclock : 0f)) * (Arsenal.IsMoving ? 1f + Now(AbilityId.Drift) : 1f);
+    public static float Haste => Hangar.FireRate * (1f + Now(AbilityId.Rapid)) * (1f + (Endless.Active ? overclock : 0f)) * (Arsenal.IsMoving ? 1f + Now(AbilityId.Drift) : 1f);
     /// <summary>그 계열 무기의 피해 배율</summary>
     public static float PowerOf(AbilityFamily family) => DamagePower * (1f + SetBonus(FamilyCount(family)));
 
@@ -295,7 +306,7 @@ public static class Abilities
     public static float ShieldTime => Now(AbilityId.Shield);
 
     /// <summary>코인과 아이템을 끌어당기는 거리의 배율</summary>
-    public static float MagnetReach => 1f + Now(AbilityId.Magnet);
+    public static float MagnetReach => Hangar.Magnet * (1f + Now(AbilityId.Magnet));
 
     /// <summary>쓰러진 적이 터지는 피해 (그 적의 최대 체력의 비율)</summary>
     public static float ChainShare => Now(AbilityId.Chain);
@@ -410,7 +421,11 @@ public static class Abilities
         switch (card.kind)
         {
             case AbilityCardKind.Level: Raise(card.id, card.gain); break;
-            case AbilityCardKind.Evolve: evolved[(int)card.id] = true; break;
+            case AbilityCardKind.Evolve:
+                evolved[(int)card.id] = true;
+                Career.Add(CareerStat.Evolutions);
+                Career.Raise(CareerStat.BestEvolved, EvolvedCount);
+                break;
             case AbilityCardKind.Overload: overload += OverloadStep * card.gain; break;
             case AbilityCardKind.Overclock: overclock += OverclockStep * card.gain; break;
         }

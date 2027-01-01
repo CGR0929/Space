@@ -1,7 +1,7 @@
 """게임 그림 전체를 다시 그려 Assets/Sprites 에 내보낸다.
 
     python build.py            전부
-    python build.py ships ui   일부 (ships items ui panels mobile abilities maps story web)
+    python build.py ships ui   일부 (ships items ui panels mobile abilities hangar maps story web)
 
 · 게임 속 물체는 1 월드 유닛 = 45도트, ×4 확대본(회전해도 도트가 뭉개지지 않게 밉맵 사용)
 · 화면 UI는 1도트 = 캔버스 4픽셀(2560×1440 기준), 원래 크기 그대로 + Point 필터
@@ -123,6 +123,10 @@ def do_ships():
                        ('MidBoss1', 'scarlet'), ('MidBoss2', 'violet'), ('MidBoss3', 'golden')):
         new_meta(SPR + f'InGame/{name}.png', SPR + 'InGame/Enemy1.png')
         world(f'InGame/{name}.png', center_crop(ships.sprite(ship, 1).rot_ccw()), .2)
+    # 격납고에서 고르는 기체 (주인공과 같은 크기)
+    for name in ('Striker', 'Guardian', 'Phantom'):
+        new_meta(SPR + f'InGame/Ship{name}.png', SPR + 'InGame/Player.png')
+        world(f'InGame/Ship{name}.png', center_crop(ships.sprite(name.lower(), .75).rot_cw()), .3124315)
 
 
 def do_items():
@@ -289,6 +293,27 @@ def do_abilities():
         world(f'Ability/Shot{k}.png', cv, 1)
 
 
+def do_hangar():
+    """격납고: 메뉴 버튼, 바탕, 크레딧과 메달"""
+    smooth('Button/HANGAR.png', ui.button('HANGAR', 148), 'Button/START.png')
+    smooth('Button/MEDALS.png', ui.button('MEDALS', 148), 'Button/START.png')
+    flat('Back/Hangar.png', ui.panel('HANGAR', 283, size=4, ty=20, meteors=2, star=(600, 60)), 'Back/Paused.png')
+    smooth('UI/TitleHangar.png', ui.round_text('HANGAR', 6), 'Button/START.png')
+    smooth('UI/Credit.png', items.coin(23), 'Button/START.png')
+    smooth('UI/Arrow.png', items.arrow(), 'Button/START.png')
+    for i, k in enumerate(('Locked', 'Bronze', 'Silver', 'Gold')):
+        smooth(f'UI/Medal{k}.png', items.medal(i), 'Button/START.png')
+    # 메인 메뉴에서 반짝이는 별과 별똥별 (MenuAmbience)
+    import space
+    from pixart import Canvas
+    twinkle = Canvas(17, 17)
+    space.sparkle(twinkle, 8, 8, 7, space.STAR_WARM)
+    smooth('UI/Twinkle.png', twinkle, 'Button/START.png')
+    streak = Canvas(44, 26)
+    space.meteor(streak, 1, 23, 40)
+    smooth('UI/Meteor.png', streak, 'Button/START.png')
+
+
 def do_maps():
     cv = ui.scroll_map()
     p = SPR + 'Back/Map.png'
@@ -334,6 +359,6 @@ def do_web():
 
 
 if __name__ == '__main__':
-    todo = sys.argv[1:] or ['ships', 'items', 'ui', 'panels', 'mobile', 'abilities', 'maps', 'story', 'web']
+    todo = sys.argv[1:] or ['ships', 'items', 'ui', 'panels', 'mobile', 'abilities', 'hangar', 'maps', 'story', 'web']
     for k in todo:
         globals()['do_' + k]()

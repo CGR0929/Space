@@ -48,7 +48,9 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     /// <summary>앞으로 남은 무적 시간 (초)</summary>
     public float ShieldLeft => Mathf.Max(invincibleUntil, shieldUntil) - Time.time;
     /// <summary>무적 시간의 남은 비율 (1 → 0, 깜빡임 연출용)</summary>
-    public float InvincibleRatio => invincibleTime > 0f ? Mathf.Clamp01((invincibleUntil - Time.time) / invincibleTime) : 0f;
+    public float InvincibleRatio => SafeTime > 0f ? Mathf.Clamp01((invincibleUntil - Time.time) / SafeTime) : 0f;
+    /// <summary>격납고의 장갑 강화와 기체를 반영한 무적 시간</summary>
+    private float SafeTime => Hangar.SafeTime(invincibleTime);
 
     /// <summary>피격 직후이거나, 라운드 클리어·보스 처치 뒤 연출 중이라 피해를 받지 않는지</summary>
     public bool IsInvulnerable => IsHitPending || Time.time < invincibleUntil || Time.time < shieldUntil ||
@@ -84,6 +86,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
     {
         Count = MaxHearts;
         shooting = GetComponent<PlayerShooting>();
+        ShipLoadout.Apply(gameObject);
         HitRadius = TryGetComponent(out CircleCollider2D circle) ? circle.radius * transform.lossyScale.x : 0.1f;
     }
 
@@ -160,9 +163,9 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         if (!IsAlive || IsInvulnerable) return;
 
         // 무한 모드의 보호막이 대신 맞아 줌
-        if (Arsenal.AbsorbHit())
+        if (Arsenal.AbsorbHit() || ShipLoadout.AbsorbHit())
         {
-            invincibleUntil = Time.time + invincibleTime * 0.5f;
+            invincibleUntil = Time.time + SafeTime * 0.5f;
             return;
         }
 
@@ -188,7 +191,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
             return;
         }
 
-        invincibleUntil = Time.time + invincibleTime;
+        invincibleUntil = Time.time + SafeTime;
         // 촘촘한 탄막 속에서 연달아 맞지 않도록 화면의 탄을 지워 숨 돌릴 틈을 줌
         EnemyBulletController2D.DespawnAll(withEffect: true);
         PlayHitEffects();

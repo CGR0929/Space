@@ -87,6 +87,7 @@ public static class Endless
     public static void SetWave(int wave)
     {
         Wave = Mathf.Max(1, wave);
+        if (Active) Career.Raise(CareerStat.BestWave, Wave);
         float heat = Heat(Wave);
         DifficultySettings easy = Difficulty.For(DifficultyLevel.Easy), normal = Difficulty.For(DifficultyLevel.Normal), hard = Difficulty.For(DifficultyLevel.Hard);
         float Mix(float a, float b, float c) => heat <= 1f ? Mathf.Lerp(a, b, heat) : b + (c - b) * (heat - 1f);

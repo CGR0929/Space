@@ -33,6 +33,7 @@ public class ResultPanel : MonoBehaviour
         record = ScoreKeeper.IsNewRecord;
         int best = ScoreKeeper.Best;
         ScoreKeeper.SaveBest();
+        RewardBanner.Show(RunReward.Grant(ClearUIManager.IsShowing));
 
         counted = false;
         scoreText.SetText("0");

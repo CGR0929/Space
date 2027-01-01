@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f753367f33a02c7449818cc971e4f3c8, type: 3}
+  m_Name: HangarArt
+  m_EditorClassIdentifier: Assembly-CSharp::HangarArt
+  ships:
+  - {fileID: -2311659948842064771, guid: 6b5159bf5fc263349aaff987bce95d78, type: 3}
+  - {fileID: 1257000837088285885, guid: 95f2e1fec0b75d338f4b1da8197a542d, type: 3}
+  - {fileID: 2565329391133971608, guid: 2a39f361981454e8acf51d7cadacb66a, type: 3}
+  - {fileID: 1170230053178807440, guid: ab30686b674559cd9474a2d4e585e4b0, type: 3}
+  upgrades:
+  - {fileID: 369120942487180838, guid: 0e46df4e2116537ea11c7c43fb437491, type: 3}
+  - {fileID: 2231681448382600922, guid: eb7d842bf23c5dbf9c765f7b1578c75d, type: 3}
+  - {fileID: 1455433525674628816, guid: fbd3ffc7864c550b8887ed9e5e71e557, type: 3}
+  - {fileID: 770836936328123438, guid: c8ca87bf799c5c2bab4dc9a089cbef17, type: 3}
+  - {fileID: 788972907038037633, guid: aa37eddb2fde585caeca5c99fb6146f6, type: 3}
+  - {fileID: 77654700463478183, guid: 7949a1f457cb5202a751240f5ce2b6f4, type: 3}
+  medals:
+  - {fileID: 4479112481405048289, guid: 69f3a0c7381355778ac25dcfbf73e1b0, type: 3}
+  - {fileID: 2887590859806939048, guid: 1d6b05eafafd5ee893fb3f6921197dcd, type: 3}
+  - {fileID: 2926427455570924952, guid: e2a934c550525cf087211efe1b66058d, type: 3}
+  - {fileID: 1497152379662718676, guid: ebf9782b4a915744b204c9b0e0642576, type: 3}
+  credit: {fileID: 1664552062496068668, guid: 2186024fd7825660ad199c1688b88de9, type: 3}
+  barrier: {fileID: 21300000, guid: 79ea0b2e08695e4591599748e29aaed3, type: 3}

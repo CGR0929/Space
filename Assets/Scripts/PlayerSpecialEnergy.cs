@@ -26,7 +26,7 @@ public class PlayerSpecialEnergy : MonoBehaviour
     /// <summary>게이지에 모인 코인 수</summary>
     public int Coins { get; private set; }
     /// <summary>필살기 하나를 채우는 데 필요한 코인 수</summary>
-    public static int CoinsNeeded => Difficulty.Settings.coinsForSpecial;
+    public static int CoinsNeeded => Mathf.Max(5, Mathf.RoundToInt(Difficulty.Settings.coinsForSpecial * Hangar.ChargeCost));
     /// <summary>게이지가 찬 정도 (0~1)</summary>
     public float Charge => hasEnergy ? 1f : Mathf.Clamp01(Coins / (float)CoinsNeeded);
 

@@ -29,6 +29,9 @@ public class MainMenuManager : MonoBehaviour
         CursorManager.SetVisible(true);
         Narrator.Stop();
         BGMManager.Instance?.PlayBGM(BGMType.MainMenu);
+        // 지난 판에서 열린 메달이 남아 있으면 알림
+        Medals.Check();
+        RewardBanner.ShowMedals();
 
         if (manualManager == null) manualManager = FindAnyObjectByType<ManualManager>();
     }
@@ -80,6 +83,9 @@ public class MainMenuManager : MonoBehaviour
         GameManager.isRetry = false;
         ScreenFader.LoadScene(Endless.Begin());
     }
+
+    /// <summary>HANGAR 버튼: 기체·강화·메달 화면 열기</summary>
+    public void OnHangarButton() => HangarScreen.Open();
 
     /// <summary>RANKING 버튼: 온라인 순위표 열기</summary>
     public void OnRankingButton() => RankingScreen.Open();

@@ -32,6 +32,11 @@ public class ClearUIManager : MonoBehaviour
     {
         if (IsShowing) return;
         IsShowing = true;
+        if (!Practice.Active && !Endless.Active)
+        {
+            Career.Raise(CareerStat.BestClear, (int)Difficulty.Current + 1);
+            if (ScoreKeeper.Grade.Index == 0) Career.Add(CareerStat.PerfectClears);
+        }
 
         if (clearPanel != null) clearPanel.SetActive(true);
         Time.timeScale = 0f;

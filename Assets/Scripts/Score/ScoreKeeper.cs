@@ -121,6 +121,7 @@ public static class ScoreKeeper
         Score = MaxCombo = Graze = Gems = Coins = Hits = Retries = SpellsCaptured = SpellsFaced = 0;
         savedBest = -1;
         PlayTime.Begin();
+        RunReward.Begin();
         BeginStage();
     }
 
@@ -175,6 +176,7 @@ public static class ScoreKeeper
     public static int AddKill(int value, Vector3 position)
     {
         SetCombo(Combo + 1);
+        Career.Add(CareerStat.Kills);
         int gained = value * Multiplier;
         Add(gained);
         ScorePopup.Show(position, gained, Multiplier);
@@ -192,7 +194,11 @@ public static class ScoreKeeper
     public static void AddGem(int value, bool coin = false)
     {
         Gems++;
-        if (coin) Coins++;
+        if (coin)
+        {
+            Coins++;
+            Career.Add(CareerStat.Coins);
+        }
         Add(value);
     }
 
@@ -200,6 +206,7 @@ public static class ScoreKeeper
     public static void AddGraze(Vector3 position)
     {
         Graze++;
+        Career.Add(CareerStat.Graze);
         KeepCombo();
         Add(GrazeScore * Multiplier);
         Effects.Impact(position, new Color(0.75f, 0.95f, 1f));
@@ -214,6 +221,7 @@ public static class ScoreKeeper
         SpellsFaced++;
         if (bonus <= 0) return;
         SpellsCaptured++;
+        Career.Add(CareerStat.Spells);
         Add(bonus);
     }
 
@@ -258,6 +266,7 @@ public static class ScoreKeeper
         int previous = Combo;
         Combo = value;
         MaxCombo = Mathf.Max(MaxCombo, value);
+        Career.Raise(CareerStat.BestCombo, value);
         comboLeft = ComboTime;
         if (previous != value) ComboChanged?.Invoke(previous, value);
     }

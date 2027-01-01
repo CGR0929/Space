@@ -128,6 +128,7 @@ public class PauseManager : MonoBehaviour
         GameManager.isRetry = false;
         ScoreKeeper.SaveBest();
         RankingService.SubmitRun();
+        RewardBanner.Show(RunReward.Grant());
         CursorManager.SetVisible(true);
         ScreenFader.LoadScene("MainMenu");
     }

@@ -418,9 +418,114 @@ def golden(p, flame=1.0):
         p.line((-6, y), (6, y), GOLD[2])
 
 
-SIZES = {'scarlet': (136, 128), 'violet': (136, 128), 'golden': (136, 140), 'player': (56, 76), 'fighter': (60, 72), 'bomber': (70, 72), 'boss': (244, 260),
+VIOLET = ramp('1a0a3a', '3a1878', '5a2cb8', '8a54e8', 'c4a0ff', 'f0e4ff')
+FIRE_VIOLET = ramp('2a0a5a', '5a1cb8', '8a44f0', 'b884ff', 'e4ccff', 'ffffff')
+
+
+def _both(pts):
+    """오른쪽 절반의 윤곽을 좌우 대칭인 다각형으로"""
+    return pts + [(-x, y) for x, y in pts[::-1]]
+
+
+def striker(p, flame=1.0):
+    """스트라이커: 붉은 쐐기형 기체 + 흰 날개판 + 앞으로 뻗은 쌍포 (연사형)"""
+    if flame > 0:
+        p.flame(4.6, 21, 6, 16 * flame, FIRE_RED, mirror=True)
+    # 뒤 안정날개
+    p.poly([(4, 12), (10, 22), (10, 27), (6, 25), (4, 22)], RED, 'v', .5, .25, edge=0, mirror=True)
+    p.line((7, 15), (10, 22), WHITE[3], mirror=True)
+    # 앞으로 젖힌 주 날개
+    p.poly([(5, 2), (10, 0), (20, -8), (23, -6), (22, 10), (15, 17), (5, 17)], RED, 'h', .75, .35, edge=0, mirror=True)
+    p.poly([(9, 5), (18, -3), (19.5, 8), (14, 14), (9, 14)], WHITE, 'h', .9, .5, mirror=True)
+    p.path([(10, 0), (20, -8)], WHITE[4], mirror=True)
+    p.line((9, 10), (19, 6), RED[3], mirror=True)
+    # 날개 끝 쌍포
+    p.poly([(19.6, -21), (22.6, -21), (22.6, 12), (19.6, 12)], STEEL, 'cyl', .35, .95, edge=0, mirror=True)
+    p.poly([(19.6, -21), (22.6, -21), (22.6, -17), (19.6, -17)], ORANGE, 'v', .8, .5, mirror=True)
+    p.dot(21, 2, ORANGE[4], mirror=True)
+    p.dot(21, 6, ORANGE[3], mirror=True)
+    # 엔진
+    p.poly([(1.6, 9), (7.8, 9), (7.8, 22), (1.6, 22)], STEEL, 'cyl', .25, .8, edge=0, mirror=True)
+    p.poly([(1.6, 18), (8.2, 18), (8.2, 20.4), (1.6, 20.4)], ORANGE, 'cyl', .35, .85, mirror=True)
+    # 가는 쐐기 동체
+    p.poly(_both([(0, -33), (1.4, -29), (3, -20), (4.6, -8), (5.4, 4), (5, 14), (3, 19)]), RED, 'cyl', .18, .88, edge=0)
+    p.poly(_both([(0, -33), (1.4, -29), (2.3, -25)]), WHITE, 'cyl', .3, .9)
+    # 조종석
+    p.poly(_both([(1.5, -20.4), (3.6, -15), (3.8, -8), (2, -3.4)]), WHITE, 'v', .8, .4)
+    p.poly(_both([(0.8, -19), (2.6, -15), (2.8, -8), (1.2, -4.6)]), CYAN, 'v', .85, .2)
+    p.line((-1.3, -15.5), (-1.5, -11.5), CYAN[5])
+    p.dot(-0.5, -17, CYAN[5])
+    # 등 줄무늬
+    p.poly([(-1, 0), (1, 0), (1, 14), (-1, 14)], WHITE, 'v', .75, .4)
+    p.dot(3.2, 5, ORANGE[4], mirror=True)
+    p.dot(3.2, 8, ORANGE[3], mirror=True)
+
+
+def guardian(p, flame=1.0):
+    """가디언: 푸른 장갑 기체 + 넓은 방패 날개 + 금색 테 (방어형)"""
+    if flame > 0:
+        p.flame(6.2, 21, 8, 13 * flame, FIRE_CYAN, mirror=True)
+    # 방패 날개
+    p.poly([(6, -8), (14, -11), (22, -5), (25, 7), (24, 19), (16, 23), (6, 19)], BLUE, 'h', .72, .3, edge=0, mirror=True)
+    p.poly([(10, -4), (15, -6.5), (20, -2), (22, 7), (21, 15), (15, 18), (10, 15)], STEEL, 'h', .85, .45, mirror=True)
+    p.path([(14, -11), (22, -5), (25, 7), (24, 19)], GOLD[3], mirror=True)
+    p.path([(14, -10), (21, -4.6), (24, 7), (23, 18)], GOLD[2], mirror=True)
+    p.line((16, 22), (24, 19), GOLD[1], mirror=True)
+    # 방패 문양 (청록 보석)
+    p.poly([(15.5, 1), (18.6, 5.4), (15.5, 11), (12.4, 5.4)], CYAN, 'v', .88, .25, mirror=True)
+    p.dot(14.6, 4, CYAN[5], mirror=True)
+    # 엔진
+    p.poly([(2.4, 8), (10, 8), (10, 22), (2.4, 22)], STEEL, 'cyl', .25, .8, edge=0, mirror=True)
+    p.poly([(2.4, 17), (10.4, 17), (10.4, 19.6), (2.4, 19.6)], GOLD, 'cyl', .35, .85, mirror=True)
+    # 굵은 동체
+    p.poly(_both([(0, -29), (3, -26), (6, -17), (7.6, -6), (8, 6), (7, 15), (4, 20)]), BLUE, 'cyl', .15, .85, edge=0)
+    # 금색 기수 띠
+    p.poly(_both([(0, -29), (3, -26), (4.4, -22)]), GOLD, 'cyl', .3, .85)
+    # 조종석
+    p.poly(_both([(1.8, -19.6), (4.4, -14), (4.6, -7), (2.4, -2)]), GOLD, 'v', .8, .4)
+    p.poly(_both([(1, -18), (3.4, -14), (3.6, -7.4), (1.6, -3.4)]), CYAN, 'v', .85, .2)
+    p.line((-1.7, -14.4), (-2, -10), CYAN[5])
+    p.dot(-0.7, -16, CYAN[5])
+    # 등 장갑판
+    p.poly([(-3, 1), (3, 1), (4, 12), (0, 15.4), (-4, 12)], STEEL, 'v', .78, .45, edge=1)
+    p.dot(0, 7, CYAN[4])
+    p.dot(0, 4, CYAN[3])
+    p.line((6, -4), (6.6, 6), BLUE[4], mirror=True)
+
+
+def phantom(p, flame=1.0):
+    """팬텀: 검보라 스텔스 전익기 + 보라 유리 + 가는 실루엣 (회피형)"""
+    if flame > 0:
+        p.flame(3.8, 20, 5, 16 * flame, FIRE_VIOLET, mirror=True)
+    # 뒤로 크게 젖힌 전익
+    p.poly([(3, -14), (8, -8), (24, 14), (24, 19), (18, 17), (12, 21), (3, 17)], CHAR, 'h', .6, .22, edge=0, mirror=True)
+    p.poly([(6, -3), (19, 13), (14, 14.4), (6, 10)], VIOLET, 'h', .72, .35, mirror=True)
+    p.path([(8, -8), (24, 14)], VIOLET[4], mirror=True)
+    p.path([(8, -7), (23, 14)], VIOLET[2], mirror=True)
+    p.line((13, 19.6), (23, 18.6), VIOLET[2], mirror=True)
+    p.dot(23.5, 16.5, VIOLET[5], mirror=True)
+    # 꼬리 지느러미
+    p.poly([(3, 14), (9, 24), (7, 27.4), (3, 22)], CHAR, 'v', .5, .25, edge=0, mirror=True)
+    p.line((5, 17), (8, 23), VIOLET[3], mirror=True)
+    # 엔진
+    p.poly([(1.4, 9), (6.4, 9), (6.4, 21), (1.4, 21)], STEEL, 'cyl', .25, .8, edge=0, mirror=True)
+    p.poly([(1.4, 17), (6.8, 17), (6.8, 19.2), (1.4, 19.2)], VIOLET, 'cyl', .4, .9, mirror=True)
+    # 바늘 같은 동체
+    p.poly(_both([(0, -35), (1.2, -30), (2.6, -20), (4, -8), (4.6, 4), (4, 14), (2.4, 19)]), CHAR, 'cyl', .12, .8, edge=0)
+    p.poly(_both([(0, -35), (1.2, -30), (1.9, -26)]), VIOLET, 'cyl', .35, .9)
+    # 조종석
+    p.poly(_both([(1.3, -21), (3.2, -15), (3.4, -9), (1.8, -4.4)]), VIOLET, 'v', .55, .3)
+    p.poly(_both([(0.7, -19.4), (2.3, -15), (2.5, -9.4), (1.1, -5.6)]), VIOLET, 'v', .95, .55)
+    p.line((-1.2, -15.6), (-1.3, -12), VIOLET[5])
+    # 등줄기
+    p.poly([(-0.8, 0), (0.8, 0), (0.8, 13), (-0.8, 13)], VIOLET, 'v', .7, .4)
+    p.dot(2.8, 4, VIOLET[4], mirror=True)
+    p.dot(2.8, 7, VIOLET[3], mirror=True)
+
+
+SIZES = {'scarlet': (136, 128), 'violet': (136, 128), 'golden': (136, 140), 'player': (56, 76), 'striker': (56, 78), 'guardian': (60, 72), 'phantom': (56, 80), 'fighter': (60, 72), 'bomber': (70, 72), 'boss': (244, 260),
          'drone': (36, 44), 'charger': (50, 96), 'heavy': (100, 108)}
-FUNCS = {'player': player, 'fighter': fighter, 'bomber': bomber, 'boss': boss,
+FUNCS = {'player': player, 'striker': striker, 'guardian': guardian, 'phantom': phantom, 'fighter': fighter, 'bomber': bomber, 'boss': boss,
          'drone': drone, 'charger': charger, 'heavy': heavy,
          'scarlet': scarlet, 'violet': violet, 'golden': golden}
 

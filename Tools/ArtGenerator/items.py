@@ -364,6 +364,74 @@ def coin(n=17):
     return cv
 
 
+MEDALS = (ramp('10131f', '1c2236', '2a3350', '3a466a', '4e5c86', '6a78a4'),          # 잠김
+          ramp('3a1604', '7a3408', 'b85c18', 'e08a3c', 'f8b878', 'ffe4c4'),          # 동
+          ramp('2a3044', '56627e', '8a98b4', 'b8c4da', 'e0e8f4', 'ffffff'),          # 은
+          COIN)                                                                      # 금
+MEDAL_RIBBON = ((hx('232a44'), hx('343e62')), (hx('a8202c'), hx('f0e8e0')), (hx('1a5cc8'), hx('f0e8e0')), (hx('c81c34'), hx('ffe670')))
+
+
+def medal(tier, n=19):
+    """도전 과제 메달: 리본에 매달린 둥근 메달 (0 잠김, 1 동, 2 은, 3 금)"""
+    rmp = MEDALS[tier]
+    band, stripe = MEDAL_RIBBON[tier]
+    cv = Canvas(n + 4, n + 13)
+    c = cv.w / 2
+    top = 11
+    # 리본: 아래로 갈수록 좁아지는 띠와 가운데 줄
+    for y in range(top + 3):
+        half = 7.5 - y * .32
+        for x in range(cv.w):
+            dx = x + .5 - c
+            if abs(dx) > half:
+                continue
+            cv.set(x, y, hx('0b0b14') if abs(dx) > half - 1 or y == 0 else stripe if abs(dx) < 1.6 else band)
+    R = n / 2
+    cy = top + R + .5
+    for y in range(cv.h):
+        for x in range(cv.w):
+            dx, dy = x + .5 - c, y + .5 - cy
+            d = math.hypot(dx, dy)
+            if d > R + .9:
+                continue
+            lit = (-dx - dy) / (max(d, .1) * 1.4142)
+            if d > R - .1:
+                col = hx('0b0b14')
+            elif d > R - 2.1:
+                col = rmp[5 if lit > .55 else 4 if lit > -.1 else 3 if lit > -.6 else 2]
+            elif d > R - 3.1:
+                col = rmp[1]
+            else:
+                col = rmp[2] if dx + dy > 1 else rmp[3]
+            cv.set(x, y, col)
+    x0 = int(c - 4.5)
+    y0 = int(cy - 4.5)
+    for pas in (0, 1):
+        for j, row in enumerate(COIN_FACE):
+            for i, ch in enumerate(row):
+                if ch == '#':
+                    cv.set(x0 + i + (1 - pas), y0 + j + (1 - pas), rmp[1] if pas == 0 else rmp[5] if j < 5 else rmp[4])
+    return cv
+
+
+def arrow(w=20, h=26):
+    """기체를 넘겨 보는 화살표 (왼쪽을 가리킴. 오른쪽은 뒤집어 씀)"""
+    cv = Canvas(w, h)
+
+    def inside(x, y):
+        if x < 1 or x > w - 2:
+            return False
+        return abs(y + .5 - h / 2) <= (x - 1) / (w - 3) * (h / 2 - 1)
+
+    for y in range(h):
+        for x in range(w):
+            if not inside(x, y):
+                continue
+            edge = not all(inside(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            cv.set(x, y, hx('3a0a04') if edge else mix(hx('ffd45e'), hx('ff7a12'), y / h))
+    return cv
+
+
 def shard():
     """지워진 탄이 바뀐 점수 조각: 옅은 네 갈래 반짝임 (필살기는 채우지 않음)"""
     n = 11

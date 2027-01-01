@@ -84,6 +84,13 @@ public static class PlayTests
     public static void AbilityCards() => Begin("AbilityCards");
     public static void PhoneAbility() => Begin("PhoneAbility");
 
+    /// <summary>격납고: 크레딧으로 강화와 기체를 사고, 메달을 받고, 저장된 것이 남는지</summary>
+    public static void HangarTest() => Begin("Hangar,PhoneHangar");
+    /// <summary>판이 끝나면 받는 크레딧과 알림, 하루 첫 판 보너스</summary>
+    public static void Reward() => Begin("Reward");
+    /// <summary>새 기체 3종이 싸울 때 제 특성대로 움직이는지</summary>
+    public static void Ships() => Begin("Ships");
+
     /// <summary>폰 세로 화면과 손가락 조작. 화면 크기는 TEST_PHONE 환경 변수 (기본 1080x2340)</summary>
     public static void Phone() => Begin("PhoneMenu,PhoneStage,PhoneBoss,PhoneEndless");
     public static void PhoneMenu() => Begin("PhoneMenu");
@@ -119,6 +126,8 @@ public static class PlayTests
 
     static void Begin(string queue)
     {
+        // 크레딧·강화·메달은 테스트하는 판의 메모리에만 둠 (MetaStore)
+        Environment.SetEnvironmentVariable("SPACE_TEST_STORE", "1");
         SessionState.SetString(KeyQueue, queue);
         SessionState.SetBool(KeyFailed, false);
         StartNextScenario();
@@ -152,8 +161,8 @@ public static class PlayTests
         string next = queue.Split(',')[0];
         string scenePath = next switch
         {
-            "Menu" or "Practice" or "Ranking" or "PhoneMenu" => "Assets/Scenes/MainMenu.unity",
-            "Endless" or "PlayEndless" or "PhoneEndless" or "AbilityCards" or "PhoneAbility" or "SupportA" or "SupportB" or "SupportC" or "SupportD" or "NewSkills" or "SkillBullets" or "DrawCalls" or "PhoneDrawCalls" or "Cheat" or "Autoplay" or "PhoneGuide" or "ClearA" or "ClearB" or "ClearC" => "Assets/Scenes/Endless.unity",
+            "Menu" or "Practice" or "Ranking" or "PhoneMenu" or "Hangar" or "PhoneHangar" => "Assets/Scenes/MainMenu.unity",
+            "Reward" or "Ships" or "Endless" or "PlayEndless" or "PhoneEndless" or "AbilityCards" or "PhoneAbility" or "SupportA" or "SupportB" or "SupportC" or "SupportD" or "NewSkills" or "SkillBullets" or "DrawCalls" or "PhoneDrawCalls" or "Cheat" or "Autoplay" or "PhoneGuide" or "ClearA" or "ClearB" or "ClearC" => "Assets/Scenes/Endless.unity",
             "Rounds" or "Enemies" or "MidBosses" => "Assets/Scenes/Stage2.unity",
             "Boss" or "PhoneBoss" or "Laser" or "Weapons" or "WeaponsA" or "WeaponsB" or "Easy" or "Hard" or "DodgeEasy" or "DodgeNormal" or "DodgeHard" => "Assets/Scenes/BossStage.unity",
             _ => "Assets/Scenes/Stage1.unity",
@@ -587,6 +596,10 @@ public static class PlayTests
         {
             case "Menu": return MenuScenario();
             case "PhoneMenu": return PhoneMenuScenario();
+            case "Hangar": return HangarScenario(false);
+            case "PhoneHangar": return HangarScenario(true);
+            case "Reward": return RewardScenario();
+            case "Ships": return ShipsScenario();
             case "PhoneStage": return PhoneStageScenario();
             case "PhoneBoss": return PhoneBossScenario();
             case "Boss": return BossScenario();
@@ -786,6 +799,192 @@ public static class PlayTests
 
     static int nextFinger = 1000;
     static readonly List<(int id, Vector2 at, int frame)> pendingLifts = new List<(int, Vector2, int)>();
+
+    // ───────────── 격납고 · 크레딧 · 메달 ─────────────
+
+    /// <summary>게임을 껐다 켠 것처럼 저장된 값을 다시 읽게 함</summary>
+    static void ReloadMeta()
+    {
+        foreach (Type type in new[] { typeof(Career), typeof(Hangar), typeof(Medals) })
+            type.GetMethod("ResetStatics", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, null);
+    }
+
+    static bool Near(float a, float b) => Mathf.Abs(a - b) < 0.001f;
+
+    static List<Step> HangarScenario(bool phone)
+    {
+        HangarScreen Screen() => HangarScreen.Current;
+        string tag = phone ? "phone_" : "";
+        void Buy(int index) { if (phone) TapButton("Cell" + (index + 1)); else Screen().BuyUpgrade(index); }
+        var list = new List<Step> { Wait(1.2f) };
+        if (phone) { list.Add(BecomePhone()); list.Add(Wait(0.5f)); }
+        list.AddRange(new[]
+        {
+            Check("a new player has nothing", () => Career.Credits == 0 && Hangar.Ship == ShipId.Vanguard && Medals.UnlockedCount == 0 && Near(Hangar.Damage, 1f) && Near(Hangar.SafeTime(2f), 2f) &&
+                Near(Hangar.FireRate, 1f) && Near(Hangar.Hitbox, 1f) && Near(Hangar.ChargeCost, 1f) && Near(Hangar.Supply, 1f) && Near(Hangar.Salvage, 1f) && Near(Hangar.Magnet, 1f)),
+            Check("HANGAR and the credits are on the menu", () => OnScreen("HangarButton") && OnScreen("Credits")),
+            Capture(tag + "hangar_menu"),
+            S("HANGAR opens", 3f, () => Screen() != null && StepTime > 0.7f, () => { if (phone) TapButton("HangarButton"); else Find<MainMenuManager>().OnHangarButton(); }),
+            Capture(tag + "hangar_new"),
+            Check("nothing can be bought without credits", () =>
+            {
+                Screen().BuyUpgrade(0);
+                Screen().ShowShip(1);
+                Screen().ShipAction();
+                return Hangar.LevelOf(UpgradeId.Firepower) == 0 && !Hangar.Owns(ShipId.Striker) && Hangar.Ship == ShipId.Vanguard;
+            }),
+            S("credits arrive", 3f, () => StepTime > 1.2f, () => { Screen().ShowShip(0); Career.AddCredits(5000); }),
+            S("FIREPOWER level 1 costs 100", 2f, () => Hangar.LevelOf(UpgradeId.Firepower) == 1 && Career.Credits == 4900 && StepTime > 0.3f, () => Buy(0)),
+            S("level 2 costs 200", 2f, () => Hangar.LevelOf(UpgradeId.Firepower) == 2 && Career.Credits == 4700 && Near(Hangar.Damage, 1.04f) && StepTime > 0.3f, () => Buy(0)),
+            S("MAGNET goes to the top level", 2f, () => Hangar.LevelOf(UpgradeId.Magnet) == 5 && Hangar.CostOf(UpgradeId.Magnet) < 0 && Near(Hangar.Magnet, 1.6f), () => { for (int i = 0; i < 5; i++) Screen().BuyUpgrade(2); }),
+            Check("a maxed upgrade gives the ENGINEER medal and its 200 credits", () => Career.Credits == 2900 && Medals.UnlockedCount == 1 && RewardBanner.Busy, () => $"credits={Career.Credits}, medals={Medals.UnlockedCount}"),
+            Check("a sixth level cannot be bought", () => { Screen().BuyUpgrade(2); return Career.Credits == 2900 && Hangar.LevelOf(UpgradeId.Magnet) == 5; }),
+            Wait(1.3f),
+            Capture(tag + "hangar_bought"),
+            S("the arrow shows the next ship", 2f, () => Screen().ViewedShip == ShipId.Striker && StepTime > 0.4f, () => { if (phone) TapButton("Next"); else Screen().ShowShip(1); }),
+            Capture(tag + "hangar_striker"),
+            S("buying STRIKER puts it in use", 2f, () => Hangar.Owns(ShipId.Striker) && Hangar.Ship == ShipId.Striker && Career.Credits == 2300 && Near(Hangar.FireRate, 1.1f) && StepTime > 0.4f,
+                () => { if (phone) TapButton("Action"); else Screen().ShipAction(); }),
+            S("an owned ship is selected for free", 2f, () => Hangar.Ship == ShipId.Vanguard && Career.Credits == 2300 && StepTime > 0.3f, () => { Screen().ShowShip(0); Screen().ShipAction(); }),
+            S("the whole fleet gives the FLEET medal", 2f, () => Hangar.OwnedShips == 4 && Hangar.Ship == ShipId.Phantom && Career.Credits == 2800 && Medals.UnlockedCount == 2 && Near(Hangar.Hitbox, 0.75f) && StepTime > 0.5f, () =>
+            {
+                Career.AddCredits(4500);
+                Screen().ShowShip(2);
+                Screen().ShipAction();
+                Screen().ShowShip(3);
+                Screen().ShipAction();
+            }),
+            Capture(tag + "hangar_phantom"),
+            S("MEDALS page", 2f, () => Screen().ShowingMedals && StepTime > 0.6f, () => { if (phone) TapButton("PageButton"); else Screen().ShowPage(true); }),
+            Capture(tag + "medals"),
+            S("a medal shows how to get it", 2f, () => Screen().ViewedMedal == 19 && Screen().medalName.text == "FLEET" && StepTime > 0.4f, () => { if (phone) TapButton("Medal20"); else Screen().ShowMedal(19); }),
+            Capture(tag + "medals_fleet"),
+            S("back to the HANGAR page", 2f, () => !Screen().ShowingMedals && StepTime > 0.4f, () => { if (phone) TapButton("PageButton"); else Screen().ShowPage(false); }),
+            S("BACK closes it", 2f, () => Screen() == null && StepTime > 0.4f, () => { if (phone) TapButton("BackButton"); else Press(Key.Escape); }),
+            Wait(1.2f),
+            Check("the menu shows the credits", () => Find<CreditsLabel>().GetComponent<TMPro.TMP_Text>().text == "2800", () => Find<CreditsLabel>().GetComponent<TMPro.TMP_Text>().text),
+            Capture(tag + "hangar_menu_after"),
+            Check("everything is still there after a restart", () =>
+            {
+                ReloadMeta();
+                return Career.Credits == 2800 && Hangar.LevelOf(UpgradeId.Firepower) == 2 && Hangar.LevelOf(UpgradeId.Magnet) == 5 && Hangar.Ship == ShipId.Phantom && Hangar.OwnedShips == 4 && Medals.UnlockedCount == 2;
+            }, () => $"credits={Career.Credits}, ship={Hangar.Ship}, owned={Hangar.OwnedShips}, medals={Medals.UnlockedCount}"),
+            Check("credits edited in the save file are thrown away", () =>
+            {
+                MetaStore.SetInt("Career_Credits", 999999);
+                ReloadMeta();
+                return Career.Credits == 0 && Hangar.LevelOf(UpgradeId.Magnet) == 5;
+            }, () => $"credits={Career.Credits}"),
+            Check("wiping the medals in the save file does not pay their rewards again", () =>
+            {
+                MetaStore.SetInt("Career_Medals", 0);
+                ReloadMeta();
+                bool again = Medals.Check();
+                return !again && Career.Credits == 0 && Medals.UnlockedCount == 2 && Medals.NextFresh() == null;
+            }, () => $"credits={Career.Credits}, medals={Medals.UnlockedCount}"),
+            Check("upgrades and ships edited in the save file are thrown away", () =>
+            {
+                MetaStore.SetInt("Hangar_Level0", 5);
+                ReloadMeta();
+                bool upgrades = Hangar.LevelOf(UpgradeId.Firepower) == 0 && Hangar.LevelOf(UpgradeId.Magnet) == 0 && Near(Hangar.Damage, 1f);
+                return upgrades && Hangar.OwnedShips == 1 && Hangar.Ship == ShipId.Vanguard;
+            }, () => $"firepower={Hangar.LevelOf(UpgradeId.Firepower)}, magnet={Hangar.LevelOf(UpgradeId.Magnet)}, owned={Hangar.OwnedShips}, ship={Hangar.Ship}"),
+        });
+        return list;
+    }
+
+    static List<Step> RewardScenario()
+    {
+        void Coins(int n) { for (int i = 0; i < n; i++) ScoreKeeper.AddGem(10, true); }
+        Step Die(string name, Func<bool> then, Action before) => S(name, 8f, () => GameOverManager.IsShowing && StepTime > 2.5f && then(), () =>
+        {
+            before();
+            Find<PlayerHealth>().Kill();
+        });
+        Step Retry() => S("RETRY", 15f, () => !GameOverManager.IsShowing && Find<PlayerHealth>() != null && StepTime > 1.5f, () => Find<GameOverManager>().Retry());
+        return new List<Step>
+        {
+            Wait(0.5f),
+            WaitGameplayStart(),
+            Check("nothing yet", () => Career.Credits == 0 && RunReward.Last.Total == 0 && Career.Get(CareerStat.Runs) == 0),
+            Die("a run pays its coins, a wave bonus and the first-run bonus", () => RunReward.Last.coins == 30 && RunReward.Last.bonus == 30 && RunReward.Last.daily == 100 &&
+                Career.Credits == 210 && Career.Get(CareerStat.Runs) == 1 && Career.Get(CareerStat.Coins) == 30 && Career.Get(CareerStat.BestWave) == 4 && Medals.IsUnlocked(0),
+                () => { Find<EndlessManager>().StopAllCoroutines(); Coins(30); Endless.SetWave(4); }),
+            Check("the reward is announced", () => RewardBanner.Busy && RewardBanner.ShownTitle.StartsWith("CREDITS"), () => RewardBanner.ShownTitle),
+            Capture("reward"),
+            S("then the new medal", 9f, () => RewardBanner.ShownTitle.StartsWith("MEDAL")),
+            Wait(0.6f),
+            Capture("reward_medal"),
+            Retry(),
+            Check("the notice is put away when fighting again", () => !RewardBanner.Busy),
+            Die("the second run of the day has no first-run bonus", () => RunReward.Last.daily == 0 && RunReward.Last.coins == 5 && RunReward.Last.bonus == 0 && Career.Credits == 215 && Career.Get(CareerStat.Runs) == 2,
+                () => { Find<EndlessManager>().StopAllCoroutines(); Coins(5); }),
+            Retry(),
+            Die("SALVAGE adds 10% per level to the coins", () => RunReward.Last.coins == 44 && RunReward.Last.bonus == 11 && Career.Credits == 170,
+                () => { Find<EndlessManager>().StopAllCoroutines(); Hangar.Buy(UpgradeId.Salvage); Coins(40); Endless.SetWave(2); }),
+            Check("a reward is given once", () => { int before = Career.Credits; RunReward.Grant(); return Career.Credits == before; }),
+            Retry(),
+            S("quitting from the pause menu pays too", 15f, () => SceneManager.GetActiveScene().name == "MainMenu" && StepTime > 1.5f && Career.Credits == 181 && Career.Get(CareerStat.Runs) == 4, () =>
+            {
+                Coins(10);
+                Find<PauseManager>().PauseGame();
+                Find<PauseManager>().QuitToMainMenu();
+            }),
+            Check("and the notice follows to the menu", () => RewardBanner.Busy, () => RewardBanner.ShownTitle),
+            Wait(0.8f),
+            Capture("reward_menu"),
+        };
+    }
+
+    static List<Step> ShipsScenario()
+    {
+        Sprite Shown() => Find<PlayerHealth>().transform.Find("Visual").GetComponent<SpriteRenderer>().sprite;
+        Step Fly(ShipId id) => S($"fly the {id}", 20f, () => Find<PlayerHealth>() != null && Hangar.Ship == id && StepTime > 2.5f && Time.timeScale > 0.5f && Shown() == HangarArt.Instance.Ship(id), () =>
+        {
+            Career.AddCredits(5000);
+            if (Hangar.Owns(id)) Hangar.Select(id); else Hangar.BuyShip(id);
+            Endless.Begin();
+            SceneManager.LoadScene("Endless");
+        });
+        Step Quiet() => S("no enemies", 1f, () => { Find<EndlessManager>().StopAllCoroutines(); Find<ItemSpawner2D>().enabled = false; ClearEnemies(); return true; });
+        return new List<Step>
+        {
+            Wait(0.5f),
+            WaitGameplayStart(),
+            Quiet(),
+            Check("the first ship is the VANGUARD", () =>
+            {
+                vars["radius"] = Find<PlayerHealth>().HitRadius;
+                vars["coins"] = PlayerSpecialEnergy.CoinsNeeded;
+                return Shown() == HangarArt.Instance.Ship(ShipId.Vanguard) && !ShipLoadout.BarrierReady;
+            }),
+            Fly(ShipId.Guardian),
+            Quiet(),
+            Check("the GUARDIAN has a barrier and 10% less damage", () => ShipLoadout.BarrierReady && Near(Abilities.DamagePower, 0.9f) && Near(Find<PlayerHealth>().HitRadius, (float)vars["radius"]), () => $"damage={Abilities.DamagePower}"),
+            Capture("ship_guardian"),
+            S("the barrier takes the first hit", 1f, () => Find<PlayerHealth>().Hearts == 3 && !ShipLoadout.BarrierReady && Find<PlayerHealth>().IsInvulnerable, () => Find<PlayerHealth>().TakeDamage(1)),
+            Wait(1.3f),
+            S("the next hit costs a heart", 1f, () => Find<PlayerHealth>().Hearts == 2, () => Find<PlayerHealth>().TakeDamage(1)),
+            S("the barrier comes back after a while", 3f, () => ShipLoadout.BarrierReady, () =>
+                typeof(ShipLoadout).GetField("timer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(Find<ShipLoadout>(), Hangar.BarrierTime - 0.5f)),
+            Fly(ShipId.Phantom),
+            Quiet(),
+            Check("the PHANTOM is smaller to hit, grazes wider and is safe for less time", () => Near(Find<PlayerHealth>().HitRadius, (float)vars["radius"] * 0.75f) && Near(Hangar.GrazeReach, 1.3f) &&
+                Near(Hangar.SafeTime(2f), 1.6f) && Find<ShipLoadout>() == null, () => $"radius={Find<PlayerHealth>().HitRadius} was {vars["radius"]}"),
+            Capture("ship_phantom"),
+            Fly(ShipId.Striker),
+            Quiet(),
+            Check("the STRIKER fires 10% faster and charges its laser slower", () => Near(Abilities.Haste, 1.1f) && PlayerSpecialEnergy.CoinsNeeded == Mathf.RoundToInt((int)vars["coins"] * 1.5f),
+                () => $"haste={Abilities.Haste}, coins={PlayerSpecialEnergy.CoinsNeeded} was {vars["coins"]}"),
+            Capture("ship_striker"),
+            S("ARMOR and CHARGE upgrades", 1f, () => Near(Hangar.SafeTime(2f), 2.5f) && PlayerSpecialEnergy.CoinsNeeded == Mathf.Max(5, Mathf.RoundToInt((int)vars["coins"] * 1.5f * 0.8f)), () =>
+            {
+                Career.AddCredits(9000);
+                for (int i = 0; i < 5; i++) { Hangar.Buy(UpgradeId.Armor); Hangar.Buy(UpgradeId.Charge); }
+            }),
+            S("a longer safe time is not taken for a cheat", 5f, () => StepTime > 3.2f && !FairPlay.Flagged && Find<PlayerHealth>().Hearts == 2, () => Find<PlayerHealth>().TakeDamage(1)),
+        };
+    }
 
     static List<Step> PhoneMenuScenario() => new List<Step>
     {

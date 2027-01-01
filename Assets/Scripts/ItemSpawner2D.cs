@@ -62,14 +62,14 @@ public class ItemSpawner2D : MonoBehaviour
 
     private void SetNextSpawnTime()
     {
-        spawnTimer = Random.Range(minSpawnTime, maxSpawnTime) * Difficulty.Settings.itemInterval;
+        spawnTimer = Random.Range(minSpawnTime, maxSpawnTime) * Difficulty.Settings.itemInterval / Hangar.Supply;
     }
 
     /// <summary>이번에 내보낼 아이템 (필요한 것이 없으면 null)</summary>
     public GameObject PickItem()
     {
         if (heartItemPrefab != null && activeHeart == null && player != null && player.CanGainHeart &&
-            Random.value < Difficulty.Settings.heartChance)
+            Random.value < Difficulty.Settings.heartChance * Hangar.Supply)
             return heartItemPrefab;
 
         int level = shooting != null ? shooting.WeaponLevel : 1;

@@ -13,8 +13,8 @@ public class FairPlay : MonoBehaviour
     public static string Reason { get; private set; } = "";
     public static bool Flagged => Reason.Length > 0;
 
-    // 맞은 뒤 2초, 카드를 고른 뒤 1초가 가장 긴 무적
-    private const float LongestShield = 2.6f;
+    // 맞은 뒤 2초(장갑 강화를 끝까지 올리면 2.5초), 카드를 고른 뒤 1초가 가장 긴 무적
+    private static readonly float LongestShield = Hangar.LongestSafeTime(2f) + 0.6f;
     // 시계를 견주는 간격 (초)과, 이만큼 이어서 어긋나면 걸리는 횟수
     private const float ClockStep = 5f;
     private const int ClockStrikes = 4;

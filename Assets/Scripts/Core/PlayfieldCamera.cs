@@ -16,6 +16,7 @@ public class PlayfieldCamera : MonoBehaviour
     {
         cam = GetComponent<Camera>();
         CreateBackdrop();
+        if (GetComponent<Bloom>() == null) gameObject.AddComponent<Bloom>();
     }
 
     private void OnEnable()

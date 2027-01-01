@@ -152,6 +152,7 @@ public class GameManager : MonoBehaviour
         string extra = "";
         if (ScoreKeeper.StageHits == 0)
         {
+            if (!Practice.Active) Career.Add(CareerStat.CleanRounds);
             total += noHitBonus;
             extra = $"NO DAMAGE +{noHitBonus}";
         }

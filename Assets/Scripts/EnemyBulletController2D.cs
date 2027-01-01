@@ -228,6 +228,7 @@ public class EnemyBulletController2D : MonoBehaviour
         bool safe = !hasPlayer || player.IsInvulnerable;
         float now = Time.time;
         float slow = hasPlayer ? Abilities.SlowShare : 0f;
+        float grazeReach = GrazeDistance * Hangar.GrazeReach;
         Rect bounds = Playfield.Bounds;
         const float margin = 1.5f;
         float left = bounds.xMin - margin, right = bounds.xMax + margin, bottom = bounds.yMin - margin, top = bounds.yMax + margin;
@@ -252,7 +253,7 @@ public class EnemyBulletController2D : MonoBehaviour
             float distance = toPlayer.sqrMagnitude;
             if (distance > 4f) continue;   // 멀리 있는 탄은 더 따질 필요 없음
 
-            if (!bullet.grazed && !safe && distance <= GrazeDistance * GrazeDistance)
+            if (!bullet.grazed && !safe && distance <= grazeReach * grazeReach)
             {
                 // 아슬아슬하게 스쳐 지나가면 점수 (탄 하나에 한 번)
                 bullet.grazed = true;
